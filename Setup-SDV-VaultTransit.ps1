@@ -11,7 +11,7 @@
     - the AppRole method, when there is none at -AppRoleMount, and a role for Vero with <prefix>-app only. Task 0102: its
       secret ID lasts -SecretIdHours (90 days) and -SecretIdUses logins, and the login and its tokens work only from
       -VeroAddresses. <prefix>-app reads only Vero's own secrets (secret/platform/vero/*);
-    - one file with the role ID and the secret ID (-OutFile), readable by this Windows user only (macOS: chmod 600). Nothing secret is
+    - one file with the role ID and the secret ID (-OutFile), readable by this user only (Windows: its rights; macOS and Linux: chmod 600). Nothing secret is
       printed.
   It looks at everything first and changes nothing when something is already there but different: it never changes an
   existing mount, key, policy or role. It refuses a Vault that is sealed, not initialised or not reachable, and never
@@ -227,7 +227,7 @@ if (-not $fileThere) {
         if (-not $written) { Remove-Item -LiteralPath $OutFile -Force } # only the empty file made just above
     }
     if (-not $written) { Write-Host 'FAILED: no secret ID. Run again with -NewSecretId.' -ForegroundColor Red; exit 2 }
-    Write-Host "[ADDED] File $OutFile (role ID and secret ID; this Windows user only)"
+    Write-Host "[ADDED] File $OutFile (role ID and secret ID; readable by this user only)"
 }
 $script:token = $null
 Write-Host 'Done. The old transit/ mount and its keys were not touched.' -ForegroundColor Green

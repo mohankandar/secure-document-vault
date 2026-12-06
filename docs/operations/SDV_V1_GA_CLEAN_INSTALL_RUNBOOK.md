@@ -198,9 +198,11 @@ schema step", setup (`docs/install/SETUP.md`), "The first start", activate the e
 | Vero | login system (discovery and keys) | 443 |
 
 **Your own certificate authority.** Vero and setup use Java's trust store for Vault, and Vero for the login system's signing
-keys. Make a trust store that also holds your authority, and name it for Vero and for setup. Linux:
+keys. Make a trust store that also holds your authority, and name it for Vero and for setup. Linux (the first line finds
+Java's folder when `JAVA_HOME` isn't set, as with Ubuntu's own Java package):
 
 ```sh
+JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
 cp "$JAVA_HOME/lib/security/cacerts" /opt/vero/vero-trust.jks
 "$JAVA_HOME/bin/keytool" -importcert -noprompt -alias company-ca -file company-ca.pem -keystore /opt/vero/vero-trust.jks -storepass changeit
 export JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=/opt/vero/vero-trust.jks"
@@ -677,7 +679,7 @@ either runs out (below). Vero reads only its own secrets, under `secret/platform
 
 It asks for the token (not shown) and adds, only where missing: the Transit mount `vero-transit/`; the policies
 `platform-crypto-app`, `-setup` and `-offboard`; the AppRole method; Vero's role; and one file with the role ID and secret ID
-(`-OutFile <full path>`, required; readable by this Windows user only).
+(`-OutFile <full path>`, required; readable by this user only).
 The old `transit/` mount stays: an older build still reads the documents encrypted with it. It never initialises, unseals
 or seals a Vault and changes no mount, key, policy or role that is there; when something is there but different, it says so
 and changes nothing. Run again: "Everything is there already."

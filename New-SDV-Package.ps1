@@ -42,7 +42,8 @@ $problems = New-Object System.Collections.Generic.List[string]
 if (-not $SkipBuild) {
     $build = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'Build-SDV-All.ps1'))
     if (-not $Development) { $build += '-Release' }
-    & powershell.exe @build
+    # Task 0104: on macOS and Linux the pwsh this runs in.
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { & powershell.exe @build } else { & (Get-Process -Id $PID).Path @build }
     if ($LASTEXITCODE -ne 0) { throw 'The build failed; no package was made.' }
 }
 function One([string]$Folder, [string]$Filter) {
