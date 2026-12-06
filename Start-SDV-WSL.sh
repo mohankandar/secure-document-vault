@@ -55,7 +55,7 @@ case "$RUNTIME_DIR/" in "$ROOT/"*) echo "Runtime files must be OUTSIDE source re
 RUN="$RUNTIME_DIR/run"
 BACKEND_LOG="$LOG_DIR/backend/backend.log"
 FRONTEND_LOG="$LOG_DIR/frontend/frontend.log"
-JAR="$ROOT/backend/sdv-web/target/local/sdv-web-0.1.0-SNAPSHOT-local.jar"
+JAR="$ROOT/backend/sdv-web/target/local/sdv-web-1.0.0-rc.1-local.jar"
 FRONTEND="$ROOT/frontend/sdv-ui"
 
 fail() { echo "[SDV DEV] ERROR: $*" >&2; exit 1; }

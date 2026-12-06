@@ -17,9 +17,9 @@
   -Development makes a package of a development build for checks only: its folder and zip say DEVELOPMENT, and it must
   never reach a customer. The release build needs the release licence keys (owner runbook (docs/operations/SDV_OWNER_RUNBOOK.md), "Release licence keys").
 .EXAMPLE
-  .\New-SDV-Package.ps1 -Version 1.0.0-rc1
+  .\New-SDV-Package.ps1 -Version 1.0.0-rc.1
 .EXAMPLE
-  .\New-SDV-Package.ps1 -Version 1.0.0-rc1 -Development -SkipBuild
+  .\New-SDV-Package.ps1 -Version 1.0.0-rc.1 -Development -SkipBuild
 #>
 [CmdletBinding()]
 param(

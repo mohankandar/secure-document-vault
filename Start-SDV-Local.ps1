@@ -20,7 +20,7 @@ if (-not $VaultTokenFile) {
 $Runtime = Join-Path $Root '.runtime'
 $BackendPid = Join-Path $Runtime 'backend.pid'
 $FrontendPid = Join-Path $Runtime 'frontend.pid'
-$Jar = Join-Path $Root 'backend\sdv-web\target\local\sdv-web-0.1.0-SNAPSHOT-local.jar'
+$Jar = Join-Path $Root 'backend\sdv-web\target\local\sdv-web-1.0.0-rc.1-local.jar'
 $Frontend = Join-Path $Root 'frontend\sdv-ui'
 
 function Get-SdvOwnedProcess {

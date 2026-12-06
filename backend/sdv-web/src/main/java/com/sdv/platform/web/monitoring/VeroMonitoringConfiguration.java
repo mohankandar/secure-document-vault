@@ -157,8 +157,16 @@ public class VeroMonitoringConfiguration {
         return first;
     }
 
+    /**
+     * Task 0103: Vero's version from the jar's manifest (Implementation-Version), as About this installation shows it. No
+     * build-info file is shipped: {@code /actuator/info} is open and must say nothing (InfoBaselineTest).
+     */
     @Bean
     AppVersions veroVersion(ObjectProvider<BuildProperties> build) {
-        return () -> Map.of("vero", Optional.ofNullable(build.getIfAvailable()).map(BuildProperties::getVersion).orElse("unknown"));
+        return () -> Map.of("vero", veroVersion(build.getIfAvailable(), VeroMonitoringConfiguration.class.getPackage().getImplementationVersion()));
+    }
+
+    static String veroVersion(BuildProperties build, String manifestVersion) {
+        return Optional.ofNullable(build).map(BuildProperties::getVersion).or(() -> Optional.ofNullable(manifestVersion)).orElse("unknown");
     }
 }

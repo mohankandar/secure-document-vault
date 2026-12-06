@@ -48,9 +48,21 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = $PSScriptRoot
+# Task 0103: macOS too (as task 0104's scripts). Windows PowerShell 5.1 has no $IsWindows.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$powershell = if ($OnWindows) { 'powershell.exe' } else { (Get-Process -Id $PID).Path }
+$hidden = if ($OnWindows) { @{ WindowStyle = 'Hidden' } } else { @{} }
+if (-not $OnWindows) { . (Join-Path $root 'scripts/local/SdvUnix.ps1') }
+function Listening([int]$P) {
+    if ($OnWindows) { [bool](Get-NetTCPConnection -LocalPort $P -State Listen -ErrorAction SilentlyContinue) } else { [bool](Get-SdvUnixListener $P) }
+}
+function Stop-Vite {
+    if (-not $script:vite -or $script:vite.HasExited) { return }
+    if ($OnWindows) { & taskkill /PID $script:vite.Id /T /F *> $null } else { Stop-SdvUnixProcessTree $script:vite.Id }
+}
 $container = 'sdv-postgres'
 $db = 'sdv_seed_test'
-$jarPath = Join-Path $root 'backend\sdv-web\target\local\sdv-web-0.1.0-SNAPSHOT-local.jar'
+$jarPath = Join-Path $root 'backend\sdv-web\target\local\sdv-web-1.0.0-rc.1-local.jar'
 $frontend = Join-Path $root 'frontend\sdv-ui'
 $run = Join-Path $root ('.runtime\seed-test\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Force -Path $run | Out-Null
@@ -65,7 +77,7 @@ function Sql([string]$Database, [string]$Text) {
 function Scalar([string]$Text) { Sql $db $Text }
 
 if (-not (Test-Path -LiteralPath $jarPath)) { throw "Jar not found: $jarPath. Run .\Build-SDV-All.ps1 first." }
-if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { throw "Port $Port is in use." }
+if (Listening $Port) { throw "Port $Port is in use." }
 
 $exists = Sql 'postgres' "select count(*) from pg_database where datname='$db';"
 if ([int]$exists -gt 0) {
@@ -86,7 +98,7 @@ try {
     $ErrorActionPreference = 'Continue'
     $env:SDV_SCHEMA_DB_PASSWORD = $localPassword
     try {
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Update-SDV-Schema.ps1') update -Url "jdbc:postgresql://localhost:5433/$db" -Username sdv *> (Join-Path $run 'schema.log')
+        & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Update-SDV-Schema.ps1') update -Url "jdbc:postgresql://localhost:5433/$db" -Username sdv *> (Join-Path $run 'schema.log')
         $schemaExit = $LASTEXITCODE
     } finally { Remove-Item Env:SDV_SCHEMA_DB_PASSWORD -ErrorAction SilentlyContinue }
     $ErrorActionPreference = 'Stop'
@@ -97,13 +109,13 @@ try {
     $env:SDV_ERASE_LOG_FOLDER = (Join-Path $run 'erase-log')
     # Task 0075: Vero starts only with a licence.
     $ErrorActionPreference = 'Continue'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Seed-SDV-Canvas-Demo.ps1') -SetupOnly -Database $db *> (Join-Path $run 'setup.log')
+    & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Seed-SDV-Canvas-Demo.ps1') -SetupOnly -Database $db *> (Join-Path $run 'setup.log')
     $setupExit = $LASTEXITCODE; $ErrorActionPreference = 'Stop'
     Assert-That ($setupExit -eq 0) "Setup on the scratch database, before the first start (exit $setupExit; log: $run\setup.log)"
     $env:SDV_LOCAL_DB_PASSWORD = $localPassword
     try {
         # Task 0084: from the repository root, as start-local does: the local profile's file paths are relative to it.
-        $script:app = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $root `
+        $script:app = Start-Process -FilePath 'java' -PassThru @hidden -WorkingDirectory $root `
             -ArgumentList @('-jar', "`"$jarPath`"", '--spring.profiles.active=local', "--server.port=$Port", "--spring.datasource.url=jdbc:postgresql://localhost:5433/$db") `
             -RedirectStandardOutput (Join-Path $run 'vero.out.log') -RedirectStandardError (Join-Path $run 'vero.err.log')
     } finally {
@@ -245,14 +257,18 @@ from information_schema.tables where table_schema='public' and table_type='BASE 
 
     # ---- 6. Tour and compare against it ----
     if ($WithTour) {
-        if (Get-NetTCPConnection -LocalPort $UiPort -State Listen -ErrorAction SilentlyContinue) { throw "Port $UiPort is in use." }
+        if (Listening $UiPort) { throw "Port $UiPort is in use." }
         $env:SDV_UI_PORT = "$UiPort"; $env:SDV_API_TARGET = "http://127.0.0.1:$Port"
         try {
-            $script:vite = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'npm', 'run', 'dev') -WorkingDirectory $frontend -PassThru -WindowStyle Hidden `
-                -RedirectStandardOutput (Join-Path $run 'vite.out.log') -RedirectStandardError (Join-Path $run 'vite.err.log')
+            if ($OnWindows) {
+                $script:vite = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'npm', 'run', 'dev') -WorkingDirectory $frontend -PassThru -WindowStyle Hidden `
+                    -RedirectStandardOutput (Join-Path $run 'vite.out.log') -RedirectStandardError (Join-Path $run 'vite.err.log')
+            } else {
+                $script:vite = Start-SdvUnixBackground 'npm' @('run', 'dev') $frontend (Join-Path $run 'vite.out.log') (Join-Path $run 'vite.err.log')
+            }
         } finally { Remove-Item Env:SDV_UI_PORT, Env:SDV_API_TARGET -ErrorAction SilentlyContinue }
         $watch = [Diagnostics.Stopwatch]::StartNew()
-        while (-not (Get-NetTCPConnection -LocalPort $UiPort -State Listen -ErrorAction SilentlyContinue)) {
+        while (-not (Listening $UiPort)) {
             if ($watch.Elapsed.TotalSeconds -gt 60) { throw 'FAIL: the second Vite did not start' }
             Start-Sleep -Milliseconds 500
         }
@@ -275,13 +291,13 @@ from information_schema.tables where table_schema='public' and table_type='BASE 
     }
     # ---- 7. Task 0080: a restored backup ----
     if ($WithRestore) {
-        if ($script:vite -and -not $script:vite.HasExited) { & taskkill /PID $script:vite.Id /T /F *> $null }
+        Stop-Vite
         $restored = "${db}_restored"
         function Stop-App { if ($script:app -and -not $script:app.HasExited) { Stop-Process -Id $script:app.Id -Force; $null = $script:app.WaitForExit(30000) } }
         function Start-App([string]$Name, [string]$Database, [string[]]$More = @()) {
             $env:SDV_LOCAL_DB_PASSWORD = $localPassword
             try {
-                $script:app = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $root `
+                $script:app = Start-Process -FilePath 'java' -PassThru @hidden -WorkingDirectory $root `
                     -ArgumentList (@('-jar', "`"$jarPath`"", '--spring.profiles.active=local', "--server.port=$Port", "--spring.datasource.url=jdbc:postgresql://localhost:5433/$Database", '--platform.erase-log.recheck=5s') + $More) `
                     -RedirectStandardOutput (Join-Path $run "$Name.out.log") -RedirectStandardError (Join-Path $run "$Name.err.log")
             } finally { Remove-Item Env:SDV_LOCAL_DB_PASSWORD -ErrorAction SilentlyContinue }
@@ -294,6 +310,8 @@ from information_schema.tables where table_schema='public' and table_type='BASE 
                 $body = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { (New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() }
                 [pscustomobject]@{ Status = [int]$_.Exception.Response.StatusCode; Body = $body }
             }
+            catch [Microsoft.PowerShell.Commands.HttpResponseException] { [pscustomobject]@{ Status = [int]$_.Exception.Response.StatusCode; Body = "$($_.ErrorDetails.Message)" } }
+            catch [System.Net.Http.HttpRequestException] { $null }
         }
         function Wait-For([string]$What, [scriptblock]$Until, [int]$Seconds = 150) {
             $w = [Diagnostics.Stopwatch]::StartNew()
@@ -374,7 +392,7 @@ from information_schema.tables where table_schema='public' and table_type='BASE 
     }
     Write-Host "Seed check passed. Logs: $run" -ForegroundColor Green
 } finally {
-    if ($script:vite -and -not $script:vite.HasExited) { & taskkill /PID $script:vite.Id /T /F *> $null }
+    Stop-Vite
     if ($script:app -and -not $script:app.HasExited) { Stop-Process -Id $script:app.Id -Force; $script:app.WaitForExit(30000) | Out-Null }
     Remove-Item Env:SDV_ERASE_LOG_FOLDER -ErrorAction SilentlyContinue
     try { $null = Sql 'postgres' "drop database if exists ${db}_restored with (force);"; & docker exec $container rm -f "/tmp/$db.dump" } catch { Write-Warning "Could not drop ${db}_restored or the dump. $_" }

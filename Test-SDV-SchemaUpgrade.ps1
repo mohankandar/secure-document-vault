@@ -107,6 +107,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+# Task 0103: macOS too (as task 0104's scripts). Windows PowerShell 5.1 has no $IsWindows.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$powershell = if ($OnWindows) { 'powershell.exe' } else { (Get-Process -Id $PID).Path }
 $container = 'sdv-postgres'
 $db = 'sdv_schema_test'
 $owner = 'sdv_schema_owner'
@@ -262,7 +265,7 @@ drop role if exists $owner;
 function Invoke-SchemaStep([string[]]$StepArgs) {
     $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'Update-SDV-Schema.ps1')) + $StepArgs + @('-Url', $hostUrl, '-Username', $owner, '-Jar', $jarPath)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    $r = Invoke-Native -File 'powershell.exe' -Arguments $psArgs -Environment @{ SDV_SCHEMA_DB_PASSWORD = $ownerPassword }
+    $r = Invoke-Native -File $powershell -Arguments $psArgs -Environment @{ SDV_SCHEMA_DB_PASSWORD = $ownerPassword }
     $r | Add-Member -NotePropertyName Seconds -NotePropertyValue $watch.Elapsed.TotalSeconds
     $r
 }
@@ -1169,7 +1172,7 @@ rollback;
         $w = [System.Diagnostics.Stopwatch]::StartNew()
         $copies = Invoke-Sql -Database 'postgres' -Sql ((1..$forks | ForEach-Object { "create database ${db}_$_ template $db owner $owner; revoke all on database ${db}_$_ from public;" }) -join "`n")
         Assert-That ($copies.Code -eq 0) "could not copy the scratch database: $($copies.Err.Trim())"
-        $mvn = (Get-Command mvn.cmd -ErrorAction Stop).Source
+        $mvn = (Get-Command $(if ($OnWindows) { 'mvn.cmd' } else { 'mvn' }) -ErrorAction Stop).Source
         $it = Invoke-Native -File $mvn -Arguments @('-o', '-f', (Join-Path $root 'backend\pom.xml'), '-pl', 'sdv-web,sdv-setup', '-am', 'test',
             '-Dtest=LegalHoldPostgresTest,AccessRequestPostgresTest,DuplicateIntakePostgresTest,IntakeReportPostgresTest,SensitivityReportPostgresTest,PlatformIdentityPostgresTest,SenderProfileServerContractTest,UnidentifiedIntakeAttemptPostgresTest,QuarantinePostgresTest,QuarantineFilterBlockingPostgresTest,QuarantineScalePostgresTest,StorageReportPostgresTest,ActivityReportPostgresTest,RestrictionsPostgresTest,PrimaryIdentifierPostgresTest,SealedAuditPostgresTest,HeldRedactionPostgresTest,UsageExportPostgresTest,NamedSeatsPostgresTest,PlatformFieldsPostgresTest,PlatformRecordValuesPostgresTest,RecordSearchScalePostgresTest,EraseLogPostgresTest,VeroSetupPlanPostgresTest,RoleHoldersPostgresTest,FirstStartLockPostgresTest', '-Dsurefire.failIfNoSpecifiedTests=false', '-Ppostgres-copies', "-Dit.forks=$forks", "-Dit.url=$hostUrl") -Environment @{
             SDV_IT_JDBC_USER = $owner; SDV_IT_JDBC_PASSWORD = $ownerPassword; SDV_IT_QUARANTINE_SCALE = "$QuarantineScale"; SDV_IT_RECORDS = "$SearchScale"; SDV_IT_REPORT_SCALE = "$ReportScale"; SDV_IT_ACTIVITY_PER_DAY = "$ActivityPerDay" }

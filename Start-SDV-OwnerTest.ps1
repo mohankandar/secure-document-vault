@@ -34,7 +34,7 @@ if (-not $UsersFile) { $UsersFile = Join-Path (Split-Path -Parent $root) 'dev-te
 $OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if (-not $OnWindows) { . (Join-Path $root 'scripts/local/SdvUnix.ps1') }
 $issuer = 'http://localhost:8181/realms/document-platform-local'
-$jar = Join-Path $root 'backend\sdv-web\target\local\sdv-web-0.1.0-SNAPSHOT-local.jar'
+$jar = Join-Path $root 'backend\sdv-web\target\local\sdv-web-1.0.0-rc.1-local.jar'
 $ui = Join-Path $root 'frontend\sdv-ui'
 $run = Join-Path $root '.runtime\owner-test'
 $state = Join-Path $run 'running.json'
