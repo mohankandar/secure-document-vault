@@ -30,6 +30,13 @@ Outcome: PARTLY DONE (all but Windows **as a service** and the Windows people pa
   - Install runbook and `Setup-SDV-VaultTransit.ps1`: "readable by this user only", not "this Windows user only".
   - Backup runbook, restore step 2: a start after a restore is not always paused (readiness was 200 with nothing erased
     since the backup); do the replay all the same.
+- **The owner test's seed Vero on macOS** (queue note, 15:35): it stopped with "Failed to determine a suitable driver
+  class". Not the shared build: it came back with nothing building. A 0104 bug in `scripts/local/SdvDetached.ps1`: `pwsh -File`
+  splits an argument such as `--spring.datasource.url=jdbc:postgresql://…` at its first colon (the `-name:value` form), so
+  java got no database address. The script now takes the command from the process's own command line, after its own path.
+  Checked: the arguments arrive whole (including `a b` and `-x:y`), exit codes pass through, a script-only command (the
+  local start) still runs, and the seed start the owner test makes reached readiness 200 on port 8291 (on the scratch
+  database `sdv_mac_0104`, then stopped).
 - **Time**: the scripted Linux install, from an empty network to the record found, took **12.5 minutes** of machine time
   (target under two hours). People's reading and typing time is not measured.
 - Removed afterwards: the five `vero-install-*` containers, their unnamed volumes (with the three scratch databases) and
@@ -67,6 +74,7 @@ The full build with all tests runs once in 0103 (queue rule: no full local runs 
 - `backend/sdv-web/src/test/java/com/sdv/platform/web/security/CachedIdentityLookupTest.java` (new)
 - `New-SDV-Package.ps1` (runs under `pwsh` off Windows)
 - `Setup-SDV-VaultTransit.ps1` (one message's wording)
+- `scripts/local/SdvDetached.ps1` (the macOS launcher: arguments with a colon)
 - `docs/operations/SDV_V1_GA_CLEAN_INSTALL_RUNBOOK.md`, `docs/operations/SDV_BACKUP_RESTORE_HA_RUNBOOK.md`
 - `docs/work/0097-install-log.md` (rows 13 to 23, time), this report
 - `docs/work/0097-proof/`: `install-0097-linux.ps1`, `install-0097-browser-linux.cjs`, `install-0097-open-linux.cjs`,
@@ -74,8 +82,8 @@ The full build with all tests runs once in 0103 (queue rule: no full local runs 
 
 ## Commits (hash and message), or "not committed"
 
-0829330 (package script), 498fea9 (guide fixes and the Windows proof), and this run's commit on `chore/install-proof`:
-"fix(identity): no empty answer kept after the first activation; the Linux install proof (task 0097)".
+0829330 (package script), 498fea9 (guide fixes and the Windows proof), 45d1be5 "fix(identity): no empty answer kept after the first activation; the Linux install proof (task 0097)",
+and "fix(local): the macOS launcher passes arguments with a colon whole (owner test's seed Vero)", all on `chore/install-proof`.
 
 ## Not done, and why
 
