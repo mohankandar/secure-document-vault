@@ -1,0 +1,621 @@
+# Screens map
+
+Checked against `c9ce280`.
+
+Read this map before changing this area; update it in the same change.
+
+This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For each screen it says who sees it, what it shows, which API path each action calls, and what it shows while loading, when empty and when something fails. API paths are written without the host. All of them are called through `liveApi.ts` or `api.ts`. The endpoints themselves are in `API-MAP.md`.
+
+## The shell
+
+### Start-up and sign-in
+
+- `main.tsx` loads `r7/entry` and mounts it.
+- `entry.tsx` runs `adoptLinkPath` (an approval link in the address) and `adoptPathRoute`, then renders `SignInGate`, which renders `R7App` keyed by a sign-in epoch.
+- `SignInGate.tsx` has three phases: working, in and out.
+  - `auth.ts` loads the sign-in settings from `GET /api/v1/session/sign-in` and runs OIDC with PKCE.
+  - Tokens are kept in memory only. Sign-out is shared between tabs through the BroadcastChannel `sdv-sign-out`.
+  - When the sign-in ends, the "Your sign-in has ended" dialog shows.
+  - The words for each `SDV-AUT` code come from `signInWords.ts`.
+- In LOCAL mode (development builds only), `api.ts` sends `X-SDV-Subject`, `X-SDV-Roles` and `X-SDV-Tenant-Id` instead of a token. The chosen entity goes in `X-SDV-Entity-Id`.
+
+### Requests and errors
+
+- `api.ts`
+  - `roleApi` sends JSON requests. A 401 with `SDV-AUT-001` or `SDV-AUT-003` ends the OIDC session.
+  - `contentDownload` raises `SDV-DOC-009` when a download is short.
+  - `contentExport` reads the `X-SDV-Export-*` headers (reference and fingerprint).
+- `liveApi.ts` holds every API path the screens use. `againWhenBusy` asks again, up to 4 times, when the answer is `SDV-SYS-018`.
+- `CardError.tsx` is the one way screens show failures: `describeFailure`, `loadFailed`, `actionFailed`, `exportFailureText`, `FailureNotice`, `LoadErrorCard` and `ActionError`. The words come from `errorWords` in `problemWords.ts`, which holds one sentence per error code (`CODE_WORDS`, `DOCUMENT_PROBLEM_WORDS`).
+
+### Store
+
+`store.tsx`:
+
+- **Route.** Hash routing `#/area/tab`, with `AREA_TABS` for each area. `routeFromPath` turns link paths into routes.
+- **Session.** Read from `GET /api/v1/session`. A failure reads "Session did not load".
+- **Roles.** `primaryRole`, `heldRoles` and `areas` come from `ROLES` in `model.ts`. `can(capability)` checks the session's capabilities.
+- **Theme.** Light, Dark or System, kept in localStorage `sdv.r7.theme`.
+- **Toasts.**
+
+### Areas, roles and capabilities
+
+Roles map to areas in `model.ts` `ROLES`. `Shell.tsx` also checks a capability for each area.
+
+| Area | Roles | Capability checked by `Shell` |
+|---|---|---|
+| `home` | `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` | `SEARCH_RECORDS` |
+| `workspace` | same as home | `SEARCH_RECORDS` |
+| `quarantine` | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` | `QUARANTINE_DOCUMENTS` |
+| `governance` | `BUSINESS_ADMIN` | any of `CONFIGURE_ROLE_PERMISSIONS`, `CONFIGURE_RETENTION`, `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_BUSINESS_LIMITS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT` |
+| `tenant` (IT) | `IT_ADMIN` | `CONFIGURE_INGESTION_SOURCES` |
+| `operations` | `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES` |
+| `system` | development builds only | none |
+
+If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role".
+
+### Shell, top bar and account menu
+
+- **`Shell.tsx`**
+  - The top bar tabs come from the person's areas. The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`).
+  - The command palette opens with Cmd or Ctrl+K. Phones get a bottom navigation bar.
+  - `Workspace` stays mounted while hidden, so a search survives a visit to another area.
+  - `RequestNotices` and `IntakeNotices` (`Notices.tsx`) are always mounted.
+  - Loading shows "Connecting to Vero…". A session error shows "Your session didn't start.". While an entity is being chosen, `EntityChooser` shows.
+- **`topbar/TopBar.tsx`** is a product-neutral bar: brand, tabs and account button. `topbar/topbar.css` styles it.
+- **`topbar/AccountMenu.tsx`** has:
+  - the person block
+  - entity radios
+  - theme (Light, Dark, System)
+  - an extra section
+  - sign-out (OIDC only)
+
+  Development builds add a local role switch and a Design system link.
+
+### Entities and first start (`EntityChoice.tsx`, `firstStartWords.ts`)
+
+- **Entity list.** Loads `GET /api/v1/session/entities`. A refusal with `SDV-AUT-010` drops the stored entity.
+- **Switching** calls `POST /api/v1/session/entity-switch`.
+- **First start** reads `GET /api/v1/first-start`. Activating calls `POST /api/v1/first-start/activate`.
+  - Limits: name at most `NAME_MAX` 120 characters, licence at most `LICENCE_MAX` 200000 characters.
+  - Codes: `SDV-ENT-001` and `SDV-ENT-002`.
+- **Waiting.** A person with no active entity sees a waiting message.
+
+### Design system, CSS and words files
+
+- `ui.tsx` holds the shared formatters and components:
+  - formatters: `fmtDate`, `fmtDateTime`, `fmtRel`, `humanize`, `levelWords`
+  - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`
+- `r7.css` holds the colour, type and spacing tokens from the approved canvases. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
+- `brand.ts` sets `PRODUCT_NAME = 'Vero'`.
+- `model.ts` sets `RoleId`, `AreaId`, `Capability`, `KNOWN_CAPABILITIES`, `ROLES` and `BUSINESS_LIMITS` (`pageSize` 25, `maxCommentLength` 2000, `maxTagLength` 80).
+- Each `*Words.ts` file holds the words and checks of one screen, kept apart so they can be tested.
+
+## Business user and stewards
+
+### Home (`Home.tsx`)
+
+- **Who:** anyone with `SEARCH_RECORDS`.
+- **Shows:**
+  - quick search (`QuickSearch.tsx` `useQuickSearch`)
+  - Recently viewed
+  - Needs attention: incomplete records from the last 30 days, per source
+  - an "Ask Vero" panel in development builds only
+- **Calls:**
+  - `GET /api/v1/business/search-schema`
+  - `GET /api/v1/business/me/recent-records?limit=`
+  - `POST /api/v1/business/search` (incomplete, last 30 days, per source, `pageSize` 5)
+- **Loading:** `Skeleton`.
+- **Empty:** "Records you open will show here." and "Nothing needs attention."
+- **Error:** a `Callout` with "Needs attention is unavailable".
+
+### Records workspace (`Workspace.tsx`)
+
+- **Who:** anyone with `SEARCH_RECORDS`.
+- **Shows:**
+  - a search bar with chips
+  - a Filters panel
+  - the results table with a pager (`SEARCH_PAGE_SIZE` 25)
+  - the record inspector, which is a drawer on narrow screens
+- **The record inspector shows:**
+  - identifiers
+  - `RecordLevelBox`
+  - documents, with locked and unavailable documents shown apart
+  - Details
+  - activity for each document
+- **Helpers:**
+  - `quickSearchRules.ts`: `ANYWHERE_MIN` 2, `ANYWHERE_MAX` 100
+  - `searchRouting.ts`: `FIELD_VALUE_MAX` 512, quick date ranges
+  - `sourceChoice.ts`: default sending system, kept in localStorage `vero.records.sourceId`
+  - `recordColumns.ts`: result columns
+- **Calls:**
+  - search: `GET /api/v1/business/search-schema`, `POST /api/v1/business/search`
+  - record: `GET /api/v1/business/records/{ref}`
+  - recent records: `GET /api/v1/business/me/recent-records`
+  - activity: `GET /api/v1/business/documents/{id}/activity`
+  - Quarantine: `QuarantineDialog` (see Quarantine)
+  - Level: `LevelDialog` with the record scope (see Sensitivity)
+- **Loading:** `Skeleton`.
+- **Empty:**
+  - nothing to search
+  - "Search by …"
+  - "No matching records"
+- **Error:** `LoadErrorCard`.
+
+### Document viewer (`Viewer.tsx`)
+
+- **Who:** `VIEW_PDF`. Opened from the Workspace and from a quarantine incident.
+- **Shows:**
+  - page canvas, previews and text search
+  - DocInfo tabs: Ask (development builds only), Details, Requests (stewards only), Comments, Tags, Activity
+  - next-record navigation
+- **Calls:**
+  - opening the document:
+    - `GET /api/v1/business/documents/{id}/viewer`
+    - `.../viewer/pages/{n}?scale=&viewingId=`
+    - `.../viewer/previews?first=&count=&viewingId=`
+    - `.../viewer/search?q=&viewingId=`
+  - download and print:
+    - Download: `GET .../download`
+    - Print: `POST .../print-event`, then the pages with `printId`
+  - Permanent redaction (`PERMANENT_REDACTION`): `POST .../redactions`
+  - comments, tags and activity:
+    - Tags: `GET`/`POST .../tags`
+    - Comments: `GET`/`POST .../comments`
+    - Activity: `GET .../activity`
+  - levels and requests:
+    - Level history: `GET /api/v1/business/documents/{id}/sensitivity/history`
+    - My requests: `GET /api/v1/business/access-requests`
+- **Highly Confidential documents** use the request popover and grants (`Sensitivity.tsx`). `SealedOriginalBar` shows for `REQUEST_SENSITIVE_ACCESS`.
+- **Error:**
+  - `SDV-SEN-008` on opening shows the locked message.
+  - `SDV-QUA-001` shows "unavailable".
+  - Other `SDV-DOC` codes use `DOCUMENT_PROBLEM_WORDS`.
+
+### Sensitivity (`Sensitivity.tsx`)
+
+- **Who:** stewards (`CHANGE_SENSITIVITY_LEVEL`). A Restricted steward can ask for print or download.
+- **`LevelDialog`**
+  - Raise: `POST /api/v1/business/{documents|records}/{id}/sensitivity/raise`
+  - Lower request: `.../sensitivity/lower-request`
+  - The reason must be 3 to 500 characters.
+- **`RequestPopover`:** `POST /api/v1/business/documents/{id}/access-requests` (kind `PRINT` or `DOWNLOAD`).
+- **Also here:** `RecordLevelBox`, `whenWords`, `recordWord`, `validGrant`, `pendingOf` and `refusalText`.
+- **Error:** the refusal text is shown inline.
+
+### Sealed originals (`SealedOriginal.tsx`)
+
+- **Who:** `REQUEST_SENSITIVE_ACCESS`, inside the viewer.
+- **Calls:**
+  - `GET /api/v1/business/documents/{id}/sealed-originals`
+  - `.../sealed-originals/{sealedId}/viewer`
+  - `.../viewer/pages/{n}?scale=1.25`
+- **Empty:** the bar shows nothing when there is no sealed original.
+
+### Notices (`Notices.tsx`)
+
+- **`RequestNotices`**
+  - **Who:** stewards.
+  - **Shows:** decisions on their own requests, from `GET /api/v1/business/access-requests`. What has been seen is kept in localStorage `vero.requests.seen.<subject>`.
+- **`IntakeNotices`**
+  - **Shows:** notices of corrected documents that were sent again.
+  - **Calls:** `GET /api/v1/business/intake-notices`, then `POST /api/v1/business/intake-notices/read`.
+
+### Quarantine (`Quarantine.tsx`, `quarantineWords.ts`)
+
+- **Who:** `QUARANTINE_DOCUMENTS` (stewards). Filter incidents are for the Restricted steward only.
+- **Shows:**
+  - open and released incidents
+  - `IncidentDetail`, with paging and a 3-second poll while an incident is preparing or releasing
+  - single releases
+  - `ExposureDrawer`
+- **Calls:**
+  - incidents:
+    - list: `GET /api/v1/quarantine/incidents`
+    - one incident: `GET /api/v1/quarantine/incidents/{id}?after=`
+  - quarantining:
+    - `QuarantineDialog`, also used by Workspace and Viewer: `POST /api/v1/quarantine/documents`
+    - by filter: `POST /api/v1/quarantine/filter/count`, then `POST /api/v1/quarantine/filter`
+  - releasing:
+    - one document: `POST /api/v1/quarantine/documents/{id}/release`
+    - the whole incident: `POST /api/v1/quarantine/incidents/{id}/release-request`
+  - exposure:
+    - report: `GET .../incidents/{id}/exposure?after=`
+    - CSV: `GET .../exposure/export`
+  - Open a document: `Viewer`
+- **Limits:** name at most 200 characters; reason 3 to 500. `filterProblem` checks the filter.
+- **Loading:** `Skeleton` / "Loading…".
+- **Empty:** no incidents.
+- **Error:** `FailureNotice`.
+
+## Business administration (`Governance.tsx`)
+
+- **Who:** `BUSINESS_ADMIN`.
+- **Frame:** `AreaFrame` gives the crumbs, title, lede and tab bar for every tab of this area. IT and Platform operations use it too.
+- **Approvals badge:** counts `GET /api/v1/admin/access-requests` plus `GET /api/v1/admin/quarantine-releases`.
+
+| Tab | Component | Calls | States |
+|---|---|---|---|
+| People & roles | `PeopleTab` | none (a fixed role table and a banner) | none |
+| Roles & permissions | `RolesTab` | `GET` and `PUT /api/v1/admin/role-capabilities` | load and save errors through `CardError` |
+| Keeping documents | `KeepingDocuments.tsx` | `GET` and `PUT /api/v1/admin/retention-policy` (read again before saving, to catch a change by someone else); held count from `GET /api/v1/admin/legal-holds` | `MAX_DAYS` 36500 |
+| Legal holds | `LegalHolds.tsx` | `GET /api/v1/admin/legal-holds/documents?identifier=` (350 ms pause after typing); `POST /api/v1/admin/legal-holds` once per document; `POST /api/v1/admin/legal-holds/{holdId}/release`; `GET /api/v1/admin/legal-holds/release-requests` | empty list; `FailureNotice` |
+| Restrictions | `Restrictions.tsx`, `restrictionWords.ts` | `GET /api/v1/admin/restrictions`, `.../records?after=`, `.../level-changes?after=` | needs `VIEW_RESTRICTIONS` |
+| Search fields | `SearchFields.tsx`, `FieldList.tsx` | see below | the order is read back after saving |
+| Approvals | `Approvals.tsx`, `ApprovalLink.tsx` | see below | see below |
+| Notifications | `NotificationsBusiness.tsx` | see below | `SDV-NTF-007` means notifications are switched off |
+| Reports | `Reports.tsx`, `storageWords.ts` | see below | see below |
+| Audit report | `AuditReports.tsx` | see "Audit report" below | see below |
+| Licence | `Licence.tsx`, `licenceWords.ts` | `GET /api/v1/admin/licence` | load error card |
+
+### Search fields
+
+The calls:
+
+- `GET /api/v1/admin/metadata-sources`
+- `GET /api/v1/admin/ingestion-sources/{id}/metadata-fields`
+- display order and record title: `GET`/`PUT /api/v1/admin/metadata-sources/{id}/...`
+- `PUT /api/v1/admin/metadata-sources/{id}/fields/{key}`
+- `GET /api/v1/admin/case-fields`
+- the sensitive switch: `PUT /api/v1/admin/case-fields/{key}/...`
+- the field list (`FieldList.tsx`):
+  - `GET /api/v1/admin/case-fields/export`
+  - `POST .../import/preview`
+  - `POST .../import`
+
+Fields are reordered by dragging.
+
+### Approvals
+
+The calls:
+
+- `GET /api/v1/admin/access-requests`
+- `GET .../decided`
+- deciding:
+  - one request: `POST .../access-requests/{id}/{decision}`
+  - in bulk: `POST .../access-requests/decisions` (`BULK_MAX` 100)
+- quarantine releases:
+  - `GET /api/v1/admin/quarantine-releases`
+  - `POST .../{id}/approve|decline`
+- approval links (`ApprovalLink.tsx`): `POST /api/v1/approval-links/open` and `POST /api/v1/approval-links/decide`. The link token is kept in sessionStorage `vero.approvalLink`; `entry.tsx` adopts it from the address.
+
+The screen has kind chips, a requester filter, grouping and review dialogs.
+
+### Notifications (Business admin)
+
+The calls:
+
+- `GET /api/v1/admin/notifications/business`
+- `PUT .../business/events/{id}`
+- `PUT .../business/time-zone`
+- recipients:
+  - `GET .../business/recipients`
+  - `POST .../business/recipients`
+  - `DELETE .../business/recipients/{id}`
+
+The shared parts are in `NotificationParts.tsx` and `notificationWords.ts`.
+
+### Reports
+
+There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; any other failure shows the `FailureNotice` card.
+
+| Sub-tab | Read | CSV export | Period |
+|---|---|---|---|
+| Daily intake | `GET /api/v1/admin/reports/intake` | `.../intake/export` | at most 31 days |
+| Sensitivity | `.../sensitivity` | `.../sensitivity/export` | at most 366 days |
+| Storage and retention | `.../storage` | `.../storage/export` (registered) | no period; a Refresh button |
+| Activity | `.../activity` | `.../activity/export` | at most 92 days; the busiest 20 |
+
+### Audit report (`AuditReports.tsx`, `auditReportWords.ts`)
+
+- **Who:** `GENERATE_AUDIT_REPORT`, on the Business administration tab and on the IT tab. Without it, the screen shows "Only a Business admin or IT generates audit reports".
+- **Shows:**
+  - a "New audit report" form: first and last day (whole days in UTC), result, record number (at most 300 characters) and level
+  - the register of every report, newest first
+  - Verify
+- **Calls:**
+  - `GET /api/v1/audit-reports`
+  - `POST /api/v1/audit-reports` (generate)
+  - `GET /api/v1/audit-reports/{id}/csv` or `.../pdf` (each copy is audited)
+  - `POST /api/v1/audit-reports/verify` with the fingerprint only
+- **Verify:** the SHA-256 of a chosen CSV is worked out in the browser by `sha256Hex`; the file is never sent. A pasted fingerprint is checked by `pastedFingerprint`.
+- **Loading:** the register heading shows "…".
+- **Empty:** "No audit report has been generated yet."
+- **Error:**
+  - the list: `FailureNotice` "Audit reports didn't load"
+  - generate: "Not generated"
+  - a download: "Not downloaded"
+  - Verify: "Not checked"
+  - a wrong period: the `periodProblem` text
+
+## IT (`TenantAdmin.tsx`)
+
+- **Who:** `IT_ADMIN` (`CONFIGURE_INGESTION_SOURCES`).
+- **Frame:** `AreaFrame`. The Storage tab is marked when `GET /api/v1/admin/storage-volumes` shows a volume that `volumeNeedsAttention`.
+
+### Storage (`Storage.tsx`)
+
+- **Shows:**
+  - a banner for each volume in trouble
+  - the volumes, with their role in words (`storageRoles`), how full each is, and when it warns and stops
+  - Technical details
+- **Calls:**
+  - `GET /api/v1/admin/storage-volumes`
+  - adding, in three steps (`AddVolume`):
+    1. name and folder
+    2. `POST /api/v1/admin/storage-volumes/check` (the write check)
+    3. role, then `POST /api/v1/admin/storage-volumes`
+  - Edit (`EditVolume`): `PUT /api/v1/admin/storage-volumes/{id}`
+- **Loading:** "Loading…".
+- **Empty:** "No volumes yet. Add one so Vero can store documents."
+- **Error:** `FailureNotice` "Storage didn't load"; "The folder wasn't checked"; "The volume wasn't added"; "The volume wasn't saved".
+
+### Sign-in (`SignIn.tsx`, `signInTestWords.ts`)
+
+- **Shows:** the sign-in connection, read only.
+- **Calls:**
+  - `GET /api/v1/admin/login-connection`
+  - Test sign-in: `POST /api/v1/admin/login-connection/test`
+- **The test answer** reads `PASSED`, `FAILED` or `NO_CONNECTION`. Anything but `PASSED` counts as not passed. The platform-core code is shown as it is. `codeHint` explains `IDN_TEST_SIGN_IN_REQUIRED`.
+
+### Integrations (`Integrations.tsx`)
+
+- **Shows:**
+  - the sending systems, with their status (`statusLine`)
+  - for the chosen system:
+    - what it sends
+    - its limits per delivery (`limitInUse`: the smaller of its own and the standard)
+    - how it proves who it is
+    - Technical details
+- **Calls:**
+  - reading:
+    - `GET /api/v1/admin/ingestion-sources`
+    - `GET .../standard-limits`
+    - `GET .../{id}/operations` (deliveries, documents and the last problem)
+    - `GET .../{id}/source-fields`
+    - `GET /api/v1/admin/login-connection` (the sign-in name)
+  - pausing and starting: `PUT /api/v1/admin/ingestion-sources/{id}`
+- **The three-step editor (`SourceEditor`)**
+  - **Reads:**
+    - `GET /api/v1/admin/case-fields` (types that are locked)
+  - **Saves:**
+    - a new system: `POST /api/v1/admin/ingestion-sources`
+    - its settings: `PUT .../{id}`
+    - each changed field: `PUT .../{id}/source-fields/{fieldKey}`
+  - A new system can be saved as paused.
+- **Loading:** "Loading…".
+- **Empty:**
+  - "No sending systems yet. Add the first one."
+  - "No fields yet."
+- **Error:** `FailureNotice` "Integrations didn't load"; "The sending system wasn't saved".
+
+### Notifications (IT) (`NotificationsIt.tsx`)
+
+- **Calls:**
+  - `GET /api/v1/admin/notifications/it`
+  - Connect channels: `PUT .../it`
+  - events:
+    - `GET .../it/events`
+    - `PUT .../it/events/{id}`
+  - time zone: `PUT .../it/time-zone`
+  - recipients:
+    - `GET .../it/recipients`
+    - `POST .../it/recipients`
+    - `DELETE .../it/recipients/{id}`
+- **Error:** `SDV-NTF-007` means notifications are switched off.
+
+### Other IT tabs
+
+- **Problems:** `Problems` with `role="tenantIt"`, plus `Checks` (see Platform operations).
+- **Audit report:** the same `AuditReports` as Business administration.
+- **About:** `About` with `role="tenantIt"`, which adds `Licence`. IT can also export usage with `POST /api/v1/admin/licence/usage-export?startAgain=`; `SDV-LIC-003` shows "start again".
+
+## Platform operations (`Operations.tsx`, `opsWords.ts`)
+
+- **Who:** `PLATFORM_OPERATIONS_ADMIN` (`VIEW_TECHNICAL_FAILURES`).
+- **Frame:** `AreaFrame`.
+
+### Overview
+
+- **Shows:**
+  - one opening sentence (`overviewSentence`)
+  - four tiles: Problems, Storage, Services and Cleanup, each opening its tab
+  - Latest activity: meaningful events only (`isMeaningfulActivity`), reading up to 5 pages back
+- **Calls:**
+  - `GET /api/v1/operations/summary`
+  - `GET /api/v1/operations/retention-status`
+  - `GET /api/v1/operations/audit-events?limit=100`
+  - documents deleted today: `GET .../audit-events` with `action=DOCUMENT_RETENTION_DELETED`
+- **Loading:** "Loading…"; the cleanup tile says "Counting…".
+- **Empty:** "Nothing lately besides searches and routine views."
+- **Error:** `FailureNotice` "The overview didn't load"; "The latest activity didn't load."
+
+### Problems (`Problems.tsx`, `problemWords.ts`)
+
+- **Who:** Platform operations, and IT read only.
+- **Shows:**
+  - the problems, grouped by chips: Could not store, Stuck and Missing documents
+  - a drawer for each problem: What happened, What it means, What you can do, "Copy a note" (`problemNote`), Technical details
+  - a "too busy" callout when `busyAnswers.lastHour` is above 0
+  - Unidentified intake attempts (last 7 days)
+- **Calls:** `GET /api/v1/operations/summary`. "Check again" loads it again.
+- **Loading:** "Loading…".
+- **Empty:** "No problems right now." / "None of this kind right now." / "None in the last 7 days."
+- **Error:** `FailureNotice` "Problems didn't load"; a callout when part of the list did not load.
+
+### Storage (read only)
+
+- **Shows:** each volume's role (`storageRoleWord`), how full it is and whether it can store (`canStoreWords`), "What to do" (`storageWhatToDo`) and Technical details.
+- **Calls:** `GET /api/v1/operations/summary`.
+- **Empty:** "No storage volume is set up."
+- **Error:** `FailureNotice` "Storage didn't load".
+
+### Health
+
+- **Shows:**
+  - services: Vero, Database and Key service
+  - `Checks`
+  - Automatic cleanup (`cleanupWords`)
+  - a callout when the database schema doesn't match (`schemaWords`)
+  - Technical details
+- **Calls:**
+  - `GET /api/v1/operations/summary`
+  - `GET /api/v1/operations/retention-status`
+  - `GET /api/v1/system/info`
+  - "Check now" loads them again.
+- **Loading:** "Checking…".
+- **Error:** `FailureNotice` "Vero couldn't check its services"; the cleanup panel says "Vero couldn't say how automatic cleanup is doing."
+
+### Checks (`Checks.tsx`, `checkWords.ts`)
+
+- **Who:** Platform operations (Health) and IT (Problems).
+- **Calls:**
+  - `GET /api/v1/operations/checks`
+  - Download diagnostic bundle: `GET /api/v1/operations/diagnostic-bundle` (audited)
+- **Loading:** "Loading…".
+- **Empty:** "Not checked yet. Check again in a minute."
+- **Error:** `FailureNotice` "The checks didn't load"; "Not saved".
+
+### Audit (`AuditLog.tsx`, `auditWords.ts`)
+
+- **Shows:**
+  - filters: activity group (`ACTIVITY_GROUPS`), person, period (default last 7 days), sensitivity and record number
+  - More filters: action code, actor, target, correlation ID, result, and "Include view events"
+  - audit events as sentences (`auditSentence`)
+  - a drawer for each event, with Technical details
+- **Calls:**
+  - `GET /api/v1/operations/audit-events` with a cursor; "Load older events" gets the next page
+  - Export: `GET /api/v1/operations/audit-events/export` (audited)
+- **Loading:** "Loading…".
+- **Empty:** "Nothing matches in the events loaded so far."
+- **Error:** `FailureNotice` "The audit didn't load"; "Older events didn't load"; an inline note when the export failed.
+
+### About (`About.tsx`)
+
+- **Who:** Platform operations and IT.
+- **Shows:**
+  - facts: product, status, organization, sign-in, checked
+  - "Copy details for support"
+  - Technical details
+  - IT also sees `Licence`
+- **Calls:**
+  - `GET /api/v1/system/info`
+  - `GET /api/v1/session`
+  - IT only: `GET /api/v1/admin/login-connection`
+- **Loading:** "Loading…".
+- **Error:** `FailureNotice` "About this installation didn't load".
+
+## Design system (`DesignSystem.tsx`)
+
+- **Who:** development builds only (area `system`).
+- **Tabs:**
+  - Foundations: colour, type and layout
+  - Components: buttons, status, inputs and callouts
+  - States: loading, empty, error and permission boundary
+- **Calls:** none.
+
+## Source files
+
+- `frontend/sdv-ui/src/api.ts`
+- `frontend/sdv-ui/src/auth.ts`
+- `frontend/sdv-ui/src/main.tsx`
+- `frontend/sdv-ui/src/vite-env.d.ts`
+- `frontend/sdv-ui/src/r7/About.tsx`
+- `frontend/sdv-ui/src/r7/ApprovalLink.tsx`
+- `frontend/sdv-ui/src/r7/approvalLinkWords.ts`
+- `frontend/sdv-ui/src/r7/Approvals.tsx`
+- `frontend/sdv-ui/src/r7/AuditLog.tsx`
+- `frontend/sdv-ui/src/r7/AuditReports.tsx`
+- `frontend/sdv-ui/src/r7/auditReportWords.ts`
+- `frontend/sdv-ui/src/r7/auditWords.ts`
+- `frontend/sdv-ui/src/r7/brand.ts`
+- `frontend/sdv-ui/src/r7/CardError.tsx`
+- `frontend/sdv-ui/src/r7/Checks.tsx`
+- `frontend/sdv-ui/src/r7/checkWords.ts`
+- `frontend/sdv-ui/src/r7/DesignSystem.tsx`
+- `frontend/sdv-ui/src/r7/EntityChoice.tsx`
+- `frontend/sdv-ui/src/r7/entry.tsx`
+- `frontend/sdv-ui/src/r7/FieldList.tsx`
+- `frontend/sdv-ui/src/r7/firstStartWords.ts`
+- `frontend/sdv-ui/src/r7/Governance.tsx`
+- `frontend/sdv-ui/src/r7/Home.tsx`
+- `frontend/sdv-ui/src/r7/Integrations.tsx`
+- `frontend/sdv-ui/src/r7/KeepingDocuments.tsx`
+- `frontend/sdv-ui/src/r7/LegalHolds.tsx`
+- `frontend/sdv-ui/src/r7/Licence.tsx`
+- `frontend/sdv-ui/src/r7/licenceWords.ts`
+- `frontend/sdv-ui/src/r7/liveApi.ts`
+- `frontend/sdv-ui/src/r7/model.ts`
+- `frontend/sdv-ui/src/r7/Notices.tsx`
+- `frontend/sdv-ui/src/r7/NotificationParts.tsx`
+- `frontend/sdv-ui/src/r7/NotificationsBusiness.tsx`
+- `frontend/sdv-ui/src/r7/NotificationsIt.tsx`
+- `frontend/sdv-ui/src/r7/notificationWords.ts`
+- `frontend/sdv-ui/src/r7/Operations.tsx`
+- `frontend/sdv-ui/src/r7/opsWords.ts`
+- `frontend/sdv-ui/src/r7/Problems.tsx`
+- `frontend/sdv-ui/src/r7/problemWords.ts`
+- `frontend/sdv-ui/src/r7/Quarantine.tsx`
+- `frontend/sdv-ui/src/r7/quarantineWords.ts`
+- `frontend/sdv-ui/src/r7/QuickSearch.tsx`
+- `frontend/sdv-ui/src/r7/quickSearchRules.ts`
+- `frontend/sdv-ui/src/r7/r7.css`
+- `frontend/sdv-ui/src/r7/recordColumns.ts`
+- `frontend/sdv-ui/src/r7/Reports.tsx`
+- `frontend/sdv-ui/src/r7/Restrictions.tsx`
+- `frontend/sdv-ui/src/r7/restrictionWords.ts`
+- `frontend/sdv-ui/src/r7/SealedOriginal.tsx`
+- `frontend/sdv-ui/src/r7/SearchFields.tsx`
+- `frontend/sdv-ui/src/r7/searchRouting.ts`
+- `frontend/sdv-ui/src/r7/Sensitivity.tsx`
+- `frontend/sdv-ui/src/r7/Shell.tsx`
+- `frontend/sdv-ui/src/r7/SignIn.tsx`
+- `frontend/sdv-ui/src/r7/SignInGate.tsx`
+- `frontend/sdv-ui/src/r7/signInTestWords.ts`
+- `frontend/sdv-ui/src/r7/signInWords.ts`
+- `frontend/sdv-ui/src/r7/sourceChoice.ts`
+- `frontend/sdv-ui/src/r7/Storage.tsx`
+- `frontend/sdv-ui/src/r7/storageWords.ts`
+- `frontend/sdv-ui/src/r7/store.tsx`
+- `frontend/sdv-ui/src/r7/TenantAdmin.tsx`
+- `frontend/sdv-ui/src/r7/ui.tsx`
+- `frontend/sdv-ui/src/r7/Viewer.tsx`
+- `frontend/sdv-ui/src/r7/Workspace.tsx`
+- `frontend/sdv-ui/src/r7/topbar/AccountMenu.tsx`
+- `frontend/sdv-ui/src/r7/topbar/topbar.css`
+- `frontend/sdv-ui/src/r7/topbar/TopBar.tsx`
+
+## Open points seen while reading
+
+File paths are relative to `frontend/sdv-ui/src/`.
+
+| File:line | Kind | Observation |
+|---|---|---|
+| `r7/Home.tsx:37` | defect | When the search schema fails to load, `attention` stays `null`. Line 151 then shows the `Skeleton` forever and never shows the error. The schema error is also stored as the "Needs attention" error. |
+| `r7/Viewer.tsx:611` | defect | The text `` `The 's level` `` is missing the record word, so it reads "The 's level". |
+| `r7/Workspace.tsx:99` | defect | A failed record load sets the whole results area to the error card, so the results are hidden as well. |
+| `r7/Workspace.tsx:315` | naming | The results heading falls back to `'SDV'`, the old name, rather than `PRODUCT_NAME`. |
+| `r7/Workspace.tsx:7` | duplicate | `record` is imported twice, as `record` and as `record as loadRecord`. |
+| `r7/About.tsx:52` | naming | The Build line falls back to `'SDV'` when the server sends no `productCode`. |
+| `r7/ApprovalLink.tsx:44` | defect | `REDACT_HELD`, `RELEASE_HOLD` and `LOWER_RECORD_LEVEL` requests all read "Lower the level of one document". |
+| `r7/ApprovalLink.tsx:47` | doc-code gap | Shows the server's `message`, against the task 0044 rule that screens never show server text. |
+| `r7/Sensitivity.tsx:239` | doc-code gap | The request text says "within 24 hours" as a fixed value. |
+| `r7/LegalHolds.tsx:93` | defect | The search label is fixed as "Contract number" instead of the record's own identifier label. |
+| `r7/Restrictions.tsx:113` | defect | The button text "Next 50" is fixed; the page size comes from the server. |
+| `r7/EntityChoice.tsx:72` | unused | Tells a Business Admin they can activate further entities, but no screen calls `POST /api/v1/admin/entities/{slotId}/activate`. |
+| `r7/Licence.tsx:25` | doc-code gap | Shows the server's `clockMessage` text. |
+| `r7/NotificationsIt.tsx:78` | doc-code gap | Shows the server's `reason` text next to the code. |
+| `r7/Governance.tsx:99` | naming | The People & roles banner names an outside sign-in product as an example, against the independence rule. |
+| `r7/Integrations.tsx:333` | naming | The "Where the secret is kept" placeholder starts with an outside sign-in product's name. |
+| `r7/Integrations.tsx:131` | defect | After a failed load, the list says "No sending systems yet. Add the first one." under the error card. |
+| `r7/Problems.tsx:106` | defect | After a failed load, the list says "No problems right now." under the error card. |
+| `r7/Storage.tsx:78` | defect | After a failed load, the table keeps "Loading…" under the error card. |
+| `r7/AuditLog.tsx:137` | defect | After a failed first load, the list says "Nothing matches in the events loaded so far." under the error card. |
+| `r7/topbar/TopBar.tsx:21` | unused | The `extra` prop is never passed by `Shell`. |
+| `r7/topbar/AccountMenu.tsx:18` | unused | `AccountPerson.entity` is never set. |
+| `r7/liveApi.ts:254` | unused | `recordLevelHistory` has no caller. |
+| `r7/Approvals.tsx:49` | unused | `waitingSummary` has no caller. |
+| `r7/opsWords.ts:146` | unused | `setOnPurpose` has no caller. |
+| `r7/notificationWords.ts:20` | unused | `frequencyWords` is used only by tests. |
+| `api.ts:6` | unused | `LOCAL_ISOLATION_ENTITY_ID` is used only by tests. |
+| `r7/liveApi.ts` (no line) | unused | No screen calls these endpoints (see `API-MAP.md`): `role-conflicts`, `grant-history`, `foundation/context`, `capacity-banner`, `GET storage-volumes/{volumeId}`, `placement-preview`, `GET ingestion-sources/{sourceId}`, `PUT ingestion-sources/{sourceId}/metadata-fields/{fieldKey}`, `.../metadata-fields/{fieldKey}/history`, `POST /api/v1/admin/entities/{slotId}/activate`. |
