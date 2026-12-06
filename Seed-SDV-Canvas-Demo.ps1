@@ -213,7 +213,9 @@ $localUrl = "jdbc:postgresql://localhost:5433/$Database"
 $stopOnStderr = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 $env:PLATFORM_SETUP_DB_URL = $localUrl; $env:PLATFORM_SETUP_DB_USER = 'sdv'; $env:PLATFORM_SETUP_DB_PASSWORD = & (Join-Path $ScriptFolder 'scripts\local\Get-SdvLocalDbPassword.ps1') -Root $ScriptFolder
 try {
-    $setupOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptFolder 'setup.ps1') apply `
+    # Task 0104: on macOS and Linux the pwsh this runs in.
+    $shell = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { 'powershell.exe' } else { (Get-Process -Id $PID).Path }
+    $setupOut = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptFolder 'setup.ps1') apply `
         -Licence (Join-Path $ScriptFolder 'dev\setup\licence-vero-demo.json') -Signin (Join-Path $ScriptFolder 'dev\setup\signin-vero-demo.json') `
         --run-log (Join-Path $SetupRuntime 'platform-setup-runs.log') `
         --config-out (Join-Path $SetupRuntime 'platform-tenant.properties') 2>&1

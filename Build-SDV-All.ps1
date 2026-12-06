@@ -76,7 +76,12 @@ Write-Host "Vero build - identity on platform-core (task 0041) / migration 035"
 # java -version writes its version text to STDERR. Windows PowerShell 5.1
 # can promote native STDERR to NativeCommandError when ErrorActionPreference=Stop,
 # so capture it through cmd.exe instead of invoking java directly.
-$javaText = (& cmd.exe /d /c "java -version 2>&1" | Out-String)
+# Task 0104: on macOS and Linux through sh, the same way.
+if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+    $javaText = (& cmd.exe /d /c "java -version 2>&1" | Out-String)
+} else {
+    $javaText = (& /bin/sh -c 'java -version 2>&1' | Out-String)
+}
 $javaExit = $LASTEXITCODE
 if ($javaExit -ne 0 -or $javaText -notmatch 'version "21[\.]') {
     throw "Java 21 is required. Detected:`n$javaText"

@@ -11,7 +11,7 @@
     - the AppRole method, when there is none at -AppRoleMount, and a role for Vero with <prefix>-app only. Task 0102: its
       secret ID lasts -SecretIdHours (90 days) and -SecretIdUses logins, and the login and its tokens work only from
       -VeroAddresses. <prefix>-app reads only Vero's own secrets (secret/platform/vero/*);
-    - one file with the role ID and the secret ID (-OutFile), readable by this Windows user only. Nothing secret is
+    - one file with the role ID and the secret ID (-OutFile), readable by this Windows user only (macOS: chmod 600). Nothing secret is
       printed.
   It looks at everything first and changes nothing when something is already there but different: it never changes an
   existing mount, key, policy or role. It refuses a Vault that is sealed, not initialised or not reachable, and never
@@ -203,11 +203,16 @@ if (-not $fileThere) {
     $stream = [IO.File]::Open($OutFile, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
     $written = $false
     try {
-        $acl = New-Object Security.AccessControl.FileSecurity
-        $acl.SetAccessRuleProtection($true, $false)
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'Allow')))
-        [IO.File]::SetAccessControl($OutFile, $acl)
+        if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+            $acl = New-Object Security.AccessControl.FileSecurity
+            $acl.SetAccessRuleProtection($true, $false)
+            $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+            $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'Allow')))
+            [IO.File]::SetAccessControl($OutFile, $acl)
+        } else {
+            # Task 0104: this user only (chmod 600), before the secret goes in.
+            [IO.File]::SetUnixFileMode($OutFile, [IO.UnixFileMode]'UserRead, UserWrite')
+        }
         $secretId = Invoke-Vault 'POST' "auth/$AppRoleMount/role/$RoleName/secret-id" @{ metadata = '{"made-by":"Setup-SDV-VaultTransit"}' }
         if ($secretId.Status -eq 200) {
             $lines = @('# Vero''s login to Vault (task 0083). Keep it out of every repository, log and chat.',

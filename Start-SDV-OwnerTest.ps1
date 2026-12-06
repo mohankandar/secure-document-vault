@@ -6,7 +6,8 @@
       .\Start-SDV-OwnerTest.ps1
 
   Local computer only. What is there already is used as it is; nothing is ever dropped, removed or reset:
-    1. starts the containers sdv-postgres, sdv-vault and lexa-keycloak (with its database) when they are stopped;
+    1. starts the containers sdv-postgres, sdv-vault and the login system when they are stopped: vero-keycloak (with its
+       database) where there is one (the Mac, docs/development/MAC-SETUP.md), else lexa-keycloak;
     2. builds Vero when the last build is not of this version;
     3. makes the database sdv_vero when it is missing, and runs the schema step;
     4. the first time, makes the customer's keys and loads the demo customer (setup), and asks for a Vault token with the policy
@@ -21,12 +22,17 @@
 param(
     [ValidatePattern('^sdv_[a-z0-9_]+$')][string]$Database = 'sdv_vero',
     [switch]$ScratchKeyService,
-    # Only the file's keys are looked at (is there such a test person?), never a password.
-    [string]$UsersFile = 'C:\dev\sdv\dev-test-users.properties'
+    # Only the file's keys are looked at (is there such a test person?), never a password. Default: beside the repository
+    # (task 0104; filled in below, because Windows PowerShell 5.1 leaves $PSScriptRoot empty in parameter defaults).
+    [string]$UsersFile = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = $PSScriptRoot
+if (-not $UsersFile) { $UsersFile = Join-Path (Split-Path -Parent $root) 'dev-test-users.properties' }
+# Task 0104: Windows PowerShell 5.1 has no $IsWindows, so the platform is asked for this way.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if (-not $OnWindows) { . (Join-Path $root 'scripts/local/SdvUnix.ps1') }
 $issuer = 'http://localhost:8181/realms/document-platform-local'
 $jar = Join-Path $root 'backend\sdv-web\target\local\sdv-web-0.1.0-SNAPSHOT-local.jar'
 $ui = Join-Path $root 'frontend\sdv-ui'
@@ -43,21 +49,30 @@ function Sql([string]$In, [string]$Text) {
 }
 function Answers([string]$Url) { try { (Invoke-WebRequest $Url -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $false } }
 function Wait-Until([scriptblock]$Until, [int]$Seconds) { for ($i = 0; $i -lt $Seconds; $i++) { if (& $Until) { return $true }; Start-Sleep -Seconds 1 }; $false }
-function Listening([int]$Port) { [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) }
+function Listening([int]$Port) {
+    if (-not $OnWindows) { return [bool]@(Get-SdvUnixListener $Port).Count }
+    [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+}
 # A step in its own window, its output in a log; a native program's stderr must not stop this script.
 function Invoke-Step([string]$What, [string]$Log, [string]$Script, [string[]]$Arguments) {
     $before = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root $Script) @Arguments *> (Join-Path $run $Log)
+    if ($OnWindows) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root $Script) @Arguments *> (Join-Path $run $Log) }
+    else { & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $root $Script) @Arguments *> (Join-Path $run $Log) }
     $code = $LASTEXITCODE; $ErrorActionPreference = $before
     if ($code -ne 0) { throw "$What failed (exit $code). Log: $(Join-Path $run $Log)" }
 }
 function Start-Vero([string]$Log, [int]$Port) {
-    $p = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $root `
-        -ArgumentList @('-jar', "`"$jar`"", '--spring.profiles.active=local', "--server.port=$Port", "--spring.datasource.url=jdbc:postgresql://localhost:5433/$Database") `
-        -RedirectStandardOutput (Join-Path $run "$Log.out.log") -RedirectStandardError (Join-Path $run "$Log.err.log")
+    if ($OnWindows) {
+        $p = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $root `
+            -ArgumentList @('-jar', "`"$jar`"", '--spring.profiles.active=local', "--server.port=$Port", "--spring.datasource.url=jdbc:postgresql://localhost:5433/$Database") `
+            -RedirectStandardOutput (Join-Path $run "$Log.out.log") -RedirectStandardError (Join-Path $run "$Log.err.log")
+    } else {
+        $p = Start-SdvUnixBackground 'java' @('-jar', $jar, '--spring.profiles.active=local', "--server.port=$Port", "--spring.datasource.url=jdbc:postgresql://localhost:5433/$Database") `
+            $root (Join-Path $run "$Log.out.log") (Join-Path $run "$Log.err.log")
+    }
     $up = Wait-Until { $p.HasExited -or (Answers "http://127.0.0.1:$Port/actuator/health/readiness") } 150
     if (-not $up -or $p.HasExited) {
-        if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+        if (-not $p.HasExited) { if ($OnWindows) { Stop-Process -Id $p.Id -Force } else { Stop-SdvUnixProcessTree $p.Id } }
         throw "Vero did not start. Log: $(Join-Path $run "$Log.out.log")"
     }
     $p
@@ -75,12 +90,16 @@ if (Test-Path -LiteralPath $state) {
         exit 0
     }
 }
+& docker info --format '{{.ServerVersion}}' *> $null
+if ($LASTEXITCODE -ne 0) { Stopped 'Docker is not running. Start Docker Desktop first.' }
 foreach ($p in 8280, 5183, 8291) { if (Listening $p) { Stopped "port $p is in use. Stop what uses it (.\Stop-SDV-OwnerTest.ps1, or .\stop-local.cmd for an earlier local start) and run this again." } }
 if (-not (Test-Path -LiteralPath $UsersFile -PathType Leaf)) { Stopped "the test people are not made yet. Run .\Set-SDV-DevKeycloak.ps1 once (it asks for the Keycloak admin), then this again." }
 foreach ($person in 'PLATFORM_OPERATIONS', 'BUSINESS_ADMIN_2') {
     if (-not (Select-String -LiteralPath $UsersFile -Pattern "^$person\.username=" -Quiet)) { Write-Warning "Test person $person is missing: run .\Set-SDV-DevKeycloak.ps1 once more. The other people work." }
 }
-$containers = @('sdv-postgres', 'lexa-keycloak-db', 'lexa-keycloak') + @(if (-not $ScratchKeyService) { 'sdv-vault' })
+# Task 0104: Vero's own login system where there is one (the Mac has no other), else the one this computer had before.
+$keycloak = if ((& docker ps -a --filter 'name=^/vero-keycloak$' --format '{{.Names}}' | Out-String).Trim()) { 'vero-keycloak' } else { 'lexa-keycloak' }
+$containers = @('sdv-postgres', "$keycloak-db", $keycloak) + @(if (-not $ScratchKeyService) { 'sdv-vault' })
 foreach ($name in $containers) {
     $s = (& docker ps -a --filter "name=^/$name$" --format '{{.State}}' | Out-String).Trim()
     if ($s -eq '') { Stopped "there is no container $name. This script never makes one." }
@@ -160,7 +179,12 @@ try {
         try {
             $more = @(if ($Database -ne 'sdv_vero') { '-StorageFolder', (Join-Path $run "$Database-storage-a"), '-StandbyStorageFolder', (Join-Path $run "$Database-storage-b") })
             Invoke-SetupStep 'The demo data' 'seed.log' 'Seed-SDV-Canvas-Demo.ps1' (@('-Base', 'http://127.0.0.1:8291', '-Database', $Database) + $more)
-        } finally { if (-not $seedVero.HasExited) { Stop-Process -Id $seedVero.Id -Force; $null = $seedVero.WaitForExit(30000) } }
+        } finally {
+            if (-not $seedVero.HasExited) {
+                # Task 0104: on macOS the process is the pwsh that runs Java; the tree stop ends both.
+                if ($OnWindows) { Stop-Process -Id $seedVero.Id -Force; $null = $seedVero.WaitForExit(30000) } else { Stop-SdvUnixProcessTree $seedVero.Id }
+            }
+        }
         Set-Content -LiteralPath $seeded -Encoding ascii -Value (Get-Date -Format s)
         Say 'demo data: made'
     }
@@ -176,8 +200,12 @@ try {
     $env:SDV_API_TARGET = 'http://127.0.0.1:8280'
     $env:VITE_SECURITY_MODE = 'OIDC' # or the development screens use the local test sign-in
     Remove-Item Env:SDV_LOCAL_DB_PASSWORD -ErrorAction SilentlyContinue
-    $screens = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'npm', 'run', 'dev') -WorkingDirectory $ui -PassThru -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $run 'screens.out.log') -RedirectStandardError (Join-Path $run 'screens.err.log')
+    if ($OnWindows) {
+        $screens = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'npm', 'run', 'dev') -WorkingDirectory $ui -PassThru -WindowStyle Hidden `
+            -RedirectStandardOutput (Join-Path $run 'screens.out.log') -RedirectStandardError (Join-Path $run 'screens.err.log')
+    } else {
+        $screens = Start-SdvUnixBackground 'npm' @('run', 'dev') $ui (Join-Path $run 'screens.out.log') (Join-Path $run 'screens.err.log')
+    }
     [pscustomobject]@{ backend = $vero.Id; frontend = $screens.Id; database = $Database } | ConvertTo-Json | Set-Content -LiteralPath $state -Encoding ascii
     if (-not (Wait-Until { Listening 5183 } 60)) { throw "The screens did not start. Log: $(Join-Path $run 'screens.out.log')" }
     Say 'screens: started on port 5183'
