@@ -1,0 +1,489 @@
+# API map
+
+Checked against `c9ce280`.
+
+Read this map before changing this area; update it in the same change.
+
+Every HTTP address Vero answers, grouped by controller. All controllers live in `backend/sdv-web/src/main/java/com/sdv/platform/web` (written `WEB` below). Paths are exact, with the class-level prefix. Path variables keep the names used in the code.
+
+## How access is decided
+
+1. **Filters before sign-in** (in this order): platform-core's reference filter, `CorrelationIdFilter` (sets `X-Correlation-Id`), `SchemaGateFilter` (503 `SDV-SYS-001`/`-002`/`-014` while the database does not match this version; open: `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/api/v1/system/info`, `/error`), `EraseGateFilter` and `ReadinessBusyAnswer` (same order value), `RequestBodyLimitFilter` (413 `SDV-SYS-019`; 1 MiB per body, 8 MiB for `POST /api/v1/ingestion/submissions`, the PDF upload is not limited here).
+2. **Spring Security** (`SecurityConfiguration`): stateless, CSRF off, no other origin allowed. `permitAll` only for `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/api/v1/session/sign-in`, `/error`. Everything else needs a sign-in. The sign-in mode is `sdv.auth.mode`: `enterprise-jwt` (bearer token checked against the login system), `local-header` (local profile only: headers `X-SDV-Tenant-Id`, `X-SDV-Subject`, `X-SDV-Roles` or `X-SDV-Source-Id`, from this computer only), or `disabled` (every protected address is refused, `SDV-SYS-006`).
+3. **After sign-in**: `ActiveTenantFilter` (403 `SDV-AUT-009` when the entity is suspended or unknown) and `EntityChoiceFilter` (a person who has not chosen an entity gets 409 `SDV-AUT-010`, except `GET /api/v1/session/entities`, `POST /api/v1/admin/entities/{slotId}/activate`, `GET /api/v1/first-start`, `POST /api/v1/first-start/activate`). `RoleHolderFilter` records which list roles a person holds (for notification lists); it never refuses.
+4. **Interceptors**: on `/api/v1/ingestion/**`, `IntakeRateLimit` (503 `SDV-SYS-018` over `sdv.limits.intake-requests-per-minute`, default 6000) and `LicenceGate` (only on methods marked `@LicensedIntake`: `SDV-LIC-001` when the licence ends intake, `SDV-LIC-002` when it can't be checked). On `/api/**`, `SeatMeter` counts active people for the licence seats; it never refuses.
+5. **In the controller**: there is no `@PreAuthorize` anywhere. Each method calls `SecurityContextFacade.requirePrincipal()` (a person) or `requireIngestionSourcePrincipal()` (a sending system), then `AuthorizationService.require(principal, Capability.X)`. Capabilities come from roles (`RoleCapabilities`), changed per entity by the Business Admin's overrides (`CapabilityPolicyService`; only Business User and Document Steward, only the five capabilities listed under `GET /api/v1/admin/role-capabilities`). A refused `require` writes `AUTHORIZATION_DENIED` (outcome DENIED) and answers 403 `SDV-ROL-006`, unless the controller turns it into its own code (named in the tables).
+6. **Document level checks** happen in the services (`DocumentAccessGuard`): the person's clearance (`VIEW_CONFIDENTIAL`, `VIEW_HIGHLY_CONFIDENTIAL`) decides which documents they may open. A refusal writes `DOCUMENT_ACCESS_REFUSED`; printing or downloading a Highly Confidential document uses an approved grant and writes `SENSITIVE_ACCESS_GRANT_USED`.
+
+Roles to capabilities (defaults, `RoleCapabilities`):
+
+| Role | Capabilities |
+|---|---|
+| `BUSINESS_USER` | `SEARCH_RECORDS`, `VIEW_PDF` |
+| `DOCUMENT_STEWARD` | the above, `PERMANENT_REDACTION`, `DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `ADD_DOCUMENT_TAG`, `ADD_DOCUMENT_COMMENT`, `VIEW_CONFIDENTIAL`, `CHANGE_SENSITIVITY_LEVEL`, `QUARANTINE_DOCUMENTS` |
+| `RESTRICTED_STEWARD` | Document Steward's, plus `VIEW_HIGHLY_CONFIDENTIAL`, `REQUEST_SENSITIVE_ACCESS`, `QUARANTINE_BY_FILTER` |
+| `BUSINESS_ADMIN` | `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_RETENTION`, `CONFIGURE_BUSINESS_LIMITS`, `CONFIGURE_ROLE_PERMISSIONS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT`, `VIEW_RESTRICTIONS` |
+| `IT_ADMIN` | `CONFIGURE_INGESTION_SOURCES`, `CONFIGURE_TENANT_AUTH`, `CONFIGURE_STORAGE_KEY_PROVIDER`, `VIEW_TECHNICAL_FAILURES`, `GENERATE_AUDIT_REPORT` |
+| `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES` |
+
+In the tables, "Sending system" means a sign-in that is an `IngestionSourcePrincipal` (a person is refused); "Signed in" means any person with a chosen entity.
+
+## SubmissionController (`WEB/ingestion`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/ingestion/submissions` | Sending system; `@LicensedIntake` | Opens a submission (a record with its expected documents and field values); a repeat of the same `sourceSubmissionId` answers 200 with the existing one. Refuses `sensitivityLevel` here (`SDV-SEN-006`) and non-scalar field values (`SDV-INT-008`). | `SubmissionService.create` | `SUBMISSION_CREATED`; `RECORD_SENSITIVITY_SET` / `RECORD_SENSITIVITY_RAISED` / `RECORD_SENSITIVITY_KEPT` when `recordSensitivityLevel` is sent; on refusal `INTAKE_REFUSED` / `INTAKE_FAILED` (`IntakeRefusals`) |
+| GET | `/api/v1/ingestion/submissions/{submissionId}` | Sending system | Reads one of its own submissions with progress. | `SubmissionService.get` | none |
+| GET | `/api/v1/ingestion/submissions?sourceSubmissionId=` | Sending system | Finds one of its own submissions by its own ID. | `SubmissionService.getBySourceSubmissionId` | none |
+
+## DocumentIntakeController (`WEB/ingestion`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/ingestion/submissions/{submissionId}/documents` | Sending system; `@LicensedIntake`; body `application/pdf` | Receives one PDF (headers `X-SDV-Filename`, optional `X-SDV-Source-Document-Id`, `Idempotency-Key`, the sensitivity header; the record-level header is refused). 201 new, 200 for a retry or an exact duplicate. | `DocumentIntakeService.receive` | `DOCUMENT_RECEIVED`; `DOCUMENT_DUPLICATE_RECEIVED` or `DOCUMENT_UNCORRECTED_COPY_RECEIVED`; `DOCUMENT_SENSITIVITY_RAISED`; later `DOCUMENT_AVAILABLE` / `DOCUMENT_PROCESSING_FAILED` (`DocumentFinalizationService`); on refusal `INTAKE_REFUSED` |
+| GET | `/api/v1/ingestion/submissions/{submissionId}/documents` | Sending system | Lists the submission's documents and their state. | `DocumentIntakeService.list` | none |
+| POST | `/api/v1/ingestion/submissions/{submissionId}/documents/{documentId}/retry-finalization` | Sending system; `@LicensedIntake` | Tries again to finish a document whose processing failed. | `DocumentIntakeService.retryFinalization` | `DOCUMENT_AVAILABLE` / `DOCUMENT_PROCESSING_FAILED` |
+
+## StorageAdminController (`WEB/ingestion`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/storage-volumes` | `CONFIGURE_STORAGE_KEY_PROVIDER` (IT Admin) | Lists the entity's storage volumes with space used. | `StorageVolumeAdminService.list` | none |
+| POST | `/api/v1/admin/storage-volumes` | same | Adds a volume (folder, state, priority, warning and stop percentages). | `StorageVolumeAdminService.create` | `STORAGE_VOLUME_CREATED` |
+| POST | `/api/v1/admin/storage-volumes/check` | same | Checks a folder before it is added: writable, free space. | `StorageVolumeAdminService.checkFolder` | `STORAGE_FOLDER_CHECKED` |
+| GET | `/api/v1/admin/storage-volumes/{volumeId}` | same | Reads one volume. | `StorageVolumeAdminService.get` | none |
+| PUT | `/api/v1/admin/storage-volumes/{volumeId}` | same | Changes a volume's name, state, priority, percentages. | `StorageVolumeAdminService.update` | `STORAGE_VOLUME_UPDATED` |
+| GET | `/api/v1/admin/storage-volumes/placement-preview?requiredBytes=` | same | Says which volume a file of this size would go to. | `StorageVolumeAdminService.previewPlacement` | none |
+
+## BrowserSignInController (`WEB/security`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/session/sign-in` | Open (no sign-in) | Tells the browser how to sign in: `local`, or the login system's addresses and public client ID (`oidc`). `SDV-AUT-014` when sign-in is not set up, `SDV-AUT-015` when the login system can't be reached. Never a secret; `no-store`. | `PlatformIdentityReads.browserConnection`, `BrowserSignIn.endpoints` | none |
+
+## SessionCapabilitiesController (`WEB/security`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/session` | Signed in | The person's entity (ID and name), subject, roles, effective capabilities (with the entity's overrides), display name and email. | `CapabilityPolicyService.effectiveCapabilities`, `TenantRepository.findById` | none |
+
+## SessionEntitiesController (`WEB/security`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/session/entities` | Signed in, also before an entity is chosen | The entities this sign-in may work in, the current one, and the slots the person may activate. Local sign-in: every active entity. | `TenantRepository`, `OidcJwtAuthenticationConverter.SignInLookups.activatableSlots` | none |
+| POST | `/api/v1/session/entity-switch` | Signed in | Records that the browser switched entity (`from`). `SDV-AUT-010` when `from` is not one of the sign-in's entities. 204. | `AuditEventPort.append` | `ENTITY_SWITCHED` |
+
+## EntityActivationController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/entities/{slotId}/activate` | A person whose login groups give Business Admin on that slot (also before an entity is chosen); local sign-in: `BUSINESS_ADMIN`. Else 403 `SDV-ENT-002`. | Activates a licensed entity slot and makes Vero's entity row; a refusal is 409 `SDV-ENT-001`. A slot activated earlier without a Vero row is completed. | platform-core `SlotActivation.activate`, `TenantRepository.createEntity` | `ENTITY_ACTIVATED` |
+
+## FirstStartController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/first-start` | Only a person signed in through the login system without an entity (`EntityChoicePrincipal`); anyone else, and everyone once any entity is active, gets 404 | The slots this person (IT Admin of them) may activate first. | `FirstStart.open` | none |
+| POST | `/api/v1/first-start/activate` | same | Activates the first entity with `slotId`, `name` and the licence file text, under an install-wide database lock. | `FirstStart.activate` | `ENTITY_ACTIVATED`; earlier refused attempts as `FIRST_START_REFUSED` |
+
+## LoginConnectionAdminController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/login-connection` | `CONFIGURE_TENANT_AUTH` (IT Admin) | Shows the login connection in use (read only; setup changes it). | `PlatformIdentityReads.slotOf`, `LoginConnectionStore.active` | none |
+| POST | `/api/v1/admin/login-connection/test` | same | Runs a test sign-in against the connection in use (with the admin's own token under `enterprise-jwt`). Answers `PASSED`, `FAILED` or `NO_CONNECTION`; changes nothing. | platform-core `ActiveConnectionCheck.test` | none |
+
+## RoleCapabilityAdminController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/role-capabilities` | `CONFIGURE_ROLE_PERMISSIONS` (Business Admin) | The on/off state of the five changeable capabilities (`DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `ADD_DOCUMENT_TAG`, `ADD_DOCUMENT_COMMENT`, `PERMANENT_REDACTION`) for Business User and Document Steward. | `CapabilityPolicyService.configurableStates` | none |
+| PUT | `/api/v1/admin/role-capabilities` | same | Replaces those states; the whole request is checked first (`SDV-ROL-002` and the forbidden grants in `SdvAccessRules`). | `CapabilityPolicyService.validate`, `replace` | `ROLE_CAPABILITIES_UPDATED`; refused: `ROLE_CAPABILITIES_UPDATE_REFUSED` |
+
+## RoleGovernanceAdminController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/role-conflicts` | `CONFIGURE_TENANT_AUTH` (IT Admin) | People whose groups gave conflicting roles. | `RoleConflictService.list` | none |
+| GET | `/api/v1/admin/grant-history` | `CONFIGURE_ROLE_PERMISSIONS` (Business Admin) | Group-to-role grant changes of the last 366 days, newest first, at most 200. | `GrantHistory.forEntity` | none |
+
+## FoundationAdminController (`WEB/foundation`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/foundation/context` | Signed in (no capability check) | Entity ID, subject, roles and default capabilities of the person. | `RoleCapabilities.capabilities` | none |
+| GET | `/api/v1/admin/ingestion-sources` | `CONFIGURE_INGESTION_SOURCES` (IT Admin) | Lists the sending systems. | `IngestionSourceAdminService.list` | none |
+| GET | `/api/v1/admin/metadata-sources` | `CONFIGURE_METADATA_SEARCH` (Business Admin) | Lists the sending systems (ID, key, name, status) for the field screens. | `IngestionSourceAdminService.list` | none |
+| POST | `/api/v1/admin/ingestion-sources` | `CONFIGURE_INGESTION_SOURCES` | Adds a sending system (key, name, sign-in type, credential reference, limits). | `IngestionSourceAdminService.create` | `INGESTION_SOURCE_CREATED` |
+| GET | `/api/v1/admin/ingestion-sources/standard-limits` | `CONFIGURE_INGESTION_SOURCES` | The limits used when a sending system sets none. | `IngestionSourceAdminService.standardLimits` | none |
+| GET | `/api/v1/admin/ingestion-sources/{sourceId}` | `CONFIGURE_INGESTION_SOURCES` | Reads one sending system. | `IngestionSourceAdminService.get` | none |
+| PUT | `/api/v1/admin/ingestion-sources/{sourceId}` | `CONFIGURE_INGESTION_SOURCES` | Changes a sending system (name, status, sign-in, limits). | `IngestionSourceAdminService.update` | `INGESTION_SOURCE_UPDATED` |
+| GET | `/api/v1/admin/ingestion-sources/{sourceId}/operations` | `CONFIGURE_INGESTION_SOURCES` | Counts and last activity of one sending system. | `SourceOperationsService.summarize` | none |
+| GET | `/api/v1/admin/metadata-sources/{sourceId}/display-order` | `CONFIGURE_METADATA_SEARCH` | The order fields are shown in. | `MetadataFieldAdminService.displayOrder` | none |
+| PUT | `/api/v1/admin/metadata-sources/{sourceId}/display-order` | `CONFIGURE_METADATA_SEARCH` | Saves that order. | `MetadataFieldAdminService.updateDisplayOrder` | `METADATA_DISPLAY_ORDER_UPDATED` |
+| GET | `/api/v1/admin/metadata-sources/{sourceId}/record-title` | `CONFIGURE_METADATA_SEARCH` | The fields that make a record's title. | `MetadataFieldAdminService.recordTitleFields` | none |
+| PUT | `/api/v1/admin/metadata-sources/{sourceId}/record-title` | `CONFIGURE_METADATA_SEARCH` | Saves those fields. | `MetadataFieldAdminService.updateRecordTitleFields` | `RECORD_TITLE_FIELDS_UPDATED` |
+| GET | `/api/v1/admin/ingestion-sources/{sourceId}/metadata-fields` | `CONFIGURE_METADATA_SEARCH` | The sending system's current fields (Business Admin's view). | `MetadataFieldAdminService.listCurrent` | none |
+| GET | `/api/v1/admin/ingestion-sources/{sourceId}/source-fields` | `CONFIGURE_INGESTION_SOURCES` | The same list for IT. | `MetadataFieldAdminService.listCurrent` | none |
+| PUT | `/api/v1/admin/ingestion-sources/{sourceId}/source-fields/{fieldKey}` | `CONFIGURE_INGESTION_SOURCES` | Defines or revises a field's contract (label, type, required, normalisation, rules). | `MetadataFieldAdminService.createOrReviseSourceField` | `SOURCE_FIELD_DEFINED` / `SOURCE_FIELD_REVISED` |
+| PUT | `/api/v1/admin/metadata-sources/{sourceId}/fields/{fieldKey}` | `CONFIGURE_METADATA_SEARCH` | Revises a field's business behaviour (label, identifier, searchable, search mode). | `MetadataFieldAdminService.reviseBusinessBehavior` | `METADATA_BEHAVIOR_REVISED` |
+| PUT | `/api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}` | `CONFIGURE_METADATA_SEARCH` | Creates or revises a field with contract and behaviour together. | `MetadataFieldAdminService.createOrRevise` | `METADATA_FIELD_CREATED` / `METADATA_FIELD_REVISED` |
+| GET | `/api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}/history` | `CONFIGURE_METADATA_SEARCH` | A field's revisions. | `MetadataFieldAdminService.history` | none |
+
+## CaseFieldController (`WEB/fields`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/case-fields` | `CONFIGURE_INGESTION_SOURCES` or `CONFIGURE_METADATA_SEARCH` | The entity's case fields and which are sensitive. | `CaseFieldService.list` | none |
+| PUT | `/api/v1/admin/case-fields/{fieldKey}/sensitive` | `CONFIGURE_METADATA_SEARCH` (Business Admin) | Marks a field sensitive or not. | `CaseFieldService.setSensitive` | `FIELD_SENSITIVITY_CHANGED` |
+| GET | `/api/v1/admin/case-fields/export` | `CONFIGURE_METADATA_SEARCH` | Downloads the field list (`vero-field-list.json`). | `CaseFieldService.export` | `FIELD_LIST_EXPORTED` |
+| POST | `/api/v1/admin/case-fields/import/preview` | `CONFIGURE_METADATA_SEARCH` | Says what an import would do; changes nothing. | `CaseFieldService.preview` | none |
+| POST | `/api/v1/admin/case-fields/import` | `CONFIGURE_METADATA_SEARCH` | Imports a field list file. | `CaseFieldService.importFile` | `FIELD_LIST_IMPORTED` |
+
+## RetentionPolicyController (`WEB/foundation`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/retention-policy` | `CONFIGURE_RETENTION` (Business Admin) | The current retention policy. | `RetentionPolicyService.current` | none |
+| PUT | `/api/v1/admin/retention-policy` | same | Sets the policy (name, description, default days). | `RetentionPolicyService.update` | `RETENTION_POLICY_UPDATED` |
+
+## BusinessExperienceController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/business/search-schema` | `SEARCH_RECORDS` | The sending systems and their searchable fields. | `BusinessExperienceService.searchSchema` | none |
+| POST | `/api/v1/business/search` | `SEARCH_RECORDS` | Searches records of one sending system (`sourceId` required, `SDV-SCH-001`), by fields, "anywhere" text, dates, incomplete only, paged; only levels the person can open. | `BusinessExperienceService.search` | `BUSINESS_SEARCH` |
+| GET | `/api/v1/business/me/recent-records?limit=` | `SEARCH_RECORDS` | The person's own recently opened records. | `BusinessExperienceService.recentRecords` | `BUSINESS_RECENT_RECORDS_LISTED` |
+| GET | `/api/v1/business/records/{recordRef}` | `SEARCH_RECORDS` | One record with its fields and documents. | `BusinessExperienceService.record` | `BUSINESS_RECORD_OPENED` |
+
+## SecurePdfViewerController (`WEB/business`)
+
+All answers carry `no-store` and a strict content security policy.
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/business/documents/{documentId}/viewer` | `VIEW_PDF` + level clearance | Opens a viewing: page count, sizes and a `viewingId`. | `DocumentViewerService.metadata` | `DOCUMENT_VIEW_OPENED` |
+| GET | `/api/v1/business/documents/{documentId}/viewer/pages/{pageNumber}?scale=&viewingId=&printId=` | same | One page as a PNG (with watermark); a `printId` gives print quality for a Highly Confidential document. Missing viewing: `SDV-DOC-011`. | `DocumentViewerService.renderPage` | `DOCUMENT_PAGE_VIEWED` |
+| GET | `/api/v1/business/documents/{documentId}/viewer/previews?first=&count=&viewingId=` | same | Small page previews (JSON with PNG data URLs). | `DocumentViewerService.previews` | `DOCUMENT_PREVIEWED` (once per viewing) |
+| GET | `/api/v1/business/documents/{documentId}/viewer/search?q=&viewingId=` | same | Finds text in the document. | `DocumentViewerService.search` | `DOCUMENT_TEXT_SEARCHED` |
+
+## SealedOriginalController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/business/documents/{documentId}/sealed-originals` | `VIEW_PDF`, then `DocumentAccessGuard.requireSealedOpenable` (Restricted Steward in practice) | Lists the sealed originals kept when a document on legal hold was redacted. Unknown: `SDV-HLD-010`. | `SealedOriginalService.list` | `DOCUMENT_ACCESS_REFUSED` on refusal |
+| GET | `/api/v1/business/documents/{documentId}/sealed-originals/{sealedId}/viewer` | same | Opens a viewing of a sealed original. | `SealedOriginalService.open` → `DocumentViewerService.sealedMetadata` | `DOCUMENT_VIEW_OPENED` |
+| GET | `/api/v1/business/documents/{documentId}/sealed-originals/{sealedId}/viewer/pages/{pageNumber}?scale=&viewingId=` | same | One page of it as a PNG. | `SealedOriginalService.page` → `DocumentViewerService.sealedPage` | `DOCUMENT_PAGE_VIEWED` |
+
+## ControlledDownloadController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/business/documents/{documentId}/download` | `DOWNLOAD_CURRENT_PDF` + level clearance (Highly Confidential needs an approved grant) | Streams the current PDF as an attachment with a cleaned file name. | `ControlledDownloadService.prepare`, `stream` | `DOCUMENT_DOWNLOADED` / `DOCUMENT_DOWNLOAD_FAILED`; `SENSITIVE_ACCESS_GRANT_USED` |
+
+## DocumentActionController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/business/documents/{documentId}/tags` | `VIEW_PDF` + level clearance | The document's tags. | `DocumentActionService.tags` | none |
+| POST | `/api/v1/business/documents/{documentId}/tags` | `ADD_DOCUMENT_TAG` | Adds a tag. | `DocumentActionService.addTag` | `DOCUMENT_TAG_ADDED` |
+| GET | `/api/v1/business/documents/{documentId}/comments` | `VIEW_PDF` + level clearance | The document's comments. | `DocumentActionService.comments` | none |
+| POST | `/api/v1/business/documents/{documentId}/comments` | `ADD_DOCUMENT_COMMENT` | Adds a comment. | `DocumentActionService.addComment` | `DOCUMENT_COMMENT_ADDED` |
+| POST | `/api/v1/business/documents/{documentId}/print-event` | `PRINT_DOCUMENT` | Records a print and gives a `printId` (print quality pages for 15 minutes). | `DocumentActionService.recordPrint` | `DOCUMENT_PRINTED`; `SENSITIVE_ACCESS_GRANT_USED` for Highly Confidential |
+| GET | `/api/v1/business/documents/{documentId}/activity?from=&to=&action=&actorId=&includeViewEvents=&limit=` | `SEARCH_RECORDS` + level clearance | The document's audit events (view events hidden unless asked). | `DocumentActionService.activity` | none |
+
+## CorrectiveRedactionController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/business/documents/{documentId}/redactions` | `PERMANENT_REDACTION` + level clearance | Permanently blacks out regions (reason, `confirmed`, regions). On legal hold: 202 and an approval request instead. | `CorrectiveRedactionService.redact` | `DOCUMENT_PERMANENTLY_REDACTED` / `DOCUMENT_REDACTION_FAILED`; on hold `ACCESS_REQUEST_CREATED` |
+
+## SensitivityLevelController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/business/documents/{documentId}/sensitivity/raise` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-SEN-010` | Raises a document's level at once (level, reason). | `SensitivityLevelService.raiseDocument` | `DOCUMENT_SENSITIVITY_RAISED` |
+| POST | `/api/v1/business/documents/{documentId}/sensitivity/lower-request` | same | Asks a Business Admin to lower it. 201. | `SensitivityLevelService.requestLowerDocument` → `AccessRequestService` | `ACCESS_REQUEST_CREATED` |
+| POST | `/api/v1/business/records/{recordRef}/sensitivity/raise` | same | Raises a whole record's level. | `SensitivityLevelService.raiseRecord` | `RECORD_SENSITIVITY_RAISED` |
+| POST | `/api/v1/business/records/{recordRef}/sensitivity/lower-request` | same | Asks to lower a record's level. 201. | `SensitivityLevelService.requestLowerRecord` → `AccessRequestService` | `ACCESS_REQUEST_CREATED` |
+| GET | `/api/v1/business/documents/{documentId}/sensitivity/history` | `CHANGE_SENSITIVITY_LEVEL` or `APPROVE_SENSITIVE_ACCESS`; else `SDV-SEN-018` | A document's level changes with reasons, newest first. | `SensitivityLevelService.documentHistory` | `AUTHORIZATION_DENIED` on refusal |
+| GET | `/api/v1/business/records/{recordRef}/sensitivity/history` | same | A record's level changes. | `SensitivityLevelService.recordHistory` | same |
+
+## AccessRequestController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/business/documents/{documentId}/access-requests` | `REQUEST_SENSITIVE_ACCESS` (Restricted Steward); else `SDV-APR-001` | Asks to print or download a Highly Confidential document (`kind`, `reason`). 201. | `AccessRequestService.requestPrintOrDownload` | `ACCESS_REQUEST_CREATED` |
+| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-APR-015` | The person's own requests. | `AccessRequestService.mine` | none |
+
+## IntakeNoticeController (`WEB/business`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/business/intake-notices` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-INT-001` | The steward's unread intake notices. | `StewardNoticeService.unread` | none |
+| POST | `/api/v1/business/intake-notices/read` | same | Marks notices read (`noticeIds`, or all); a bad ID is `SDV-INT-003`. | `StewardNoticeService.markRead` | `STEWARD_NOTICE_READ` |
+
+## ApprovalsController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/access-requests?kind=&requester=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Requests waiting for a decision, grouped by record. | `AccessRequestService.pending` | none |
+| GET | `/api/v1/admin/access-requests/decided` | same | Recent decisions by every Business Admin (no reasons). | `AccessRequestService.decidedRecently` | none |
+| POST | `/api/v1/admin/access-requests/{requestId}/approve` | same | Approves one request (never one's own). | `AccessRequestService.decide` | `ACCESS_REQUEST_APPROVED`; per kind `DOCUMENT_SENSITIVITY_LOWERED`, `RECORD_SENSITIVITY_LOWERED`, `LEGAL_HOLD_RELEASED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
+| POST | `/api/v1/admin/access-requests/{requestId}/decline` | same | Declines one request. | `AccessRequestService.decide` | `ACCESS_REQUEST_DECLINED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
+| POST | `/api/v1/admin/access-requests/decisions` | same | Decides many at once (`decision`, `requestIds`). | `AccessRequestService.decideMany` | as above, per request |
+
+## QuarantineReleaseController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/quarantine-releases` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Whole-incident releases waiting for a decision. | `QuarantineService.pendingReleaseRequests` | none |
+| POST | `/api/v1/admin/quarantine-releases/{requestId}/approve` | same | Approves an incident release. | `QuarantineService.decide` | `QUARANTINE_RELEASE_APPROVED`, `DOCUMENT_QUARANTINE_RELEASED`, `QUARANTINE_INCIDENT_CLOSED` |
+| POST | `/api/v1/admin/quarantine-releases/{requestId}/decline` | same | Declines it. | `QuarantineService.decide` | `QUARANTINE_RELEASE_DECLINED` |
+
+## QuarantineController (`WEB/quarantine`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/quarantine/documents` | `QUARANTINE_DOCUMENTS` (Stewards); else `SDV-QUA-002` | Quarantines one document into a new incident (name, reason) or an open one. 201. | `QuarantineService.quarantineDocument` | `QUARANTINE_INCIDENT_CREATED`, `DOCUMENT_QUARANTINED` |
+| POST | `/api/v1/quarantine/documents/{documentId}/release` | same | Releases one document (reason). | `QuarantineService.releaseDocument` | `DOCUMENT_QUARANTINE_RELEASED`; `QUARANTINE_INCIDENT_CLOSED` when the last one goes |
+| POST | `/api/v1/quarantine/filter/count` | `QUARANTINE_BY_FILTER` (Restricted Steward); else `SDV-QUA-003` | Counts documents a filter matches (received days, sending system, field values). | `QuarantineService.countMatching` | none |
+| POST | `/api/v1/quarantine/filter` | same | Quarantines exactly `expectedCount` documents by filter, or nothing. 201. | `QuarantineService.quarantineByFilter` | `QUARANTINE_INCIDENT_CREATED`, `DOCUMENT_QUARANTINED` (rows written in the background) |
+| GET | `/api/v1/quarantine/incidents` | `QUARANTINE_DOCUMENTS` | Lists incidents. | `QuarantineService.incidents` | none |
+| GET | `/api/v1/quarantine/incidents/{incidentId}?after=` | same | One incident with a page of its documents. | `QuarantineService.incident` | none |
+| POST | `/api/v1/quarantine/incidents/{incidentId}/release-request` | same | Asks a Business Admin to release the whole incident. 201. | `QuarantineService.requestIncidentRelease` | `QUARANTINE_RELEASE_REQUESTED` |
+| GET | `/api/v1/quarantine/incidents/{incidentId}/exposure?after=` | same | Who opened, printed or downloaded the incident's documents. | `QuarantineService.exposure` | none |
+| GET | `/api/v1/quarantine/incidents/{incidentId}/exposure/export` | same | Streams that report as CSV (`X-SDV-Export-Reference`). | `QuarantineService.openExposureExport` | `QUARANTINE_EXPOSURE_EXPORT_STARTED`, `QUARANTINE_EXPOSURE_EXPORTED` |
+
+## LegalHoldController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/legal-holds/documents?identifier=` | `MANAGE_LEGAL_HOLD` (Business Admin); else `SDV-HLD-001` | Finds documents by record identifier to put on hold. | `LegalHoldService.find` | none |
+| GET | `/api/v1/admin/legal-holds` | same | Active holds. | `LegalHoldService.active` | none |
+| POST | `/api/v1/admin/legal-holds` | same | Puts a document on hold (`documentId`, `reason`). 201. | `LegalHoldService.place` | `LEGAL_HOLD_PLACED` |
+| POST | `/api/v1/admin/legal-holds/{holdId}/release` | same | Asks another Business Admin to release the hold. 202. | `AccessRequestService.requestHoldRelease` | `ACCESS_REQUEST_CREATED` |
+| GET | `/api/v1/admin/legal-holds/release-requests` | same | Holds whose release is waiting. | `AccessRequestService.holdReleasesWaiting` | none |
+
+## RestrictionsController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/restrictions` | `VIEW_RESTRICTIONS` (Business Admin); else `SDV-RST-001` | Counts of restricted documents, records, holds and quarantine. | `RestrictionsService.overview` | none |
+| GET | `/api/v1/admin/restrictions/records?after=` | same | A page of restricted records (identifiers only). | `RestrictionsService.records` | none |
+| GET | `/api/v1/admin/restrictions/level-changes?after=` | same | A page of level changes. | `RestrictionsService.changes` | none |
+
+## AuditReportController (`WEB/admin`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/audit-reports` | `GENERATE_AUDIT_REPORT` (Business Admin, IT Admin); else `SDV-AUD-010` | The register of sealed audit reports. | `SealedAuditReportService.list` | none |
+| POST | `/api/v1/audit-reports` | same | Generates and registers a sealed report for days `from`–`to` with optional filters. 201. | `SealedAuditReportService.generate` | `AUDIT_REPORT_GENERATED` |
+| GET | `/api/v1/audit-reports/{reportId}/csv` | same | Downloads the sealed CSV (rows, reference and fingerprint headers). | `SealedAuditReportService.csv` | `AUDIT_REPORT_DOWNLOADED` |
+| GET | `/api/v1/audit-reports/{reportId}/pdf` | same | Downloads its PDF. | `SealedAuditReportService.pdf` | `AUDIT_REPORT_DOWNLOADED` |
+| POST | `/api/v1/audit-reports/verify` | same | Checks a fingerprint against the register. | `SealedAuditReportService.verify` | `AUDIT_REPORT_VERIFIED` |
+
+## ReportsController (`WEB/reports`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/reports/intake?from=&to=&sourceId=` | `VIEW_INTAKE_REPORTS` (Business Admin); else `SDV-RPT-001` | Daily intake report (counts only). | `IntakeReportService.intake` | none |
+| GET | `/api/v1/admin/reports/intake/export?from=&to=&sourceId=` | same | Its CSV, one line per document. | `IntakeReportService.export` | `INTAKE_REPORT_EXPORTED` |
+| GET | `/api/v1/admin/reports/sensitivity?from=&to=&sourceId=` | same | Sensitivity report (counts only). | `SensitivityReportService.report` | none |
+| GET | `/api/v1/admin/reports/sensitivity/export?from=&to=&sourceId=` | same | Its CSV. | `SensitivityReportService.export` | `SENSITIVITY_REPORT_EXPORTED` |
+| GET | `/api/v1/admin/reports/storage` | same | Storage and retention report. | `StorageReportService.report` | none |
+| GET | `/api/v1/admin/reports/storage/export` | same | Its CSV with reference and fingerprint. | `StorageReportService.export` | `STORAGE_REPORT_EXPORTED` |
+| GET | `/api/v1/admin/reports/activity?from=&to=` | same | Activity report (last 7 days by default, up to 92). | `ActivityReportService.report` | none |
+| GET | `/api/v1/admin/reports/activity/export?from=&to=` | same | Its CSV with reference and fingerprint. | `ActivityReportService.export` | `ACTIVITY_REPORT_EXPORTED` |
+
+## OperationsController (`WEB/operations`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/operations/capacity-banner` | Signed in (no capability check) | Whether storage space needs a banner. | `OperationsService.capacityBanner` | none |
+| GET | `/api/v1/operations/summary` | `VIEW_TECHNICAL_FAILURES` (IT Admin, Platform operations) | Health of application, database, key service; failure and stuck counts. | `OperationsService.summary` | none |
+| GET | `/api/v1/operations/retention-status` | same | State of the retention sweep. | `RetentionSweepMonitor.status` | none |
+| GET | `/api/v1/operations/audit-events?action=&outcome=&actorType=&actorId=&targetType=&targetId=&correlationId=&from=&to=&limit=&cursor=&recordNumber=&sensitivityLevel=` | same | Searches the audit trail, paged. | `AuditQueryService.search` | `AUDIT_VIEWED` |
+| GET | `/api/v1/operations/audit-events/export` (same filters, plus `actions`, `excludeActions`) | same | The filtered audit as CSV. | `AuditQueryService.export` | `AUDIT_EXPORTED` |
+
+## ChecksController (`WEB/operations`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/operations/checks` | `VIEW_TECHNICAL_FAILURES` | The dependency checks with cause and fix while not working. | platform-core `DependencyStatus.results` (Vero's checks in `VeroMonitoringConfiguration`) | none |
+| GET | `/api/v1/operations/diagnostic-bundle` | same | A zip for support, with key-service settings removed. | platform-core `DiagnosticBundles.write`, `KeyServiceSettingsFilter` | `DIAGNOSTIC_BUNDLE_DOWNLOADED` |
+
+## SystemInfoController (`WEB/system`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/system/info` | Signed in (passes the schema gate); profiles and database state only for `IT_ADMIN` / `PLATFORM_OPERATIONS_ADMIN` (role check) | Product code and name, version, status, reference, time. | `DatabaseSchemaCheck.status` | none |
+
+## LicenceController (`WEB/licensing`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/licence` | `CONFIGURE_TENANT_AUTH` (IT Admin, default mapping) or `VIEW_RESTRICTIONS` (Business Admin) | The licence's state, dates, and this entity's use (storage, concurrent and named seats). Never a price. | platform-core `LicenceService.status`, `usage().assess` | none |
+| POST | `/api/v1/admin/licence/usage-export?startAgain=` | `CONFIGURE_TENANT_AUTH` | Downloads the usage file for the vendor. | `UsageExports.export` | `USAGE_EXPORTED` |
+
+## NotificationsController (`WEB/notifications`)
+
+Access is by role, not capability: `/it…` needs the `IT_ADMIN` role, `/business…` the `BUSINESS_ADMIN` role; else 403 `SDV-NTF-001`. Notifications switched off, or the entity not set up in identity: 409 `SDV-NTF-007`.
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/notifications/it` | `IT_ADMIN` | Channels, their health and the customer's time zone. | `NotificationSettingsService.channels` | none |
+| PUT | `/api/v1/admin/notifications/it` | `IT_ADMIN` | Connects the channels under the install's app address (no address read from the request). | `NotificationSettingsService.connect` | `NOTIFICATION_CHANNELS_CONNECTED` |
+| GET | `/api/v1/admin/notifications/it/events` | `IT_ADMIN` | Technical events and their settings. | `NotificationSettingsService.events` | none |
+| PUT | `/api/v1/admin/notifications/it/events/{eventId}` | `IT_ADMIN` | Changes one technical event (on/off, frequency, time, email, channels). | `NotificationSettingsService.change` | `NOTIFICATION_SETTING_CHANGED` |
+| PUT | `/api/v1/admin/notifications/it/time-zone` | `IT_ADMIN` | Sets the customer's time zone; bad zone `SDV-NTF-006`. | `EntityTimeZones.setCustomerZone` | `TIME_ZONE_CHANGED` (FAILED when refused) |
+| GET | `/api/v1/admin/notifications/it/recipients` | `IT_ADMIN` | The IT Admins' recipient list. | `RecipientListService.list` | none |
+| POST | `/api/v1/admin/notifications/it/recipients` | `IT_ADMIN` | Adds an IT Admin recipient. 201. | `RecipientListService.add` | `NOTIFICATION_RECIPIENT_ADDED` |
+| DELETE | `/api/v1/admin/notifications/it/recipients/{recipientId}` | `IT_ADMIN` | Removes one. 204. | `RecipientListService.remove` | `NOTIFICATION_RECIPIENT_REMOVED` |
+| GET | `/api/v1/admin/notifications/business` | `BUSINESS_ADMIN` | The entity's business events, channel names, own and customer time zones. | `NotificationSettingsService.channels`, `events` | none |
+| PUT | `/api/v1/admin/notifications/business/events/{eventId}` | `BUSINESS_ADMIN` | Changes one business event. | `NotificationSettingsService.change` | `NOTIFICATION_SETTING_CHANGED` |
+| PUT | `/api/v1/admin/notifications/business/time-zone` | `BUSINESS_ADMIN` | Sets or clears the entity's own time zone. | `EntityTimeZones.setEntityZone` | `TIME_ZONE_CHANGED` |
+| GET | `/api/v1/admin/notifications/business/recipients` | `BUSINESS_ADMIN` | The entity's recipient lists. | `RecipientListService.list` | none |
+| POST | `/api/v1/admin/notifications/business/recipients` | `BUSINESS_ADMIN` | Adds a recipient for a role's list. 201. | `RecipientListService.add` | `NOTIFICATION_RECIPIENT_ADDED` |
+| DELETE | `/api/v1/admin/notifications/business/recipients/{recipientId}` | `BUSINESS_ADMIN` | Removes one. 204. | `RecipientListService.remove` | `NOTIFICATION_RECIPIENT_REMOVED` |
+
+## ApprovalLinkController (`WEB/notifications`)
+
+The link token travels in the body, never in the address. Approval links switched off, or entity not in identity: 409 `SDV-NTF-007`; another entity's request: 409 `SDV-NTF-008`.
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/approval-links/open` | Signed in; without `APPROVE_SENSITIVE_ACCESS` the answer is `REFUSED` (`NOT_AN_APPROVER`) | Shows what an Approve or Decline link is for (`READY`, `ALREADY_DECIDED`, `REFUSED`); decides nothing. | platform-core `Approvals.open`, `AccessRequestService.pending` | refused: `APPROVAL_LINK_USED` (DENIED, via `LinkAudit`) |
+| POST | `/api/v1/approval-links/decide` | same, and `APPROVE_SENSITIVE_ACCESS` again before deciding | The confirming click: Vero decides the request. | `AccessRequestService.decide` | as `POST /api/v1/admin/access-requests/{requestId}/approve` / `decline`; `APPROVAL_LINK_USED` |
+
+## SdvErrorController (`WEB/foundation`)
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| any | `/error` | Open | Vero's one error body for answers that never reached a controller (sign-in refusals `SDV-AUT-001`, `SDV-ROL-006`, other 4xx `SDV-SYS-015`, failures). | `ErrorReplies`, `IntakeRefusals.answered` | `INTAKE_REFUSED` / `INTAKE_FAILED` on intake addresses |
+
+## Actuator and filters that answer paths
+
+Actuator exposure (`backend/sdv-web/src/main/resources/application.yml`): `management.endpoints.web.exposure.include: health,info`; `/actuator/info` without process details; health details `when-authorized` for roles `IT_ADMIN,PLATFORM_OPERATIONS_ADMIN`; probes on; Spring's own `db` check off.
+
+| Method | Path | Who | What answers |
+|---|---|---|---|
+| GET | `/actuator/health` | Open | Overall health (no Vero readiness parts). |
+| GET | `/actuator/health/liveness` | Open | Process alive. |
+| GET | `/actuator/health/readiness` | Open | Group `readinessState,databaseSchema,databaseConnection,signInKeys,eraseLogState`; 503 for down, out-of-service, not-ready, busy. `ReadinessBusyAnswer` rewrites a busy answer to `{"status":"BUSY","code":"SDV-SYS-018"}` with `Retry-After`. `EraseGateFilter` answers `OUT_OF_SERVICE` with `SDV-ERS-001` while the erase log stops work. |
+| GET | `/actuator/info` | Open | Build information. |
+| GET | `/actuator/health/{component}` (for example `/actuator/health/dependencies`, named in `application.yml` and `VeroMonitoringConfiguration`) | Signed in (not in `permitAll`) | One health part; details for IT Admin and Platform operations. |
+
+Filters that answer by themselves (no controller): `SchemaGateFilter` (503 on any non-open path while the schema does not match), `EraseGateFilter` (503 `SDV-ERS-001` on every path except health and `/error`), `RequestBodyLimitFilter` (413 `SDV-SYS-019`), `EntityChoiceFilter` (409 `SDV-AUT-010`), `ActiveTenantFilter` (403 `SDV-AUT-009`), `IntakeRateLimit` (503 `SDV-SYS-018`), `LicenceGate` (`SDV-LIC-001`, `SDV-LIC-002`), the local test sign-in `LocalHeaderAuthenticationFilter` (refuses local headers from another computer, another host name, or through a proxy).
+
+## Count
+
+- 144 controller endpoints in 37 controllers: 143 method mappings plus `/error`.
+- Of these, 6 are for sending systems (`/api/v1/ingestion/**`), 2 are open (`GET /api/v1/session/sign-in`, `/error`), the rest need a person's sign-in.
+- 4 open actuator addresses (`/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`), plus signed-in `/actuator/health/{component}`.
+
+## Endpoints no screen calls
+
+Checked by searching `frontend/sdv-ui/src` (non-test files) for each path. Ingestion endpoints are for sending systems and are not listed.
+
+- `GET /api/v1/admin/role-conflicts`
+- `GET /api/v1/admin/grant-history`
+- `GET /api/v1/admin/foundation/context`
+- `GET /api/v1/operations/capacity-banner`
+- `GET /api/v1/admin/storage-volumes/{volumeId}`
+- `GET /api/v1/admin/storage-volumes/placement-preview`
+- `GET /api/v1/admin/ingestion-sources/{sourceId}`
+- `PUT /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}`
+- `GET /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}/history`
+- `POST /api/v1/admin/entities/{slotId}/activate`
+- the actuator addresses (used by probes, not screens)
+
+## Source files
+
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/ApprovalsController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/AuditReportController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/EntityActivationController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/FirstStartController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/FirstStart.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/LegalHoldController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/LoginConnectionAdminController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/QuarantineReleaseController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RestrictionsController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleCapabilityAdminController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleGovernanceAdminController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/AccessRequestController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/BusinessExperienceController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/ControlledDownloadController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/CorrectiveRedactionController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/DocumentActionController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/IntakeNoticeController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/SealedOriginalController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/SecurePdfViewerController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/business/SensitivityLevelController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/config/CorrelationIdFilter.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/erase/EraseGateFilter.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/fields/CaseFieldController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/RequestBodyLimitFilter.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/RetentionPolicyController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/SdvErrorController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/DocumentIntakeController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/IntakeRateLimit.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/StorageAdminController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/SubmissionController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceGate.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicensedIntake.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicensingWebConfiguration.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/SeatMeter.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/monitoring/VeroMonitoringConfiguration.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/ApprovalLinkController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/LinkAudit.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/NotificationsController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/RoleHolderFilter.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/operations/ChecksController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/operations/OperationsController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/quarantine/QuarantineController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/reports/ReportsController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/schema/ReadinessBusyAnswer.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/schema/SchemaGateFilter.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/security/BrowserSignInController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/security/SessionCapabilitiesController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/security/SessionEntitiesController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/system/SystemInfoController.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/config/SecurityConfiguration.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/auth/ActiveTenantFilter.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/auth/AuthorizationService.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/auth/CapabilityDenied.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/auth/EntityChoiceFilter.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/auth/LocalSignInFilter.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/Capability.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/RoleCapabilities.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/SdvAccessRules.java`
+`backend/sdv-security/src/main/java/com/sdv/platform/security/SdvRole.java`
+`backend/sdv-local/src/main/java/com/sdv/platform/security/auth/LocalHeaderAuthenticationFilter.java`
+`backend/sdv-web/src/main/resources/application.yml`
+
+## Open points seen while reading
+
+| File:line | Kind | One sentence |
+|---|---|---|
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:51` | unused | `GET /api/v1/admin/foundation/context` has no capability check, no screen calls it, and it reports default capabilities from `RoleCapabilities` instead of the entity's overrides that `GET /api/v1/session` gives. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/operations/OperationsController.java:45` | unused | `GET /api/v1/operations/capacity-banner` is open to any signed-in person without a capability check, and no screen calls it. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleGovernanceAdminController.java:50` | unused | `GET /api/v1/admin/role-conflicts` (IT Admin) has no screen calling it. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleGovernanceAdminController.java:61` | unused | `GET /api/v1/admin/grant-history` (Business Admin) has no screen calling it. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/StorageAdminController.java:56` | unused | `GET /api/v1/admin/storage-volumes/{volumeId}` has no screen calling it. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/StorageAdminController.java:68` | unused | `GET /api/v1/admin/storage-volumes/placement-preview` has no screen calling it (only `docs/api/error-codes.md` names it). |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:89` | unused | `GET /api/v1/admin/ingestion-sources/{sourceId}` has no screen calling it; the screens use the list. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:169` | duplicate | `PUT …/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}` does what the two split addresses (`source-fields/{fieldKey}` for IT, `metadata-sources/{sourceId}/fields/{fieldKey}` for the Business Admin) do, and no screen calls it. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:178` | unused | `GET …/metadata-fields/{fieldKey}/history` has no screen calling it. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/EntityActivationController.java:31` | unused | `POST /api/v1/admin/entities/{slotId}/activate` says "the screen is a later UI task" and no screen calls it; only `/api/v1/first-start/activate` is used. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/NotificationsController.java:269` | duplicate | Access is checked by role name (`IT_ADMIN`, `BUSINESS_ADMIN`), not by capability through `AuthorizationService`, so a refusal writes no `AUTHORIZATION_DENIED` event, unlike the other admin addresses. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/system/SystemInfoController.java:38` | duplicate | Technical details are decided by role name, not a capability, unlike the other technical views (`VIEW_TECHNICAL_FAILURES`). |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceController.java:59` | duplicate | Mixes a static `RoleCapabilities.has(…, CONFIGURE_TENANT_AUTH)` (ignores entity overrides, no audit) with `authorization.require(…, VIEW_RESTRICTIONS)`, so a refused person is audited as lacking `VIEW_RESTRICTIONS`, not the licence view. |
+| `backend/sdv-security/src/main/java/com/sdv/platform/security/auth/ActiveTenantFilter.java:21` | doc-code gap | The comment says system information has no sign-in, but `/api/v1/system/info` is not in `permitAll` and `SystemInfoController` requires a person (task 0071). |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/business/SealedOriginalController.java:22` | doc-code gap | Says "Restricted Stewards only", but the controller checks only `VIEW_PDF`; the restriction is in `DocumentAccessGuard.requireSealedOpenable`, so the refusal is `DOCUMENT_ACCESS_REFUSED`, not a capability refusal. |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/legalhold/LegalHoldService.java:142` | unused | `LegalHoldService.release` (direct release) is called only by `LegalHoldPostgresTest`; the HTTP address goes through `AccessRequestService.requestHoldRelease` and a second Business Admin. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/business/AccessRequestController.java:62` | duplicate | "Steward" is tested through `CHANGE_SENSITIVITY_LEVEL` here and in `IntakeNoticeController.java:84`, so a future override of that capability would also change who sees requests and intake notices. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleCapabilityAdminController.java:49` | defect | A body without `roles`, or an unknown role name (line 99), throws `IllegalArgumentException`, which `FoundationExceptionHandler` answers as a generic 400 `BAD_REQUEST` with no `SDV-` code; the same happens at `StorageAdminController.java:50` and `CaseFieldController.java:48`. |
