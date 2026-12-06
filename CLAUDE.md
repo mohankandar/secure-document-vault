@@ -64,4 +64,27 @@ Tasks and reports live in `docs/work/`. When the owner says "do the next SDV tas
 | Frontend build | `cd frontend/sdv-ui; npm run build` |
 | UI screen tour (app must be running) | `cd frontend/sdv-ui; npm run ui:capture` |
 
+## Environment (macOS)
+
+Since 2026-12-06 Vero's work runs on the MacBook (task 0104). Every `C:\dev\sdv\...` path in these instructions, the queue and the task files means `~/dev/sdv/...` there. First-time set-up, owner steps and "after a restart": `docs/development/MAC-SETUP.md`.
+
+| Windows | Mac |
+|---|---|
+| `C:\dev\sdv\secure-document-vault` | `~/dev/sdv/secure-document-vault` |
+| `C:\dev\sdv\queue` | `~/dev/sdv/queue` |
+| `C:\dev\sdv\secrets` | `~/dev/sdv/secrets` (same rule: never open, print or copy) |
+| `C:\dev\sdv\dev-test-users.properties` | `~/dev/sdv/dev-test-users.properties` |
+
+| Task | Command (from the repository root) |
+|---|---|
+| Full build with tests | `pwsh ./Build-SDV-All.ps1` |
+| Start locally | `pwsh ./Start-SDV-Local.ps1 '-WithVault:$false'` (the Mac's Vault has no older `transit/` mount; see MAC-SETUP.md) |
+| Stop locally | `pwsh ./Stop-SDV-Local.ps1` |
+| Owner test start / stop | `pwsh ./Start-SDV-OwnerTest.ps1` / `pwsh ./Stop-SDV-OwnerTest.ps1` |
+| Frontend type check | `cd frontend/sdv-ui; npm run typecheck` |
+| Frontend build | `cd frontend/sdv-ui; npm run build` |
+| UI screen tour (app must be running) | `cd frontend/sdv-ui; npm run ui:capture` |
+
+On the Mac the local containers are `sdv-postgres`, `sdv-vault`, `vero-keycloak` and `vero-keycloak-db` (no `securedoc-postgres`, `lexa-keycloak` or `lexa-keycloak-db`); the container rules above apply to them. The backend and frontend run in the background, their output in `.runtime/*.out.log`.
+
 The UI is at http://localhost:5183 and the backend at http://localhost:8280.

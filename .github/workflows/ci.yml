@@ -1,4 +1,6 @@
-# Vero CI (task 0042). Runs on every push and pull request to release/vero-r7 and main.
+# Vero CI (task 0042). Runs on every pull request to release/vero-r7 and main, and on every push to main.
+# Task 0103: no run on a push to release/vero-r7. A merge there brings only what its pull request's run already checked,
+# so a second run after the merge checked the same code again.
 #
 # Branch protection requires one check: "ci-passed". It fails unless every job below succeeded, so a job that
 # fails or is cancelled never lets a pull request through. Task 0086: a job may be skipped only when the "changes" job
@@ -16,7 +18,7 @@ name: CI
 
 on:
   push:
-    branches: [release/vero-r7, main]
+    branches: [main]
   pull_request:
     branches: [release/vero-r7, main]
   workflow_dispatch:

@@ -15,8 +15,12 @@ param([string]$Root = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
 $ErrorActionPreference = 'Stop'
 $name = 'vero-vault-checks'
 $address = 'http://127.0.0.1:8210'
-$folder = Join-Path $env:LOCALAPPDATA 'vero-checks'  # never inside the repository
+# Task 0104: Windows PowerShell 5.1 has no $IsWindows, so the platform is asked for this way.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if ($OnWindows) { $folder = Join-Path $env:LOCALAPPDATA 'vero-checks' }  # never inside the repository
+else { $folder = Join-Path $HOME '.vero/checks' }
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
+if (-not $OnWindows) { [IO.File]::SetUnixFileMode($folder, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }  # its tokens: this user only
 $rootFile = Join-Path $folder 'root.token'
 $loginFile = Join-Path $folder 'login.properties'
 $setupFile = Join-Path $folder 'setup.token'
@@ -63,7 +67,8 @@ try {
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'Setup-SDV-VaultTransit.ps1'), '-VaultAddress', $address, '-OutFile', $loginFile,
         '-VeroAddresses', "$gateway/32")
     $before = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    & powershell.exe @arguments *> (Join-Path $folder 'prepare.log')
+    if ($OnWindows) { & powershell.exe @arguments *> (Join-Path $folder 'prepare.log') }
+    else { & (Get-Process -Id $PID).Path @arguments *> (Join-Path $folder 'prepare.log') }
     $code = $LASTEXITCODE; $ErrorActionPreference = $before
 } finally { Remove-Item Env:VAULT_TOKEN -ErrorAction SilentlyContinue }
 if ($code -ne 0) { throw "The scratch Vault could not be prepared; see $folder\prepare.log." }

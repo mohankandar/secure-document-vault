@@ -52,6 +52,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+# Task 0103: macOS too (as task 0104's scripts). Windows PowerShell 5.1 has no $IsWindows.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$powershell = if ($OnWindows) { 'powershell.exe' } else { (Get-Process -Id $PID).Path }
+$hidden = if ($OnWindows) { @{ WindowStyle = 'Hidden' } } else { @{} }
 $container = 'sdv-postgres'
 $db = 'sdv_install_test'
 $owner = 'sdv_install_owner'
@@ -113,6 +117,11 @@ function Get-Http([string]$Path, [hashtable]$Headers = @{}) {
         $body = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message }
                 else { (New-Object System.IO.StreamReader($resp.GetResponseStream())).ReadToEnd() }
         return [pscustomobject]@{ Status = [int]$resp.StatusCode; Body = $body }
+    } catch [Microsoft.PowerShell.Commands.HttpResponseException] {
+        # Task 0103: PowerShell 7 (macOS) answers an HTTP error status with this; the body is in ErrorDetails.
+        return [pscustomobject]@{ Status = [int]$_.Exception.Response.StatusCode; Body = "$($_.ErrorDetails.Message)" }
+    } catch [System.Net.Http.HttpRequestException] {
+        return $null   # PowerShell 7: nothing answered (refused, reset)
     }
 }
 
@@ -126,7 +135,15 @@ $script:connectionSamples = 0
 function Watch-Outbound {
     if (-not $script:appProcess -or $script:appProcess.HasExited) { return }
     $script:connectionSamples++
-    foreach ($c in @(Get-NetTCPConnection -OwningProcess $script:appProcess.Id -ErrorAction SilentlyContinue)) {
+    if ($OnWindows) {
+        $connections = @(Get-NetTCPConnection -OwningProcess $script:appProcess.Id -ErrorAction SilentlyContinue |
+            ForEach-Object { [pscustomobject]@{ RemoteAddress = "$($_.RemoteAddress)"; RemotePort = [int]$_.RemotePort } })
+    } else {
+        # Task 0103: macOS, lsof's "local->remote" pairs of the process's TCP connections.
+        $connections = @(& lsof -a -n -P -p $script:appProcess.Id -iTCP 2>$null | ForEach-Object {
+            if ($_ -match '->(?:\[([^\]]+)\]|([^:\s]+)):(\d+)') { [pscustomobject]@{ RemoteAddress = "$($Matches[1])$($Matches[2])"; RemotePort = [int]$Matches[3] } } })
+    }
+    foreach ($c in $connections) {
         if ($c.RemoteAddress -notin @('127.0.0.1', '::1', '0.0.0.0', '::') -and $c.RemotePort -ne 0) {
             [void]$script:outbound.Add("$($c.RemoteAddress):$($c.RemotePort)")
         }
@@ -164,7 +181,7 @@ function Start-VeroProcess([string]$name, [hashtable]$Override = @{}, [string]$D
     try {
         foreach ($k in $settings.Keys) { Set-Item "Env:$k" $settings[$k] }
         # No --spring.profiles.active: this is a customer-style (packaged, production context) start.
-        $script:appProcess = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $run `
+        $script:appProcess = Start-Process -FilePath 'java' -PassThru @hidden -WorkingDirectory $run `
             -ArgumentList @('-jar', "`"$jarPath`"", '--sdv.redaction.recovery-initial-delay-ms=1000') `
             -RedirectStandardOutput $out -RedirectStandardError $err
     } finally {
@@ -208,7 +225,7 @@ function Test-Port([int]$p) {
     try { $c.Connect('127.0.0.1', $p); return $true } catch { return $false } finally { $c.Close() }
 }
 function Start-Relay {
-    $script:relayProcess = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $run `
+    $script:relayProcess = Start-Process -FilePath 'java' -PassThru @hidden -WorkingDirectory $run `
         -ArgumentList @("`"$(Join-Path $root 'test-tools\TcpRelay.java')`"", "$RelayPort", '127.0.0.1', '5433') `
         -RedirectStandardOutput (Join-Path $run 'relay.out.log') -RedirectStandardError (Join-Path $run 'relay.err.log')
     $w = [System.Diagnostics.Stopwatch]::StartNew()
@@ -230,7 +247,7 @@ $script:keysProcess = $null
 $keyFile = Join-Path $run 'test-signing-key.txt'
 $tokenFile = Join-Path $run 'test-token.txt'
 function Start-KeyServer {
-    $script:keysProcess = Start-Process -FilePath 'java' -PassThru -WindowStyle Hidden -WorkingDirectory $run `
+    $script:keysProcess = Start-Process -FilePath 'java' -PassThru @hidden -WorkingDirectory $run `
         -ArgumentList @("`"$(Join-Path $root 'test-tools\KeySetServer.java')`"", "$KeysPort", "`"$keyFile`"", "`"$tokenFile`"",
                         $packagedSettings.SDV_AUTH_JWT_ISSUER, $packagedSettings.SDV_AUTH_JWT_AUDIENCE) `
         -RedirectStandardOutput (Join-Path $run 'keys.out.log') -RedirectStandardError (Join-Path $run 'keys.err.log')
@@ -293,7 +310,7 @@ drop role if exists $owner;
 function Invoke-SchemaStep([string[]]$StepArgs) {
     $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'Update-SDV-Schema.ps1')) + $StepArgs + @('-Url', $hostUrl, '-Username', $owner, '-Jar', $jarPath)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    $r = Invoke-Native -File 'powershell.exe' -Arguments $psArgs -Environment @{ SDV_SCHEMA_DB_PASSWORD = $ownerPassword }
+    $r = Invoke-Native -File $powershell -Arguments $psArgs -Environment @{ SDV_SCHEMA_DB_PASSWORD = $ownerPassword }
     $r | Add-Member -NotePropertyName Seconds -NotePropertyValue $watch.Elapsed.TotalSeconds
     $r
 }

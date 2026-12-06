@@ -134,7 +134,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'V1 clean build failed.' }
         Ok 'Backend Maven verify + frontend production build passed'
     } else {
-        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-0.1.0-SNAPSHOT.jar')) 'SkipBuild requested and current backend JAR exists'
+        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar')) 'SkipBuild requested and current backend JAR exists'
         Require (Test-Path -LiteralPath (Join-Path $Root 'frontend\sdv-ui\dist\index.html')) 'SkipBuild requested and current frontend production build exists'
     }
 

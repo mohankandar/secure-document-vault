@@ -138,7 +138,8 @@ encrypted storage of the same time together**; the log stays as it is now. Only 
 
 1. Stop every Vero. Restore the database and the storage. If the backup is from an older Vero, run the schema step.
 2. Start nothing for users yet. A start now is paused by itself: readiness `503 SDV-ERS-001`, `ERASE_LOG_RESTORE_DETECTED`. A
-   restore under a running Vero is noticed within a minute and pauses it the same way.
+   restore under a running Vero is noticed within a minute and pauses it the same way. It is not always paused (for example
+   when nothing was erased since the backup, readiness is 200): do step 3 all the same.
 3. **Replay**, once, with Vero's normal settings and the working folder, while no Vero runs: `java -jar sdv-web-<version>.jar --erase-replay`.
    It erases again everything erased after the backup, checks that nothing in the log can be read, and ends with 0; with 1 and
    the code when something is left: fix it and run the same command again. It is always safe to repeat.

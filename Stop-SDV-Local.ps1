@@ -11,8 +11,11 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $Root = $PSScriptRoot
+# Task 0104: Windows PowerShell 5.1 has no $IsWindows, so the platform is asked for this way.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if (-not $OnWindows) { . (Join-Path $Root 'scripts/local/SdvUnix.ps1') }
 $Runtime = Join-Path $Root '.runtime'
-$Jar = Join-Path $Root 'backend\sdv-web\target\sdv-web-0.1.0-SNAPSHOT.jar'
+$Jar = Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar'
 
 function Get-SdvOwnedProcess {
     param(
@@ -20,6 +23,14 @@ function Get-SdvOwnedProcess {
         [ValidateSet('backend','frontend')]
         [string]$Kind
     )
+
+    if (-not $OnWindows) {
+        # Ours only: the pwsh Start-SDV-Local.ps1 started, running the script it wrote for that kind.
+        $p = Get-SdvUnixProcess $ProcessId
+        if (-not $p -or $p.Name -ne 'pwsh') { return $null }
+        if ($p.CommandLine -notmatch "sdv-$Kind-local\.ps1") { return $null }
+        return $p
+    }
 
     $p = Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" -ErrorAction SilentlyContinue
     if (-not $p) { return $null }
@@ -48,12 +59,20 @@ foreach ($name in @('frontend', 'backend')) {
             $owned = Get-SdvOwnedProcess -ProcessId $processId -Kind $name
             if ($owned) {
                 Write-Host "Stopping SDV $name PID $processId..."
-                & taskkill.exe /PID $processId /T /F *> $null
-                if ($LASTEXITCODE -ne 0) {
-                    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+                if ($OnWindows) {
+                    & taskkill.exe /PID $processId /T /F *> $null
+                    if ($LASTEXITCODE -ne 0) {
+                        Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+                    }
+                } else {
+                    Stop-SdvUnixProcessTree $processId
                 }
             } else {
-                $other = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
+                if ($OnWindows) {
+                    $other = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
+                } else {
+                    $other = Get-SdvUnixProcess $processId
+                }
                 if ($other) {
                     Write-Warning "PID file for SDV $name points to PID $processId, but that PID now belongs to '$($other.Name)'. It will NOT be terminated."
                 } else {

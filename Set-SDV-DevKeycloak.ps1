@@ -8,7 +8,8 @@
     - client sdv-web: public, standard flow only, PKCE S256, redirect http://localhost:5183/, web origin
       http://localhost:5183, the sdv-api audience and the group names in the access token;
     - one test person per Vero role (two Business Admins: some decisions need a second one), in the groups of dev\setup\role-mapping-SDV.csv, and one in no group.
-  The generated passwords go only to -OutFile (this Windows user only). They are development accounts for demo data.
+  The generated passwords go only to -OutFile (this Windows user only; on macOS chmod 600). Default: dev-test-users.properties
+  beside the repository. They are development accounts for demo data.
   No other client, person or realm setting is changed; a missing group is added. Run again, it says "nothing changed".
 
 .EXAMPLE
@@ -18,7 +19,8 @@
 param(
     [string]$Address = 'http://localhost:8181',
     [string]$Realm = 'document-platform-local',
-    [string]$OutFile = 'C:\dev\sdv\dev-test-users.properties',
+    # Task 0104: empty means beside the repository (filled in below: Windows PowerShell 5.1 leaves $PSScriptRoot empty here).
+    [string]$OutFile = '',
     # The test people are there but their passwords are not in the file: give those people new ones.
     [switch]$NewPasswords
 )
@@ -26,6 +28,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $AllowedAddress = 'http://localhost:8181'
+# Task 0104: Windows PowerShell 5.1 has no $IsWindows, so the platform is asked for this way.
+$OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if (-not $OnWindows) { . (Join-Path $PSScriptRoot 'scripts/local/SdvUnix.ps1') }
+if (-not $OutFile) { $OutFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'dev-test-users.properties' }
 $AllowedRealm = 'document-platform-local'
 $ClientId = 'sdv-web'
 $Audience = 'sdv-api'
@@ -52,7 +58,8 @@ function Put($Object, [string]$Name, $New) { if (Has $Object $Name) { $Object.$N
 if ($Address.TrimEnd('/') -cne $AllowedAddress) { Refuse "only $AllowedAddress." }
 if ($Realm -cne $AllowedRealm) { Refuse "only the realm $AllowedRealm." }
 if (-not [IO.Path]::IsPathRooted($OutFile)) { Refuse 'OutFile must be a full path.' }
-$repository = $PSScriptRoot.TrimEnd('\') + '\'
+if ($OnWindows) { $repository = $PSScriptRoot.TrimEnd('\') + '\' }
+else { $repository = $PSScriptRoot.TrimEnd('/') + '/' }
 if ([IO.Path]::GetFullPath($OutFile).StartsWith($repository, [StringComparison]::OrdinalIgnoreCase)) { Refuse 'OutFile must be outside the repository.' }
 if (-not (Test-Path -LiteralPath (Split-Path -Parent $OutFile) -PathType Container)) { Refuse 'the folder of OutFile is not there.' }
 
@@ -101,10 +108,16 @@ if (Test-Path -LiteralPath $OutFile) {
 function Save-People {
     if (-not (Test-Path -LiteralPath $OutFile)) { New-Item -ItemType File -Path $OutFile | Out-Null }
     # Every time, so that a file somebody made beforehand is closed too before a password goes in.
-    & icacls $OutFile /inheritance:r /grant:r "$($env:USERDOMAIN)\$($env:USERNAME):F" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'The access to OutFile could not be limited; no password was written.' }
-    $others = @((Get-Acl -LiteralPath $OutFile).Access | Where-Object { $_.IdentityReference.Value -ne "$($env:USERDOMAIN)\$($env:USERNAME)" })
-    if ($others.Count -gt 0) { throw 'Somebody else has rights on OutFile; no password was written.' }
+    if ($OnWindows) {
+        & icacls $OutFile /inheritance:r /grant:r "$($env:USERDOMAIN)\$($env:USERNAME):F" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'The access to OutFile could not be limited; no password was written.' }
+        $others = @((Get-Acl -LiteralPath $OutFile).Access | Where-Object { $_.IdentityReference.Value -ne "$($env:USERDOMAIN)\$($env:USERNAME)" })
+        if ($others.Count -gt 0) { throw 'Somebody else has rights on OutFile; no password was written.' }
+    } else {
+        # Task 0104: this user only (chmod 600), and the file must be this user's own.
+        try { Protect-SdvUnixFile $OutFile } catch { throw 'The access to OutFile could not be limited; no password was written.' }
+        if ((& stat -f '%u' $OutFile 2>$null | Out-String).Trim() -ne (& id -u | Out-String).Trim()) { throw 'OutFile belongs to somebody else; no password was written.' }
+    }
     $lines = @('# Local development accounts for demo data only (Set-SDV-DevKeycloak.ps1). Never commit or share.') + @($saved.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
     [IO.File]::WriteAllLines($OutFile, $lines, (New-Object Text.UTF8Encoding($false)))
 }

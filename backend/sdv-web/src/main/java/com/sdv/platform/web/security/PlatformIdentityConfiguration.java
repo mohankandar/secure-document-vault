@@ -59,6 +59,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Task 0041: Vero on platform-core identity. The idn_ tables are platform-core's (identity schema V1 to V5, made by
@@ -216,6 +217,10 @@ public class PlatformIdentityConfiguration {
     /**
      * The grants, platform-level grants (task 0057) and ACTIVE entities of a connection, kept up to {@link #CACHE} per connection key. A failed read
      * (null) is never kept, so sign-in is refused only while the database is away.
+     * <p>
+     * Task 0097: no grants and no ACTIVE entity is not kept either. That is the state before the first entity is activated; kept,
+     * it refused the IT Admin who had just activated it (SDV-AUT-007) for up to {@link #CACHE}. Once an entity is active the answers
+     * are not empty and are kept as before. Empty platform-level grants are normal and stay kept.
      */
     public static final class CachedIdentityLookup implements EntityGroupGrants, ActiveEntityCandidates, PlatformGroupGrants {
         private record Entry<T>(T value, Instant until) { }
@@ -240,26 +245,26 @@ public class PlatformIdentityConfiguration {
 
         @Override
         public Map<EntityId, Map<String, Set<String>>> activeGrants(ConnectionKey key) {
-            return cached(grantCache, key, grants::activeGrants);
+            return cached(grantCache, key, grants::activeGrants, Map::isEmpty);
         }
 
         @Override
         public Set<EntityId> find(ConnectionKey key) {
-            return cached(candidateCache, key, candidates::find);
+            return cached(candidateCache, key, candidates::find, Set::isEmpty);
         }
 
         @Override
         public Map<String, Set<String>> activePlatformGrants(ConnectionKey key) {
-            return cached(platformCache, key, platformGrants::activePlatformGrants);
+            return cached(platformCache, key, platformGrants::activePlatformGrants, value -> false);
         }
 
-        private <T> T cached(Map<ConnectionKey, Entry<T>> cache, ConnectionKey key, Function<ConnectionKey, T> read) {
+        private <T> T cached(Map<ConnectionKey, Entry<T>> cache, ConnectionKey key, Function<ConnectionKey, T> read, Predicate<T> notKept) {
             if (key == null) return read.apply(null);
             Instant now = clock.instant();
             Entry<T> hit = cache.get(key);
             if (hit != null && now.isBefore(hit.until())) return hit.value();
             T value = read.apply(key);
-            if (value != null) {
+            if (value != null && !notKept.test(value)) {
                 if (cache.size() > 256) cache.clear();
                 cache.put(key, new Entry<>(value, now.plus(ttl)));
             }

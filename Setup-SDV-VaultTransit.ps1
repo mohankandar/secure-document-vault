@@ -11,7 +11,7 @@
     - the AppRole method, when there is none at -AppRoleMount, and a role for Vero with <prefix>-app only. Task 0102: its
       secret ID lasts -SecretIdHours (90 days) and -SecretIdUses logins, and the login and its tokens work only from
       -VeroAddresses. <prefix>-app reads only Vero's own secrets (secret/platform/vero/*);
-    - one file with the role ID and the secret ID (-OutFile), readable by this Windows user only. Nothing secret is
+    - one file with the role ID and the secret ID (-OutFile), readable by this user only (Windows: its rights; macOS and Linux: chmod 600). Nothing secret is
       printed.
   It looks at everything first and changes nothing when something is already there but different: it never changes an
   existing mount, key, policy or role. It refuses a Vault that is sealed, not initialised or not reachable, and never
@@ -20,7 +20,7 @@
   The Vault token is asked for (not shown), or taken from VAULT_TOKEN for this run. It is never stored.
 
 .EXAMPLE
-  .\Setup-SDV-VaultTransit.ps1 -VeroAddresses 10.0.4.21/32,10.0.4.22/32
+  .\Setup-SDV-VaultTransit.ps1 -VeroAddresses 10.0.4.21/32,10.0.4.22/32 -OutFile D:\vero\config\vero-vault-login.properties
 #>
 [CmdletBinding()]
 param(
@@ -29,7 +29,8 @@ param(
     [ValidatePattern('^[a-z][a-z0-9-]{2,40}$')][string]$AppRoleMount = 'approle',
     [ValidatePattern('^[a-z][a-z0-9-]{2,40}$')][string]$PolicyPrefix = 'platform-crypto',
     [ValidatePattern('^[a-z][a-z0-9-]{2,40}$')][string]$RoleName = 'vero',
-    [string]$OutFile = 'C:\dev\sdv\secrets\vero-vault-approle.properties',
+    # Where the login file goes: a full path outside every repository (task 0097: no default; give yours).
+    [Parameter(Mandatory = $true)][string]$OutFile,
     # The role is there but its file is lost: make one more secret ID and write the file again.
     [switch]$NewSecretId,
     # Task 0102 (VSEC-205): the addresses Vault sees Vero's servers come from, as CIDRs (for example 10.0.4.21/32). The
@@ -202,11 +203,16 @@ if (-not $fileThere) {
     $stream = [IO.File]::Open($OutFile, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
     $written = $false
     try {
-        $acl = New-Object Security.AccessControl.FileSecurity
-        $acl.SetAccessRuleProtection($true, $false)
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'Allow')))
-        [IO.File]::SetAccessControl($OutFile, $acl)
+        if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+            $acl = New-Object Security.AccessControl.FileSecurity
+            $acl.SetAccessRuleProtection($true, $false)
+            $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+            $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'Allow')))
+            [IO.File]::SetAccessControl($OutFile, $acl)
+        } else {
+            # Task 0104: this user only (chmod 600), before the secret goes in.
+            [IO.File]::SetUnixFileMode($OutFile, [IO.UnixFileMode]'UserRead, UserWrite')
+        }
         $secretId = Invoke-Vault 'POST' "auth/$AppRoleMount/role/$RoleName/secret-id" @{ metadata = '{"made-by":"Setup-SDV-VaultTransit"}' }
         if ($secretId.Status -eq 200) {
             $lines = @('# Vero''s login to Vault (task 0083). Keep it out of every repository, log and chat.',
@@ -221,7 +227,7 @@ if (-not $fileThere) {
         if (-not $written) { Remove-Item -LiteralPath $OutFile -Force } # only the empty file made just above
     }
     if (-not $written) { Write-Host 'FAILED: no secret ID. Run again with -NewSecretId.' -ForegroundColor Red; exit 2 }
-    Write-Host "[ADDED] File $OutFile (role ID and secret ID; this Windows user only)"
+    Write-Host "[ADDED] File $OutFile (role ID and secret ID; readable by this user only)"
 }
 $script:token = $null
 Write-Host 'Done. The old transit/ mount and its keys were not touched.' -ForegroundColor Green

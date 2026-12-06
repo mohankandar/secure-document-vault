@@ -22,7 +22,7 @@ Set-StrictMode -Version Latest
 $root = $PSScriptRoot
 $db = 'sdv_keycloak_test'
 $issuer = "$Keycloak/realms/document-platform-local"
-$jar = Join-Path $root 'backend\sdv-web\target\local\sdv-web-0.1.0-SNAPSHOT-local.jar'
+$jar = Join-Path $root 'backend\sdv-web\target\local\sdv-web-1.0.0-rc.1-local.jar'
 $ui = Join-Path $root 'frontend\sdv-ui'
 $run = Join-Path $root '.runtime\keycloak-live'
 
