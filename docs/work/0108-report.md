@@ -59,6 +59,7 @@ Checks slower than 5 minutes: the schema upgrade (466 s) and the two tour runs (
 **What the first proof runs found (fixed on this branch, my own test faults, no product code changed):**
 - `ActiveSeatsPostgresTest` expected 3 old rows deleted; the right number is 2 (one person was seen again later). The test was corrected, not the code.
 - `QuarantinePostgresTest`'s test insert needed a `timestamptz` cast and the scope `DOCUMENT` (the table's check); the schema script expected one test in that class, now two.
+- CI's first run on PR #94 did not compile: `LocalFilesystemLeftovers` and its test were never committed, because `.gitignore`'s `sdv-storage/` (meant for local storage folders) also matches the module `backend/sdv-storage`. Both added with `git add -f`; no other source file is ignored. The `.gitignore` line is left as it is (the module's other files are tracked already); a later task may anchor it.
 - The demo seed's "seed run 2 changed nothing" failed on `usage_active_seats`, which the running Vero's usage job writes, like `usage_named_seats` (already left out). It is now left out too, and so is `report_activity_days` (the 0107 flaw, same cause), so the tour no longer needs `SDV_REPORTS_ACTIVITY_COUNT_INITIAL_DELAY_MS`.
 
 ## Owner test steps (on the screens)
