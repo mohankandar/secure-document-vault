@@ -139,6 +139,11 @@ public class RetentionDeletionService {
             erase.document(tenantId, documentId, UUID.randomUUID());
             return true;
         } catch (RuntimeException ex) {
+            // Task 0107 (#29): a refused erase changed nothing, so the document goes back to how it was (and can be held);
+            // the next sweep tries again while it is still due. Other failures stay claimed and are retried as before.
+            if (ex instanceof ErasePort.EraseFailed f && f.refused()) {
+                transactions.execute(status -> retention.releaseRefusedClaim(tenantId, documentId));
+            }
             safeFailureAudit(document, ex);
             throw ex;
         }
