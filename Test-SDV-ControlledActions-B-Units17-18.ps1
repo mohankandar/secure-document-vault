@@ -174,7 +174,7 @@ try {
     Require ((InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $it $null).StatusCode -eq 403) 'IT_ADMIN does not receive business retention configuration capability'
     Require ((InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $platform $null).StatusCode -eq 403) 'PLATFORM_OPERATIONS_ADMIN does not receive tenant retention configuration capability'
 
-    $policy30 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 30 }
+    $policy30 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 30; expectedVersion = [int](InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $admin $null).Body.version }
     Require ($policy30.StatusCode -eq 200 -and [int]$policy30.Body.defaultRetentionDays -eq 30) 'BUSINESS_ADMIN configured 30-day future-document retention'
     $d1 = CreateDocument 'retention-a' '880-1001' 'Retention A'
     $Document1 = $d1.DocumentId
@@ -182,7 +182,7 @@ try {
     $Expires1 = DbScalar "select expires_at::text from documents where tenant_id='$Tenant1' and document_id='$Document1';"
     Require ($Snapshot1 -eq '30' -and -not [string]::IsNullOrWhiteSpace($Expires1)) 'Document A snapshotted the 30-day policy at ingestion'
 
-    $policy60 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 60 }
+    $policy60 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 60; expectedVersion = [int](InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $admin $null).Body.version }
     Require ($policy60.StatusCode -eq 200 -and [int]$policy60.Body.defaultRetentionDays -eq 60) 'BUSINESS_ADMIN changed future-document retention to 60 days'
     Require ((DbScalar "select retention_days_snapshot from documents where tenant_id='$Tenant1' and document_id='$Document1';") -eq '30') 'Later policy change did not rewrite Document A retention snapshot'
     Require ((DbScalar "select expires_at::text from documents where tenant_id='$Tenant1' and document_id='$Document1';") -eq $Expires1) 'Later policy change did not rewrite Document A expiration'
@@ -191,7 +191,7 @@ try {
     $Document2 = $d2.DocumentId
     Require ((DbScalar "select retention_days_snapshot from documents where tenant_id='$Tenant1' and document_id='$Document2';") -eq '60') 'Document B snapshotted the new 60-day policy'
 
-    $indefinite = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = $null }
+    $indefinite = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = $null; expectedVersion = [int](InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $admin $null).Body.version }
     Require ($indefinite.StatusCode -eq 200 -and $indefinite.Body.indefinite -eq $true) 'BUSINESS_ADMIN restored indefinite retention for future documents'
     $d3 = CreateDocument 'retention-c' '880-1003' 'Retention C'
     $Document3 = $d3.DocumentId

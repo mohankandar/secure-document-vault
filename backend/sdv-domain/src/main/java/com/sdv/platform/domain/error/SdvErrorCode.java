@@ -291,6 +291,10 @@ public enum SdvErrorCode {
     SCH_002("SDV-SCH-002", false, Log.INFO),
     /** Task 0043: the recently viewed request isn't valid (400). DEBUG line. */
     SCH_003("SDV-SCH-003", false, Log.DEBUG),
+    /** Task 0107: a keeping rule isn't valid: name, description, days (1 to 36,500, or none for forever), or no version (400). DEBUG line. */
+    RET_001("SDV-RET-001", false, Log.DEBUG),
+    /** Task 0107: the keeping rule changed since the person read it; nothing was changed (409). DEBUG line. */
+    RET_004("SDV-RET-004", false, Log.DEBUG),
     /** Task 0032: the Reports tab is for Business Admins only (VIEW_INTAKE_REPORTS) (403). */
     RPT_001("SDV-RPT-001"),
     /**

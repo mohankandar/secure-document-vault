@@ -1,5 +1,7 @@
 package com.sdv.platform.application.retention;
 
+import com.sdv.platform.domain.error.SdvErrorCode;
+import com.sdv.platform.domain.error.CodedRefusal;
 import com.sdv.platform.application.json.VeroJson;
 import com.sdv.platform.application.access.ActiveTenant;
 
@@ -53,26 +55,37 @@ public class RetentionPolicyService {
             String policyName,
             String description,
             Integer defaultRetentionDays,
+            Integer expectedVersion,
             String actorId,
             String actorDisplayName,
             String correlationId) {
         String normalizedName = policyName == null || policyName.isBlank() ? "Retention policy update" : policyName.trim();
         String normalizedDescription = description == null || description.isBlank() ? null : description.trim();
+        // Task 0107: coded refusals (SDV-RET-001) and the same maximum as the screen and the guide.
         if (normalizedName.length() > 200) {
-            throw new IllegalArgumentException("policyName must be 200 characters or fewer.");
+            throw new CodedRefusal.BadRequest(SdvErrorCode.RET_001, "The rule's name must be 200 characters or fewer.");
         }
         if (normalizedDescription != null && normalizedDescription.length() > 1000) {
-            throw new IllegalArgumentException("description must be 1000 characters or fewer.");
+            throw new CodedRefusal.BadRequest(SdvErrorCode.RET_001, "The rule's description must be 1000 characters or fewer.");
         }
-        if (defaultRetentionDays != null && defaultRetentionDays <= 0) {
-            throw new IllegalArgumentException("defaultRetentionDays must be positive or null for indefinite retention.");
+        if (defaultRetentionDays != null && (defaultRetentionDays <= 0 || defaultRetentionDays > MAX_RETENTION_DAYS)) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.RET_001,
+                    "Keep documents for 1 to " + String.format(java.util.Locale.ROOT, "%,d", MAX_RETENTION_DAYS) + " days, or forever.");
+        }
+        if (expectedVersion == null) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.RET_001, "Say which version of the rule you are changing (expectedVersion).");
         }
 
         var beforeTenant = ActiveTenant.require(tenants, tenantId);
         Integer previousDays = beforeTenant.guardrails().defaultRetentionDays();
         Instant now = clock.instant();
 
+        try {
         transactions.executeWithoutResult(status -> {
+            // Task 0107 (#26): no silent overwrite. The rule must still be the one the person read; two at once can't
+            // both pass, because (tenant, version) is unique and the second insert fails (answered as SDV-RET-004).
+            int inUse = retention.findCurrentPolicy(tenantId).map(RetentionRepository.PolicyVersion::version).orElse(0);
+            if (inUse != expectedVersion) throw changedMeanwhile();
             int nextVersion = retention.nextPolicyVersion(tenantId);
             retention.closeCurrentPolicy(tenantId, now);
             retention.insertPolicyVersion(new RetentionRepository.PolicyVersion(
@@ -85,7 +98,18 @@ public class RetentionPolicyService {
                     now, correlationId, AuditOutcome.SUCCESS,
                     details(previousDays, defaultRetentionDays, normalizedName, nextVersion)));
         });
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            throw changedMeanwhile();
+        }
         return overview(tenantId);
+    }
+
+    /** Task 0107: the same maximum as Keeping documents and the business admin guide. */
+    public static final int MAX_RETENTION_DAYS = 36_500;
+
+    private static CodedRefusal.Conflict changedMeanwhile() {
+        return new CodedRefusal.Conflict(SdvErrorCode.RET_004,
+                "Someone started another keeping rule while you were editing. Reload, then make your change again.");
     }
 
     private RetentionPolicyOverview overview(UUID tenantId) {

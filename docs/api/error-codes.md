@@ -1360,6 +1360,24 @@ Every one writes one log line with the reference and the exact cause: ERROR for 
 - **What the user should do:** print the document again. Another approval is needed if the one for the earlier print was used.
 - **What support should tell the customer:** the audit shows the print (`DOCUMENT_PRINTED`) and its approval.
 
+## Retention (RET)
+
+Task 0107. Sent by Keeping documents (`PUT /api/v1/admin/retention-policy`).
+
+### SDV-RET-001: keeping rule not valid
+
+- **HTTP status:** 400. Before task 0107, a plain `BAD_REQUEST`.
+- **Meaning:** the rule's name is over 200 characters, its description over 1000, its days are not a whole number from 1 to 36,500 (empty means keep forever), or the request doesn't say which version of the rule it changes (`expectedVersion`). The message says which. Nothing was changed. DEBUG line.
+- **What the user should do:** correct the value as the message says.
+- **What support should tell the customer:** the screen checks the same limits; this comes from another program calling the API, or an old screen.
+
+### SDV-RET-004: keeping rule changed meanwhile
+
+- **HTTP status:** 409.
+- **Meaning:** someone started another keeping rule after this person read it (the request's `expectedVersion` isn't the rule in use). Nothing was changed. DEBUG line.
+- **What the user should do:** reload Keeping documents, look at the rule now in use, and make the change again if it is still needed.
+- **What support should tell the customer:** two Business Admins changed the rule at the same time; Vero kept the first change and refused the second instead of overwriting it.
+
 ## Search (SCH)
 
 Task 0043. Sent by search (`POST /api/v1/business/search`), a record (`GET /api/v1/business/records/{recordRef}`) and Recently viewed (`GET /api/v1/business/me/recent-records`).
@@ -2561,7 +2579,7 @@ The released RPT codes cover the reports. Gaps: internal checks in the Sensitivi
 - **Fix:** none.
 - **L1 tells the customer:** export a shorter period.
 
-#### SDV-RET-001 (proposed): retention policy not valid
+#### SDV-RET-001 (proposed; released in task 0107, see Retention): retention policy not valid
 - **Where:** `RetentionPolicyService.java:59`, `:62`, `:65`.
 - **Trigger:** name or description too long, or days not positive.
 - **Today:** 400 `BAD_REQUEST`. Generic: yes.
