@@ -276,7 +276,7 @@ class QuarantinePostgresTest {
     private void insertIncident(UUID tenant, UUID id, String status, Instant at, String by, int standard, int highly) {
         jdbc.update("insert into quarantine_incidents(incident_id, tenant_id, name, reason, scope, created_by, created_by_display_name, "
                 + "created_at, status, closed_at, document_count, standard_count, highly_confidential_count) values (:id, :t, 'Incident', 'Reason', "
-                + "'DOCUMENTS', :by, 'Person', :at, :status, case when cast(:status as text)='RELEASED' then cast(:at as timestamptz) end, :std + :hc, :std, :hc)",
+                + "'DOCUMENT', :by, 'Person', :at, :status, case when cast(:status as text)='RELEASED' then cast(:at as timestamptz) end, :std + :hc, :std, :hc)",
                 new MapSqlParameterSource().addValue("id", id).addValue("t", tenant).addValue("by", by)
                         .addValue("at", java.sql.Timestamp.from(at)).addValue("status", status).addValue("std", standard).addValue("hc", highly));
     }
