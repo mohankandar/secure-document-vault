@@ -24,6 +24,10 @@ Stewards can correct a document permanently (redaction), and administrators cont
 The actions listed in [AUDIT-MAP.md](AUDIT-MAP.md) are written to an audit trail whose rows the application can add but not change or remove (see that map for what the database guarantees and what it doesn't).
 Vero runs for one or more entities (tenants), each under a licence.
 
+## The requirement for roles and access
+
+[`docs/product/ROLES-AND-ACCESS.md`](../product/ROLES-AND-ACCESS.md) (owner decisions of 2026-12-07, task 0109) is the requirement for who may do what. The code and [SECURITY-MAP.md](SECURITY-MAP.md) follow it; where they differ, the code is not yet changed (task 0110). The maps describe the code as it is.
+
 ## The maps
 
 | Map | What it covers |
