@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -107,6 +108,54 @@ class FirstStartTest {
         assertEquals(EntityActivationController.ACTION, event.getValue().action());
         assertTrue(event.getValue().safeDetailsJson().contains("\"firstStart\":true"));
         assertFalse(event.getValue().safeDetailsJson().contains("the file"), "never the licence");
+    }
+
+    @Test
+    void verosPartIsAllOrNothingAndARetryCompletesItAfterTheActivationCommitted() {
+        // Task 0107 (#39): platform-core's activation commits first; then Vero's audit fails. Its part is one transaction
+        // (here a recording one), so the entity row is rolled back with it; a retry of the same slot completes it.
+        java.util.concurrent.atomic.AtomicBoolean rowKept = new java.util.concurrent.atomic.AtomicBoolean(false);
+        List<String> ended = new ArrayList<>();
+        org.springframework.transaction.support.TransactionOperations recording = new org.springframework.transaction.support.TransactionOperations() {
+            @Override public <T> T execute(org.springframework.transaction.support.TransactionCallback<T> action) {
+                boolean before = rowKept.get();
+                try {
+                    T result = action.doInTransaction(null);
+                    ended.add("commit");
+                    return result;
+                } catch (RuntimeException ex) {
+                    rowKept.set(before);
+                    ended.add("rollback");
+                    throw ex;
+                }
+            }
+        };
+        when(tenants.createEntity(any(), anyString(), anyString())).thenAnswer(c -> { rowKept.set(true); return true; });
+        FirstStart withRepair = new FirstStart(active::get, () -> stored, (bytes, customer) -> uploaded, activation, tenants, audit, lock,
+                Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC), kept, recording, slot -> active.get() && !rowKept.get());
+        org.mockito.Mockito.doThrow(new IllegalStateException("audit down")).when(audit).append(any());
+
+        assertThrows(IllegalStateException.class, () -> withRepair.activate(itAdmin, SLOT, "Acme", FILE));
+        assertTrue(active.get(), "platform-core's activation committed");
+        assertFalse(rowKept.get(), "Vero's entity row went with the failed audit");
+        assertEquals(List.of("rollback"), ended);
+
+        // Identity now says ALREADY_ACTIVATED; the screen still offers the slot, and the retry completes Vero's part.
+        when(activation.activate(eq(SLOT), anyString(), anyString()))
+                .thenReturn(new ActivationOutcome(ActivationOutcome.Result.ALREADY_ACTIVATED, SLOT, null));
+        org.mockito.Mockito.reset(audit);
+        assertEquals(List.of(SLOT), withRepair.open(itAdmin));
+        assertThrows(FirstStart.Gone.class, () -> withRepair.open(businessAdminOnly), "not for someone who isn't IT Admin of it");
+        assertThrows(FirstStart.Gone.class, () -> withRepair.activate(businessAdminOnly, SLOT, "Acme", FILE));
+        FirstStart.Activated done = withRepair.activate(itAdmin, SLOT, "Acme", FILE);
+        assertEquals(SLOT, done.slotId());
+        assertTrue(rowKept.get());
+        assertEquals(List.of("rollback", "commit"), ended);
+        verify(audit).append(argThat(e -> e.action().equals(EntityActivationController.ACTION) && e.safeDetailsJson().contains("\"completed\":true")));
+
+        // Complete now: the first start is gone for everyone.
+        assertThrows(FirstStart.Gone.class, () -> withRepair.open(itAdmin));
+        assertThrows(FirstStart.Gone.class, () -> withRepair.activate(itAdmin, SLOT, "Acme", FILE));
     }
 
     @Test

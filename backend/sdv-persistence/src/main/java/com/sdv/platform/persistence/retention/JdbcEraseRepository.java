@@ -50,12 +50,16 @@ public class JdbcEraseRepository implements EraseRepository {
         jdbc.update("delete from document_redaction_operations where tenant_id=:tenantId and document_id=:documentId", p);
         jdbc.update("delete from document_crypto_metadata where tenant_id=:tenantId and document_id=:documentId", p);
         jdbc.update("delete from document_storage_refs where tenant_id=:tenantId and document_id=:documentId", p);
-        return jdbc.update("""
+        boolean changed = jdbc.update("""
                 update documents
                    set status='EXPIRED_DELETED', deleted_at=:at, deletion_reason=:reason,
-                       retention_delete_started_at=null, processing_error_code=null
+                       retention_delete_started_at=null, retention_previous_status=null, processing_error_code=null
                  where tenant_id=:tenantId and document_id=:documentId and status<>'EXPIRED_DELETED'
                 """, p.addValue("at", Timestamp.from(at)).addValue("reason", reason)) == 1;
+        // Task 0107: the redaction history (reasons are free text) goes with the content; its trigger allows the delete
+        // only now that the document is EXPIRED_DELETED.
+        jdbc.update("delete from document_redaction_history where tenant_id=:tenantId and document_id=:documentId", p);
+        return changed;
     }
 
     @Override

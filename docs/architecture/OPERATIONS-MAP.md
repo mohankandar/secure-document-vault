@@ -149,6 +149,7 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-ROL-004` | A sign-in was refused because its roles can never be held together and no other role was left. Sent as the code of the sign-in's 401 body; INFO line. | INFO line |  |
 | `SDV-ROL-005` | A sign-in was refused because its role conflict couldn't be recorded. As ROL-004. | INFO line |  |
 | `SDV-ROL-006` | The person's role doesn't include this action (403). INFO line with the capability. | INFO line |  |
+| `SDV-ROL-007` | The Roles & permissions request names no roles, or a role that isn't there (400). Task 0107. | - |  |
 | `SDV-AUT-001` | No sign-in at all, or the session ended (401). A DEBUG line, not INFO, since every request without a sign-in would write one. | DEBUG line |  |
 | `SDV-AUT-002` | A person's sign-in on a sending system's address, or the other way round (403). INFO line. | INFO line |  |
 | `SDV-AUT-003` | The token wasn't accepted: expired, forged, another issuer or audience, too long a life (401). INFO. | INFO line |  |
@@ -255,6 +256,8 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-SCH-001` | The search criteria aren't valid (400). DEBUG line; messages name a field's key, never a value. | DEBUG line |  |
 | `SDV-SCH-002` | The record reference is malformed or names no record of this tenant (400 or 404). INFO line. | INFO line |  |
 | `SDV-SCH-003` | The recently viewed request isn't valid (400). DEBUG line. | DEBUG line |  |
+| `SDV-RET-001` | The keeping rule isn't valid: days not 1 to 36,500 (or forever), name over 200 or description over 1,000 characters, or no `expectedVersion` (400). Task 0107. | DEBUG line |  |
+| `SDV-RET-004` | Another keeping rule was started since this person read it (409); reload and change again. Task 0107. | DEBUG line |  |
 | `SDV-RPT-001` | The Reports tab is for Business Admins only (VIEW_INTAKE_REPORTS) (403). | - |  |
 | `SDV-RPT-002` | The day or date range isn't valid: not a date, the end before the start, or more than 31 days (400). The Sensitivity report's period, more than 366 days. | - |  |
 | `SDV-RPT-003` | The sending system isn't one of this tenant's (400). | - |  |

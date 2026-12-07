@@ -160,6 +160,16 @@ class LegalHoldPostgresTest {
             ExecutionException refused = assertThrows(ExecutionException.class, () -> place.get(10, TimeUnit.SECONDS));
             assertEquals("SDV-HLD-006", ((CodedRefusal) refused.getCause()).errorCode().code());
             assertEquals(0, count("select count(*) from legal_holds where document_id='" + E + "'"));
+
+            // 2b. Task 0107 (#29): an erase refused after the claim puts the document back as it was, so it can be held.
+            assertEquals("RETENTION_DELETING", status(E));
+            assertTrue(retentionRepository.releaseRefusedClaim(T1, E));
+            assertEquals("AVAILABLE", status(E));
+            assertEquals(0, count("select count(*) from documents where document_id='" + E + "' and (retention_previous_status is not null or retention_delete_started_at is not null)"));
+            assertFalse(retentionRepository.releaseRefusedClaim(T1, E), "only a claimed document");
+            assertEquals(Boolean.TRUE, new TransactionTemplate(tx).execute(s -> retentionRepository.claimDueDocument(T1, E, java.time.Instant.now())), "still due: claimed again");
+            assertEquals("AVAILABLE", jdbc.queryForObject("select retention_previous_status from documents where document_id='" + E + "'",
+                    new org.springframework.jdbc.core.namedparam.MapSqlParameterSource(), String.class));
         } finally {
             pool.shutdownNow();
         }

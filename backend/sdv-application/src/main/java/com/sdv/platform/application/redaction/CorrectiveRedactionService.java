@@ -461,6 +461,8 @@ public class CorrectiveRedactionService {
                 "DOCUMENT_PERMANENTLY_REDACTED", "DOCUMENT", expected.documentId().toString(),
                 completedAt, correlationId, AuditOutcome.SUCCESS, successAuditJson(expected, regionCount, sealedId)));
 
+        // Task 0107: who, when, why and where are kept for good (document_redaction_history); the pending row goes.
+        redactions.insertHistory(expected, completedAt);
         redactions.deletePending(expected.tenantId(), expected.operationId());
 
         Document updated = documents.findDocumentByIdForTenant(expected.tenantId(), expected.documentId())
@@ -574,7 +576,7 @@ public class CorrectiveRedactionService {
     }
 
     private String successAuditJson(RedactionOperation op, int regionCount, UUID sealedId) {
-        // Task 0062: the reason (free text) and the regions stay in document_redaction_operations; the event holds its ID.
+        // Task 0062/0107: the reason (free text) and the regions are kept in document_redaction_history; the event holds its ID.
         try {
             Map<String,Object> safe = new LinkedHashMap<>();
             safe.put("operationId", op.operationId().toString());

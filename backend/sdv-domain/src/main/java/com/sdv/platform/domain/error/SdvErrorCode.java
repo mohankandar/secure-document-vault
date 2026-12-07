@@ -62,6 +62,8 @@ public enum SdvErrorCode {
     ROL_005("SDV-ROL-005", false, true),
     /** Task 0038: the person's role doesn't include this action (403). INFO line with the capability. */
     ROL_006("SDV-ROL-006", false, true),
+    /** Task 0107: a Roles & permissions change names no roles, or a role Vero doesn't have (400). */
+    ROL_007("SDV-ROL-007"),
     /**
      * Task 0038: no sign-in at all, or the session ended (401). Task 0039 (owner answer to report 0038, 1): a DEBUG
      * line, not INFO, since every request without a sign-in would write one.
@@ -289,6 +291,10 @@ public enum SdvErrorCode {
     SCH_002("SDV-SCH-002", false, Log.INFO),
     /** Task 0043: the recently viewed request isn't valid (400). DEBUG line. */
     SCH_003("SDV-SCH-003", false, Log.DEBUG),
+    /** Task 0107: a keeping rule isn't valid: name, description, days (1 to 36,500, or none for forever), or no version (400). DEBUG line. */
+    RET_001("SDV-RET-001", false, Log.DEBUG),
+    /** Task 0107: the keeping rule changed since the person read it; nothing was changed (409). DEBUG line. */
+    RET_004("SDV-RET-004", false, Log.DEBUG),
     /** Task 0032: the Reports tab is for Business Admins only (VIEW_INTAKE_REPORTS) (403). */
     RPT_001("SDV-RPT-001"),
     /**

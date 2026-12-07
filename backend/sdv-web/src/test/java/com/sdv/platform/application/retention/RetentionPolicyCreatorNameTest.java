@@ -42,7 +42,7 @@ class RetentionPolicyCreatorNameTest {
         RetentionRepository.PolicyVersion stored = row(2, "priya-sub", displayName, null);
         when(retention.findCurrentPolicy(TENANT)).thenReturn(Optional.of(stored));
         when(retention.findPolicyHistory(eq(TENANT), anyInt())).thenReturn(List.of(stored));
-        service.update(TENANT, "Keep for 1 year", "why", 365, "priya-sub", displayName, "corr");
+        service.update(TENANT, "Keep for 1 year", "why", 365, 2, "priya-sub", displayName, "corr");
         ArgumentCaptor<RetentionRepository.PolicyVersion> inserted = ArgumentCaptor.forClass(RetentionRepository.PolicyVersion.class);
         verify(retention).insertPolicyVersion(inserted.capture());
         return inserted.getValue();

@@ -192,6 +192,13 @@ Every error from Vero comes back with one body: a short, stable `code`, a plain 
 - **What the user should do:** ask someone who has the role, or ask your IT team whether you should have it.
 - **What support should tell the customer:** working as intended. Roles come from the customer's sign-in groups; their IT team changes the person's groups if the person should have the action.
 
+### SDV-ROL-007: no roles, or a role Vero doesn't have
+
+- **HTTP status:** 400. Sent by Roles & permissions (`PUT /api/v1/admin/role-capabilities`). Task 0107; before, a plain `BAD_REQUEST`.
+- **Meaning:** the change has no `roles`, or names a role that Vero doesn't have. Nothing was changed, for any role in the request.
+- **What the user should do:** reload Roles & permissions and save again.
+- **What support should tell the customer:** the screen always sends a valid request; this comes from another program calling the API. Check what it sends.
+
 ## Sign-in (AUT)
 
 Task 0038. A sign-in Vero refuses gets the one error body. The message is a fixed sentence: it never says whether an account exists and never holds anything from the token. Vero's log has one line with the code, the reference and the exact cause (a claim's name, a host, a reason class; never a claim's value or the token): INFO for an expected refusal, WARN when a person must fix something, ERROR for a 5xx. A refused bearer token keeps its `WWW-Authenticate: Bearer error="invalid_token"` header; its `error_description` is the code only.
@@ -1352,6 +1359,24 @@ Every one writes one log line with the reference and the exact cause: ERROR for 
 - **Meaning:** the pages were asked for in print quality without a print of one's own, made with an approval in the last 15 minutes.
 - **What the user should do:** print the document again. Another approval is needed if the one for the earlier print was used.
 - **What support should tell the customer:** the audit shows the print (`DOCUMENT_PRINTED`) and its approval.
+
+## Retention (RET)
+
+Task 0107. Sent by Keeping documents (`PUT /api/v1/admin/retention-policy`).
+
+### SDV-RET-001: keeping rule not valid
+
+- **HTTP status:** 400. Before task 0107, a plain `BAD_REQUEST`.
+- **Meaning:** the rule's name is over 200 characters, its description over 1000, its days are not a whole number from 1 to 36,500 (empty means keep forever), or the request doesn't say which version of the rule it changes (`expectedVersion`). The message says which. Nothing was changed. DEBUG line.
+- **What the user should do:** correct the value as the message says.
+- **What support should tell the customer:** the screen checks the same limits; this comes from another program calling the API, or an old screen.
+
+### SDV-RET-004: keeping rule changed meanwhile
+
+- **HTTP status:** 409.
+- **Meaning:** someone started another keeping rule after this person read it (the request's `expectedVersion` isn't the rule in use). Nothing was changed. DEBUG line.
+- **What the user should do:** reload Keeping documents, look at the rule now in use, and make the change again if it is still needed.
+- **What support should tell the customer:** two Business Admins changed the rule at the same time; Vero kept the first change and refused the second instead of overwriting it.
 
 ## Search (SCH)
 
@@ -2554,7 +2579,7 @@ The released RPT codes cover the reports. Gaps: internal checks in the Sensitivi
 - **Fix:** none.
 - **L1 tells the customer:** export a shorter period.
 
-#### SDV-RET-001 (proposed): retention policy not valid
+#### SDV-RET-001 (proposed; released in task 0107, see Retention): retention policy not valid
 - **Where:** `RetentionPolicyService.java:59`, `:62`, `:65`.
 - **Trigger:** name or description too long, or days not positive.
 - **Today:** 400 `BAD_REQUEST`. Generic: yes.

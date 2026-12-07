@@ -30,6 +30,14 @@ public interface RetentionRepository {
      */
     boolean claimDueDocument(UUID tenantId, UUID documentId, Instant startedAt);
 
+    /**
+     * Task 0107 (#29): the erase was refused after the claim. Puts the document back to the status it had before the
+     * claim (kept at claim time), so it can be held again. False: not claimed, or claimed before that status was kept.
+     */
+    default boolean releaseRefusedClaim(UUID tenantId, UUID documentId) {
+        return false;
+    }
+
     record PolicyVersion(
             UUID policyVersionId,
             UUID tenantId,

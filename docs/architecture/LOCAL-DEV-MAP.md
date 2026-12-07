@@ -163,13 +163,13 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 
 | File:line | Kind | One sentence |
 |---|---|---|
-| `Stop-SDV-OwnerTest.ps1:15` | defect | It looks for the jar `sdv-web-0.1.0-SNAPSHOT-local.jar`, while the owner test starts `sdv-web-1.0.0-rc.1-local.jar`, so Vero is never stopped by it. |
+| `Stop-SDV-OwnerTest.ps1:15` | fixed | It looked for the jar `sdv-web-0.1.0-SNAPSHOT-local.jar`, while the owner test starts `sdv-web-1.0.0-rc.1-local.jar`, so Vero was never stopped by it. **Fixed in task 0107 item 11:** it matches `sdv-web-.*-local\.jar`, whatever the version. No other script names `0.1.0-SNAPSHOT`. |
 | `Start-SDV-Local.ps1:250` | unused | It sets `SDV_KEY_PROVIDER` and `SDV_VAULT_BASE_URL` (`:251`), which the backend no longer reads; `-WithVault:$false` skips only the preflight and does not switch encryption off. |
 | `Start-SDV-Local.ps1:18` | doc-code gap | The preflight (also `:203`) checks the older `transit` mount with a token file, while the app uses `vero-transit` with an AppRole login file. |
 | `Start-SDV-OwnerTest.ps1:10` | doc-code gap | It falls back (also `:101`) to an older login container named after another product, against the independence rule. |
 | `Start-SDV-OIDC.ps1:17` | doc-code gap | It names the same older login container from another product. |
 | `Start-SDV-OIDC.ps1:48` | defect | It finds processes with `Win32_Process`, which does not exist on macOS, so it cannot run there. |
-| `Build-SDV-All.ps1:74` | doc-code gap | The banner says "migration 035"; the changesets reach `052`. |
+| `Build-SDV-All.ps1:74` | doc-code gap | The banner says "migration 035"; the changesets reach `053`. |
 | `Validate-SDV-UI-R1D.ps1:1` | defect | A stray `\` line before `param()` stops the script from running; nothing calls it. |
 | `Test-SDV-UI-ADMIN-R2.ps1:13` | defect | It reads `src/App.tsx`, `BusinessWorkspace.tsx` and `PdfViewer.tsx` (to `:15`), which no longer exist. |
 | `Test-SDV-Foundation.ps1:70` | unused | It (and the other old unit checks) uses database `sdv` and fixed local headers; local work now uses `sdv_vero` (`application-local.yml:9`). |

@@ -112,6 +112,7 @@ public class JdbcRestrictionsRepository implements RestrictionsRepository {
         return jdbc.queryForObject("""
                 select count(*) as n, min(requested_at) as oldest from access_requests
                  where tenant_id=:t and status='PENDING' and kind in ('LOWER_LEVEL', 'LOWER_RECORD_LEVEL')
+                   and expires_at > current_timestamp
                 """, new MapSqlParameterSource("t", tenantId), (rs, row) -> new Waiting(rs.getLong("n"), instant(rs, "oldest")));
     }
 

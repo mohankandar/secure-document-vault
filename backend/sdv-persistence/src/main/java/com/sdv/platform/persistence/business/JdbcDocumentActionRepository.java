@@ -37,22 +37,24 @@ public class JdbcDocumentActionRepository implements DocumentTagRepository, Role
     }
 
     @Override
-    public DocumentTag add(UUID tenantId, UUID documentId, String tagValue, String createdBy, Instant createdAt) {
+    public Added add(UUID tenantId, UUID documentId, String tagValue, String createdBy, Instant createdAt) {
         UUID tagId = UUID.randomUUID();
-        jdbc.update("""
+        // Task 0107 (#11): an existing tag is left as it was; the caller writes no event for it.
+        int inserted = jdbc.update("""
                 insert into document_tags(tag_id, tenant_id, document_id, tag_value, created_by, created_at)
                 values(:tagId,:tenantId,:documentId,:tagValue,:createdBy,:createdAt)
-                on conflict (tenant_id, document_id, tag_value) do update set tag_value=excluded.tag_value
+                on conflict (tenant_id, document_id, tag_value) do nothing
                 """, new MapSqlParameterSource()
                 .addValue("tagId", tagId).addValue("tenantId", tenantId).addValue("documentId", documentId)
                 .addValue("tagValue", tagValue).addValue("createdBy", createdBy).addValue("createdAt", Timestamp.from(createdAt)));
-        return jdbc.queryForObject("""
+        DocumentTag tag = jdbc.queryForObject("""
                 select tag_id, document_id, tag_value, created_by, created_at
                   from document_tags
                  where tenant_id=:tenantId and document_id=:documentId and tag_value=:tagValue
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("documentId", documentId).addValue("tagValue", tagValue),
                 (rs, row) -> new DocumentTag(rs.getObject("tag_id", UUID.class), rs.getObject("document_id", UUID.class),
                         rs.getString("tag_value"), rs.getString("created_by"), rs.getTimestamp("created_at").toInstant()));
+        return new Added(tag, inserted == 1);
     }
 
     @Override

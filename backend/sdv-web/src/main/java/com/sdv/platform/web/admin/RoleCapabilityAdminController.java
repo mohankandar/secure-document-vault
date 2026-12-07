@@ -10,7 +10,10 @@ import com.sdv.platform.security.auth.AuthorizationService;
 import com.sdv.platform.security.auth.CapabilityPolicyService;
 import com.sdv.platform.security.auth.SdvPrincipal;
 import com.sdv.platform.security.auth.SecurityContextFacade;
+import com.sdv.platform.domain.error.SdvErrorCode;
 import org.slf4j.MDC;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
@@ -26,15 +29,18 @@ public class RoleCapabilityAdminController {
     private final AuthorizationService authorization;
     private final CapabilityPolicyService capabilities;
     private final AuditEventPort audit;
+    private final TransactionTemplate transactions;
 
     public RoleCapabilityAdminController(SecurityContextFacade security,
                                          AuthorizationService authorization,
                                          CapabilityPolicyService capabilities,
-                                         AuditEventPort audit) {
+                                         AuditEventPort audit,
+                                         PlatformTransactionManager transactionManager) {
         this.security = security;
         this.authorization = authorization;
         this.capabilities = capabilities;
         this.audit = audit;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     @GetMapping
@@ -46,7 +52,9 @@ public class RoleCapabilityAdminController {
     @PutMapping
     public RoleCapabilityView update(@RequestBody UpdateRequest request) {
         SdvPrincipal principal = requireAdmin();
-        if (request == null || request.roles() == null) throw new IllegalArgumentException("roles is required.");
+        if (request == null || request.roles() == null) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.ROL_007, "Say which roles to change. Nothing was changed.");
+        }
         // Task 0025: the whole request is checked before anything is stored, so a refusal changes nothing.
         LinkedHashMap<SdvRole, Map<String, Boolean>> checked = new LinkedHashMap<>();
         for (Map.Entry<String, Map<String, Boolean>> entry : request.roles().entrySet()) {
@@ -60,10 +68,15 @@ public class RoleCapabilityAdminController {
             }
             checked.put(role, states);
         }
-        checked.forEach((role, states) -> capabilities.replace(principal.tenantId(), role, states, principal.subject()));
-        audit.append(new AuditEvent(UUID.randomUUID(), principal.tenantId(), "USER", principal.subject(),
-                "ROLE_CAPABILITIES_UPDATED", "TENANT", principal.tenantId().toString(), Instant.now(),
-                MDC.get("correlationId"), AuditOutcome.SUCCESS, "{\"rolesUpdated\":" + request.roles().size() + "}"));
+        // Task 0107 (VERO-DOC-004): every role's overrides and the audit event in one transaction, so a failure
+        // part-way leaves every role as it was and writes no success event.
+        String correlationId = MDC.get("correlationId");
+        transactions.executeWithoutResult(status -> {
+            checked.forEach((role, states) -> capabilities.replace(principal.tenantId(), role, states, principal.subject()));
+            audit.append(new AuditEvent(UUID.randomUUID(), principal.tenantId(), "USER", principal.subject(),
+                    "ROLE_CAPABILITIES_UPDATED", "TENANT", principal.tenantId().toString(), Instant.now(),
+                    correlationId, AuditOutcome.SUCCESS, "{\"rolesUpdated\":" + request.roles().size() + "}"));
+        });
         return view(principal.tenantId());
     }
 
@@ -96,7 +109,9 @@ public class RoleCapabilityAdminController {
     /** Which roles can be changed is decided by {@link CapabilityPolicyService#validate} (SDV-ROL-002). */
     private static SdvRole parseRole(String value) {
         try { return SdvRole.valueOf(value); }
-        catch (RuntimeException ex) { throw new IllegalArgumentException("Unknown role: " + value); }
+        catch (RuntimeException ex) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.ROL_007, "Vero has no role named " + value + ". Nothing was changed.");
+        }
     }
 
     public record UpdateRequest(Map<String, Map<String, Boolean>> roles) { }

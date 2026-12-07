@@ -125,6 +125,17 @@ class AccessRequestApprovalsTest {
     }
 
     @Test
+    void anOverduePrintRequestNoLongerBlocksANewOne() {
+        // Task 0107 (#24).
+        UUID first = ask(RS, H1, "PRINT");
+        w.clock.advance(Duration.ofDays(7).plusMinutes(1));
+        UUID second = ask(RS, H1, "PRINT");
+        assertNotEquals(first, second);
+        assertEquals(AccessRequestStatus.EXPIRED, w.requests.get(first).status());
+        assertEquals(AccessRequestStatus.PENDING, w.requests.get(second).status());
+    }
+
+    @Test
     void onlyHighlyConfidentialAvailableDocumentsTheRequesterCanOpenAreAskedFor() {
         assertEquals("SDV-APR-003", code(() -> ask(RS, C1, "PRINT")), "Confidential needs no approval");
         assertEquals("SDV-APR-012", code(() -> ask(RS, H1, "LOWER_LEVEL")));

@@ -217,6 +217,21 @@ class SensitivityLevelChangeTest {
     }
 
     @Test
+    void anOverdueLoweringRequestNoLongerBlocksANewOne() {
+        // Task 0107 (#24): nobody opened a list after the 7 days, so the old request is still marked waiting.
+        w.levels.requestLowerDocument(TENANT, STEWARD_ID, null, STEWARD, C1.toString(), "STANDARD", "Was marked by mistake", "c");
+        String ref = recordRef(CONTRACT_B);
+        w.recordLevels.put(recordId(CONTRACT_B), SensitivityLevel.CONFIDENTIAL);
+        w.levels.requestLowerRecord(TENANT, STEWARD_ID, null, STEWARD, ref, "STANDARD", "Back to normal", "c");
+        w.clock.advance(Duration.ofDays(7).plusMinutes(1));
+        assertEquals(LevelChange.Outcome.REQUESTED, w.levels.requestLowerDocument(TENANT, STEWARD_ID, null, STEWARD,
+                C1.toString(), "STANDARD", "Asked again", "c").outcome());
+        assertEquals(LevelChange.Outcome.REQUESTED, w.levels.requestLowerRecord(TENANT, STEWARD_ID, null, STEWARD, ref,
+                "STANDARD", "Asked again", "c").outcome());
+        assertEquals(2, w.events(SensitiveAccessGrantStore.EXPIRED_ACTION).size(), "the old ones expired first, audited");
+    }
+
+    @Test
     void theRecordLevelFollowsTheSameRules() throws Exception {
         String ref = recordRef(CONTRACT_B);
         assertEquals("SDV-SEN-013", code(() -> w.levels.raiseRecord(TENANT, STEWARD_ID, null, STEWARD, ref, "STANDARD",

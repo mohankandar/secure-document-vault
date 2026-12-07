@@ -117,7 +117,12 @@ public class FirstStartController {
                 if (verifier == null) throw new IllegalStateException("no licence keys in this build");
                 return verifier.verify(bytes, customer);
             }, activation, tenants, audit, postgresLock(dataSource), Clock.systemUTC(), new JdbcFirstStartAttempts(jdbc),
-                    new org.springframework.transaction.support.TransactionTemplate(transactions));
+                    new org.springframework.transaction.support.TransactionTemplate(transactions),
+                    // Task 0107: ACTIVE in identity, but Vero's entity row is missing (its part failed after the activation).
+                    slot -> {
+                        java.util.UUID entity = com.documentplatform.identity.EntityUuid.fromSlotId(slot);
+                        return reads.slotOf(entity).map(s -> "ACTIVE".equals(s.status())).orElse(false) && tenants.findById(entity).isEmpty();
+                    });
         }
 
         static FirstStart.Lock postgresLock(DataSource dataSource) {

@@ -47,13 +47,22 @@ class RoleSeparationAdminTest {
     private final CapabilityPolicyService policy = new CapabilityPolicyService(overrides);
     private final AuthorizationService authorization = new AuthorizationService(audit, policy);
     private final RoleGovernancePort governance = mock(RoleGovernancePort.class);
+    /** Records what the controller's transaction did; the database's rollback itself is Spring's. */
+    private final List<String> transactionsEnded = new java.util.ArrayList<>();
+    private final org.springframework.transaction.PlatformTransactionManager tx =
+            new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+                @Override protected Object doGetTransaction() { return new Object(); }
+                @Override protected void doBegin(Object t, org.springframework.transaction.TransactionDefinition d) { }
+                @Override protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus st) { transactionsEnded.add("commit"); }
+                @Override protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus st) { transactionsEnded.add("rollback"); }
+            };
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         when(overrides.findOverrides(any(), anyString())).thenReturn(Map.of());
         mvc = MockMvcBuilders.standaloneSetup(
-                        new RoleCapabilityAdminController(new SecurityContextFacade(), authorization, policy, audit))
+                        new RoleCapabilityAdminController(new SecurityContextFacade(), authorization, policy, audit, tx))
                 .setControllerAdvice(new FoundationExceptionHandler()).build();
         signIn(SdvRole.BUSINESS_ADMIN);
     }
@@ -112,6 +121,30 @@ class RoleSeparationAdminTest {
         verify(overrides).replaceOverrides(eq(TENANT), eq("BUSINESS_USER"), anyMap(), anyString());
         verify(overrides).replaceOverrides(eq(TENANT), eq("DOCUMENT_STEWARD"), anyMap(), anyString());
         verify(audit).append(argThat(e -> e.action().equals("ROLE_CAPABILITIES_UPDATED")));
+        assertEquals(List.of("commit"), transactionsEnded, "both roles and the event in one transaction");
+    }
+
+    @Test
+    void aFailureOnTheSecondRoleRollsTheWholeSaveBackAndWritesNoSuccessEvent() throws Exception {
+        // Task 0107 (VERO-DOC-004).
+        doThrow(new org.springframework.dao.QueryTimeoutException("database gone"))
+                .when(overrides).replaceOverrides(eq(TENANT), eq("DOCUMENT_STEWARD"), anyMap(), anyString());
+        save("{\"roles\":{\"BUSINESS_USER\":{\"PRINT_DOCUMENT\":true},\"DOCUMENT_STEWARD\":{\"PRINT_DOCUMENT\":false}}}")
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("SDV-SYS-014"));
+        verify(overrides).replaceOverrides(eq(TENANT), eq("BUSINESS_USER"), anyMap(), anyString());
+        assertEquals(List.of("rollback"), transactionsEnded, "the first role's change is rolled back with the rest");
+        verify(audit, never()).append(argThat(e -> e.action().equals("ROLE_CAPABILITIES_UPDATED")));
+    }
+
+    @Test
+    void noRolesOrAnUnknownRoleGetsItsCode() throws Exception {
+        // Task 0107 (#61): SDV-ROL-007 instead of a plain BAD_REQUEST.
+        save("{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SDV-ROL-007"));
+        save("{\"roles\":{\"BUSINESS_USER\":{\"PRINT_DOCUMENT\":true},\"CHIEF\":{\"PRINT_DOCUMENT\":true}}}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SDV-ROL-007"))
+                .andExpect(jsonPath("$.message").value("Vero has no role named CHIEF. Nothing was changed."));
+        verify(overrides, never()).replaceOverrides(any(), anyString(), anyMap(), anyString());
+        assertEquals(List.of(), transactionsEnded);
     }
 
     @Test

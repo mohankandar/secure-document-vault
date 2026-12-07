@@ -81,10 +81,11 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 050 | `050-approval-links.sql` | Adds `access_requests.link_request_id`. |
 | 051 | `051-role-holders.sql` | Creates `role_holders`. |
 | 052 | `052-first-start-attempts.sql` | Creates `first_start_attempts` with append-only triggers. |
+| 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
 
-Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
+Live tables after 053: 39. Dropped along the way: 9 (listed at the end).
 
 ### `tenants`
 
@@ -168,6 +169,7 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
   - 007 and 008 widen `documents_status_check`.
   - 008 adds `retention_delete_started_at`, `deletion_reason` and `ck_documents_expired_deleted_tombstone`.
   - 021 adds `page_count`. 023 adds `sensitivity_level`.
+  - 053 adds `retention_previous_status`.
   - 006, 008, 009, 010 and 031 add indexes.
 - **Purpose:** One stored PDF and its state. The file itself is encrypted in a storage volume (see `document_storage_refs` and `document_crypto_metadata`). After erase or retention deletion the row stays as a tombstone.
 - **Key columns:**
@@ -183,6 +185,7 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
   - `processing_attempt_count`, `processing_error_code`.
   - `deleted_at` and `deletion_reason`, both required when the status is `EXPIRED_DELETED`.
   - `retention_delete_started_at`.
+  - `retention_previous_status varchar(40)`: the status before retention claimed the document (task 0107). Null for claims made before 053 and once the document is erased.
   - `page_count`, null or greater than 0. It is never backfilled.
   - `sensitivity_level text`: `STANDARD`, `CONFIDENTIAL` or `HIGHLY_CONFIDENTIAL`; default `STANDARD`.
 - **Indexes:**
@@ -193,14 +196,15 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
 - **Writes:**
   - `JdbcSecureIngestionRepository`: insert and the receipt states, including `page_count`.
   - `JdbcDocumentRedactionRepository`: redaction states and the new checksum and size.
-  - `JdbcRetentionRepository.claimDueDocument`: sets `RETENTION_DELETING`.
-  - `JdbcEraseRepository.eraseContent`: sets `EXPIRED_DELETED`, `deleted_at` and `deletion_reason`.
+  - `JdbcRetentionRepository.claimDueDocument`: sets `RETENTION_DELETING` and keeps the earlier status in `retention_previous_status` (a re-claim keeps the first one).
+  - `JdbcRetentionRepository.releaseRefusedClaim`: when the erase log refuses the erase, puts the status back from `retention_previous_status` (only when it is not null; older claims stay `RETENTION_DELETING`).
+  - `JdbcEraseRepository.eraseContent`: sets `EXPIRED_DELETED`, `deleted_at` and `deletion_reason`, and clears `retention_previous_status`.
   - `JdbcAccessRequestRepository`: `sensitivity_level`.
 - **Reads:** Most repositories, including `JdbcBusinessRecordRepository`, `JdbcQuarantineRepository`, `JdbcLegalHoldRepository`, `JdbcHeldRedactionRepository`, `JdbcIntakeReportRepository`, `JdbcStorageReportRepository`, `JdbcSensitivityReportRepository`, `JdbcRestrictionsRepository`, `JdbcOperationalRepository`, `JdbcSourceOperationalQueryRepository` and `PlatformRecordValues`. `WEB/licensing/UsageJob` sums `content_size_bytes` of `AVAILABLE` documents.
 - **Retention/erase:**
   - The row is never deleted.
   - **Retention:** `JdbcRetentionRepository` finds due documents. Due means `expires_at <= now` and a status in (`RECEIVED`, `PROCESSING`, `AVAILABLE`, `PROCESSING_FAILED`, `RETENTION_DELETING`). A document is skipped when it has an active legal hold, an active quarantine, or an open filter incident that blocks it (`JdbcRetentionRepository.ACTIVE_HOLD`). A claim stuck in `RETENTION_DELETING` for more than 10 minutes can be claimed again.
-  - **Erase:** `JdbcEraseRepository.eraseContent` deletes the document's `document_redaction_operations`, `document_crypto_metadata` and `document_storage_refs` rows, then marks the document `EXPIRED_DELETED`. The caller is `WEB/erase/DocumentContent`.
+  - **Erase:** `JdbcEraseRepository.eraseContent` deletes the document's `document_redaction_operations`, `document_crypto_metadata` and `document_storage_refs` rows, marks the document `EXPIRED_DELETED`, then deletes its `document_redaction_history` rows (allowed only after the status change). The caller is `WEB/erase/DocumentContent`.
 
 ### `document_storage_refs`
 
@@ -279,8 +283,8 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
   - `created_at`.
 - **Indexes:** `idx_document_redaction_operations_created`, `idx_document_redaction_recovery_due`.
 - **Writes:** `JdbcDocumentRedactionRepository`: insert, recovery claims, and delete when the redaction finishes. `JdbcEraseRepository` deletes it on erase.
-- **Reads:** `JdbcDocumentRedactionRepository`, `JdbcBusinessRecordRepository`, `JdbcOperationalRepository`.
-- **Retention/erase:** Deleted when the redaction completes or the content is erased.
+- **Reads:** `JdbcDocumentRedactionRepository`, `JdbcOperationalRepository` (stuck `REDACTION_PROCESSING` documents).
+- **Retention/erase:** Deleted when the redaction completes or the content is erased. When it completes, `CorrectiveRedactionService.finalizeTransaction` first copies the reason, regions, who and when into `document_redaction_history` in the same transaction.
 
 ### `tenant_role_capability_overrides`
 
@@ -301,7 +305,7 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
   - `tag_value varchar(80)`, unique per document.
   - `created_by`, `created_at`.
 - **Index:** `idx_document_tags_document`.
-- **Writes and reads:** `JdbcDocumentActionRepository` (`DocumentTagRepository`): insert `on conflict do update`, and read. Service: `DocumentActionService`.
+- **Writes and reads:** `JdbcDocumentActionRepository` (`DocumentTagRepository`): insert `on conflict do nothing`, which tells whether the tag was new (task 0107: an existing tag writes no `DOCUMENT_TAG_ADDED`), and read. Service: `DocumentActionService`.
 - **Retention/erase:** No code deletes tags, not even when the document is erased.
 
 ### `document_comments`
@@ -327,7 +331,7 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
   - `created_by`, `created_at`.
 - **Indexes:** `uq_retention_policy_current` (one current version per tenant), `idx_retention_policy_history`.
 - **Writes:**
-  - `JdbcRetentionRepository`: ends the current version and inserts the next.
+  - `JdbcRetentionRepository`: ends the current version and inserts the next. `RetentionPolicyService.update` first checks, in the same transaction, that the current version is the one the person read (`expectedVersion`), else `SDV-RET-004`; two at once fail on the unique (`tenant_id`, `version`), also answered `SDV-RET-004` (task 0107).
   - `JdbcFoundationRepository.INITIAL_RETENTION_POLICY`: the first version for a new entity.
 - **Reads:** `JdbcRetentionRepository`, `JdbcStorageReportRepository`, `JdbcFoundationRepository`.
 - **Retention/erase:** History is kept. Existing documents keep their `expires_at` snapshot.
@@ -693,6 +697,23 @@ Live tables after 052: 38. Dropped along the way: 9 (listed at the end).
   - `trg_first_start_attempts_kept` (before delete) calls `sdv_first_start_attempts_kept()`. It raises `SDV-AUD-017` while no `idn_entity` row is `ACTIVE`.
 - **Writes and reads:** `WEB/admin/JdbcFirstStartAttempts` (`add`; `takeAll` is a `delete ... returning`). Caller: `WEB/admin/FirstStart`.
 - **Retention/erase:** Kept until the first activation, then moved to the audit trail.
+
+### `document_redaction_history`
+
+- **Changesets:** 053 (task 0107).
+- **Purpose:** The permanent record of each finished permanent redaction: who, when, why and which regions. The pending row in `document_redaction_operations` is deleted when the redaction finishes; this row is written in the same transaction. The audit event `DOCUMENT_PERMANENTLY_REDACTED` carries no free text and points at `operation_id`.
+- **Key columns:**
+  - `operation_id uuid` PK (the operation's id).
+  - `tenant_id`; FK (`tenant_id`, `document_id`) to `documents`.
+  - `actor_id`, `reason varchar(1000)`, `regions_json jsonb`, `request_sha256` (lower-case hex), `access_request_id` (null unless a held redaction), `completed_at`.
+- **Index:** `idx_document_redaction_history_document` (`tenant_id`, `document_id`, `completed_at`).
+- **Triggers:**
+  - `trg_document_redaction_history_append_only` (before update) and `trg_document_redaction_history_no_truncate` call `sdv_refuse_append_only_change()`.
+  - `trg_document_redaction_history_kept` (before delete) calls `sdv_redaction_history_kept()`. It raises `SDV-AUD-017` unless the document's status is `EXPIRED_DELETED`.
+  - `update, delete, truncate` are revoked from `public`. The app user keeps them through the install's default privileges; the triggers refuse what is not allowed.
+- **Writes:** `JdbcDocumentRedactionRepository.insertHistory` (caller `CorrectiveRedactionService.finalizeTransaction`). `JdbcEraseRepository.eraseContent` deletes the document's rows after marking it `EXPIRED_DELETED`.
+- **Reads:** `JdbcBusinessRecordRepository.findAvailableDocuments`: the record's document list marks a document "redacted" when it has a history row (task 0107; it read the pending row before, which is deleted on success, so the mark never showed). No screen shows a redaction's reason; it is there for support and audits (`psql`).
+- **Retention/erase:** Kept as long as the document's content; removed when the content is erased.
 
 ### Dropped tables (no code found)
 

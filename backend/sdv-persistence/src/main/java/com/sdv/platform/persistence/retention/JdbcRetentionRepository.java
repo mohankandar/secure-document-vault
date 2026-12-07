@@ -192,7 +192,8 @@ public class JdbcRetentionRepository implements RetentionRepository {
         if (locked.isEmpty()) return false;
         int updated = jdbc.update("""
                 update documents
-                   set status='RETENTION_DELETING',
+                   set retention_previous_status=case when status='RETENTION_DELETING' then retention_previous_status else status end,
+                       status='RETENTION_DELETING',
                        retention_delete_started_at=:startedAt,
                        processing_error_code=null
                  where tenant_id=:tenantId
@@ -215,6 +216,16 @@ public class JdbcRetentionRepository implements RetentionRepository {
                 .addValue("documentId", documentId)
                 .addValue("startedAt", Timestamp.from(startedAt)));
         return updated == 1;
+    }
+
+    @Override
+    public boolean releaseRefusedClaim(UUID tenantId, UUID documentId) {
+        return jdbc.update("""
+                update documents
+                   set status=retention_previous_status, retention_previous_status=null, retention_delete_started_at=null
+                 where tenant_id=:tenantId and document_id=:documentId
+                   and status='RETENTION_DELETING' and retention_previous_status is not null
+                """, params(tenantId, documentId)) == 1;
     }
 
     private static MapSqlParameterSource params(UUID tenantId, UUID documentId) {

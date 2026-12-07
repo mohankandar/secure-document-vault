@@ -179,8 +179,8 @@ class DocumentLevelEnforcementTest {
             IngestionSource source = mock(IngestionSource.class);
             when(source.sourceId()).thenReturn(SOURCE);
             when(sources.findById(TENANT, SOURCE)).thenReturn(Optional.of(source));
-            when(tags.add(any(), any(), any(), any(), any())).thenReturn(
-                    new DocumentTagRepository.DocumentTag(UUID.randomUUID(), DOC, "t", "x", NOW));
+            when(tags.add(any(), any(), any(), any(), any())).thenReturn(new DocumentTagRepository.Added(
+                    new DocumentTagRepository.DocumentTag(UUID.randomUUID(), DOC, "t", "x", NOW), true));
             when(comments.add(any(), any(), any(), any(), any())).thenReturn(
                     new DocumentCommentRepository.DocumentComment(UUID.randomUUID(), DOC, "c", "x", NOW));
 

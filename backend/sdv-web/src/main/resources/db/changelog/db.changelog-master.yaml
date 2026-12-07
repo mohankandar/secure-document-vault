@@ -148,3 +148,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/052-first-start-attempts.yaml
+
+  - include:
+      file: db/changelog/053-redaction-history.yaml

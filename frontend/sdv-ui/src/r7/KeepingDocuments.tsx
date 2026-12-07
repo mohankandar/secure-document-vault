@@ -3,6 +3,7 @@ import { useStore } from './store'
 import { FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
 import { Badge, Callout, Drawer, Panel, fmtDate } from './ui'
 import { activateRetentionPolicy, activeHolds, getRetentionPolicy, type RetentionPolicyOverview } from './liveApi'
+import { ApiRequestError } from '../api'
 
 // Task 0009 Part A (finding 21): the keeping rule in words.
 // The existing API keeps days. A year is 365 days and a month 30 days, both ways: "7 years" is 2,555 days, and
@@ -81,10 +82,14 @@ export function KeepingDocuments() {
       const current = await getRetentionPolicy()
       if (current.policyVersionId !== policy.policyVersionId) { setStale(true); return }
       const name = ruleWords(days, unit === 'forever')
-      const updated = await activateRetentionPolicy(name, why.trim(), unit === 'forever' ? null : days)
+      const updated = await activateRetentionPolicy(name, why.trim(), unit === 'forever' ? null : days, policy.version)
       setPolicy(updated); setOpen(false)
       toast({ title: 'New rule in use', detail: `${name}. Documents already stored keep the rule they arrived with.` })
-    } catch (e) { setError(actionFailed('Starting a new keeping rule failed', e)) }
+    } catch (e) {
+      // Task 0107 (#26): the server refuses a rule started from an older version (SDV-RET-004).
+      if (e instanceof ApiRequestError && e.code === 'SDV-RET-004') setStale(true)
+      else setError(actionFailed('Starting a new keeping rule failed', e))
+    }
     finally { setSaving(false) }
   }
 

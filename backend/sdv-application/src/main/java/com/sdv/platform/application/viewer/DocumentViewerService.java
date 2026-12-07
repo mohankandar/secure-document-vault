@@ -444,7 +444,8 @@ public class DocumentViewerService {
                     "Viewer text search query exceeds " + MAX_SEARCH_QUERY_LENGTH + " characters.");
         }
 
-        Document document = requireAvailableDocument(tenantId, documentId, clearance, DocumentAccessGuard.Attempt.TEXT_SEARCH, actorId, correlationId);
+        Viewable viewable = requireViewable(tenantId, documentId, clearance, DocumentAccessGuard.Attempt.TEXT_SEARCH, actorId, correlationId);
+        Document document = viewable.document();
         requireViewing(tenantId, documentId, viewingId, actorId);
         SearchResults results = onPdf(document, actorId, "text search", pdf -> {
             String needle = normalizedQuery.toLowerCase(Locale.ROOT);
@@ -526,7 +527,9 @@ public class DocumentViewerService {
                 "DOCUMENT_TEXT_SEARCHED",
                 documentId,
                 correlationId,
-                "{\"matchingPages\":" + results.pages().size() + ",\"matchCount\":" + results.totalMatches() + ",\"viewingId\":\"" + viewingId + "\"}");
+                // Task 0107 (#14): the level and roles, as the opening, page and preview events have, for the audit's level filter.
+                "{\"matchingPages\":" + results.pages().size() + ",\"matchCount\":" + results.totalMatches() + ",\"viewingId\":\"" + viewingId + "\""
+                        + levelDetail(viewable) + com.sdv.platform.application.access.AuditRoles.field(clearance) + "}");
         return results;
     }
 
@@ -611,11 +614,6 @@ public class DocumentViewerService {
     }
 
     /** Task 0026: the level check comes first, so a restricted document reveals nothing, not even its status. */
-    private Document requireAvailableDocument(UUID tenantId, UUID documentId, Clearance clearance,
-                                              DocumentAccessGuard.Attempt attempt, String actorId, String correlationId) {
-        return requireViewable(tenantId, documentId, clearance, attempt, actorId, correlationId).document();
-    }
-
     /** A document the person may view, with its effective level at this moment (task 0031, 0.1). */
     private record Viewable(Document document, SensitivityLevel level) { }
 

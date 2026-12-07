@@ -63,6 +63,33 @@ class RetentionLegalHoldTest {
     }
 
     @Test
+    void aRefusedEraseReleasesTheClaimAndOtherFailuresKeepIt() {
+        // Task 0107 (#29).
+        for (String code : List.of("SDV-ERS-004", "SDV-ERS-001")) {
+            RetentionRepository repository = mock(RetentionRepository.class);
+            PlatformTransactionManager tx = mock(PlatformTransactionManager.class);
+            when(tx.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+            when(repository.findDueDocuments(anyInt())).thenReturn(List.of(new RetentionRepository.DueDocument(TENANT, DOCUMENT)));
+            when(repository.claimDueDocument(eq(TENANT), eq(DOCUMENT), any())).thenReturn(true);
+            DocumentIntakeRepository documents = mock(DocumentIntakeRepository.class);
+            com.sdv.platform.domain.document.Document claimed = mock(com.sdv.platform.domain.document.Document.class);
+            when(claimed.status()).thenReturn(com.sdv.platform.domain.document.DocumentStatus.RETENTION_DELETING);
+            when(claimed.expiresAt()).thenReturn(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+            when(claimed.tenantId()).thenReturn(TENANT);
+            when(claimed.documentId()).thenReturn(DOCUMENT);
+            when(documents.findDocumentByIdForTenant(TENANT, DOCUMENT)).thenReturn(java.util.Optional.of(claimed));
+            ErasePort erase = mock(ErasePort.class);
+            org.mockito.Mockito.doThrow(new ErasePort.EraseFailed(code, null)).when(erase).document(eq(TENANT), eq(DOCUMENT), any());
+            AuditEventPort audit = mock(AuditEventPort.class);
+            RetentionDeletionService service = new RetentionDeletionService(repository, documents, erase, mock(EraseRepository.class), audit, tx);
+
+            assertEquals(1, service.sweep(100).failed());
+            verify(repository, code.equals("SDV-ERS-004") ? times(1) : never()).releaseRefusedClaim(TENANT, DOCUMENT);
+            verify(audit).append(argThat(e -> e.action().equals("DOCUMENT_RETENTION_DELETE_FAILED")));
+        }
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void theCleanupsQueriesSkipActiveHoldsAndTheClaimLocksTheRowFirst() {
         NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);

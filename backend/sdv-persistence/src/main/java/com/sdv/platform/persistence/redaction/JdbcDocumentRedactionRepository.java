@@ -222,6 +222,20 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
         if (deleted != 1) throw new IllegalStateException("Corrective redaction pending-state cleanup failed.");
     }
 
+    @Override
+    public void insertHistory(RedactionOperation op, Instant completedAt) {
+        jdbc.update("""
+                insert into document_redaction_history(operation_id, tenant_id, document_id, actor_id, reason, regions_json,
+                                                       request_sha256, access_request_id, completed_at)
+                values(:operationId, :tenantId, :documentId, :actorId, :reason, cast(:regions as jsonb),
+                       :requestSha256, :accessRequestId, :completedAt)
+                """, new MapSqlParameterSource().addValue("operationId", op.operationId()).addValue("tenantId", op.tenantId())
+                .addValue("documentId", op.documentId()).addValue("actorId", op.actorId()).addValue("reason", op.reason())
+                .addValue("regions", op.regionsJson()).addValue("requestSha256", op.requestSha256())
+                .addValue("accessRequestId", op.accessRequestId())
+                .addValue("completedAt", java.sql.Timestamp.from(completedAt)));
+    }
+
     private static MapSqlParameterSource params(UUID tenantId, UUID documentId) {
         return new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("documentId", documentId);
     }
