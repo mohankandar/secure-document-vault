@@ -88,7 +88,8 @@ public class IngestionSourceAdminService {
         Instant now = clock.instant();
         IngestionSource source = new IngestionSource(
                 UUID.randomUUID(), tenantId, command.sourceKey(), command.displayName().trim(),
-                IngestionSourceStatus.ACTIVE, command.authType(), command.credentialReference().trim(),
+                command.initialStatus() == null ? IngestionSourceStatus.ACTIVE : command.initialStatus(),
+                command.authType(), command.credentialReference().trim(),
                 command.limits(), now, now);
         sources.insert(source);
         audit.append(auditEvent(tenantId, actorId, "INGESTION_SOURCE_CREATED", source.sourceId().toString(), correlationId));

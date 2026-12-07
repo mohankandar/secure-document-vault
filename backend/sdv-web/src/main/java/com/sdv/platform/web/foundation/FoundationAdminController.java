@@ -214,10 +214,12 @@ public class FoundationAdminController {
             String displayName,
             IngestionSourceAuthType authType,
             String credentialReference,
-            SourceLimitsRequest limits) {
+            SourceLimitsRequest limits,
+            /* Task 0107: optional; absent (older callers): ACTIVE. */
+            com.sdv.platform.domain.source.IngestionSourceStatus status) {
         CreateIngestionSourceCommand toCommand() {
             return new CreateIngestionSourceCommand(sourceKey, displayName, authType, credentialReference,
-                    limits == null ? new SourceLimits(null, null, null, null, null) : limits.toDomain());
+                    limits == null ? new SourceLimits(null, null, null, null, null) : limits.toDomain(), status);
         }
     }
 

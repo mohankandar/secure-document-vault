@@ -257,10 +257,9 @@ function SourceEditor({ mode, source, fields, others, idp, standard, onClose, on
     try {
       let id = source?.sourceId ?? ''
       if (mode === 'new') {
-        const created = await itCreateSource({ sourceKey: key.trim(), displayName: name.trim(), authType, credentialReference: credential.trim() })
+        // Task 0107: the status and the limits in the create call itself, so a system saved as paused is never ACTIVE.
+        const created = await itCreateSource({ sourceKey: key.trim(), displayName: name.trim(), authType, credentialReference: credential.trim(), status: paused ? 'DISABLED' : 'ACTIVE', limits: limitBody })
         id = created.sourceId
-        // Paused (and the limits) straight away, before any field is added.
-        await itUpdateSource(id, { displayName: name.trim(), status: paused ? 'DISABLED' : 'ACTIVE', authType, credentialReference: credential.trim(), limits: limitBody })
       } else if (source) {
         await itUpdateSource(id, { displayName: name.trim(), status: source.status, authType, credentialReference: credential.trim(), limits: limitBody })
       }
