@@ -45,7 +45,7 @@ Vero runs for one or more entities (tenants), each under a licence.
 | [LOCAL-DEV-MAP.md](LOCAL-DEV-MAP.md) | Local scripts: start, stop, owner test, seed, build, checks; macOS and Windows |
 | [SCREENS-MAP.md](SCREENS-MAP.md) | Every screen: who sees it, what it shows, what it calls, empty/error/loading states |
 | [API-MAP.md](API-MAP.md) | Every HTTP endpoint: method, path, roles, service, audit event |
-| [DATA-MAP.md](DATA-MAP.md) | Every table from changesets 001 to 052 |
+| [DATA-MAP.md](DATA-MAP.md) | Every table from changesets 001 to 053 |
 
 ## How the modules fit together
 
