@@ -104,6 +104,10 @@ class RestrictionsPostgresTest {
         sql("insert into access_requests(request_id, tenant_id, kind, document_id, requested_level, reason, requested_by, requested_at, status, "
                 + "expires_at) values (gen_random_uuid(), '" + T + "', 'LOWER_LEVEL', md5('5501-doc-3')::uuid, 'STANDARD', 'Wrong level', 'dee', "
                 + "now() - interval '2 days', 'PENDING', now() + interval '5 days')");
+        // Task 0107 (#23): one overdue, still marked waiting because nobody opened a list since: not counted.
+        sql("insert into access_requests(request_id, tenant_id, kind, document_id, requested_level, reason, requested_by, requested_at, status, "
+                + "expires_at) values (gen_random_uuid(), '" + T + "', 'LOWER_LEVEL', md5('5501-doc-4')::uuid, 'STANDARD', 'Wrong level', 'dee', "
+                + "now() - interval '9 days', 'PENDING', now() - interval '2 days')");
         sql("insert into quarantine_incidents(incident_id, tenant_id, name, reason, scope, created_by, created_at, status) values "
                 + "(gen_random_uuid(), '" + T + "', 'One', 'Suspected leak', 'DOCUMENT', 'stan', now(), 'OPEN')");
         sql("analyze");

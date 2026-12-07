@@ -111,7 +111,8 @@ public class AccessRequestService {
                                 SensitiveAccessGrantStore grants, ApprovalSettings settings, AuditEventPort audit,
                                 PlatformTransactionManager transactionManager, HoldReleases holdReleases) {
         this(requests, documents, access, recordReferences, records, recordLevels, grants, settings, audit,
-                transactionManager, Clock.systemUTC(), holdReleases);    }
+                transactionManager, Clock.systemUTC(), holdReleases);
+    }
 
     /** Task 0081: the one Spring uses: as above, and tells people. */
     @Autowired
@@ -185,6 +186,8 @@ public class AccessRequestService {
                     "This document isn't Highly Confidential, so printing or downloading it needs no approval.");
         }
         String why = reasonOf(reason, SdvErrorCode.APR_002);
+        // Task 0107 (#24): an overdue request still marked waiting must not block this one (SDV-APR-004).
+        grants.expireDue(tenantId, correlationId);
         Instant now = clock.instant();
         AccessRequest request = new AccessRequest(UUID.randomUUID(), tenantId, kind, documentId, null, null, null, why,
                 actorId, blankToNull(actorName), now, AccessRequestStatus.PENDING, null, null, null,
@@ -198,6 +201,7 @@ public class AccessRequestService {
     public RequestView requestLowerDocument(UUID tenantId, String actorId, String actorName, UUID documentId,
                                             SensitivityLevel currentLevel, SensitivityLevel requestedLevel,
                                             String reason, String correlationId) {
+        grants.expireDue(tenantId, correlationId); // Task 0107 (#24)
         Instant now = clock.instant();
         AccessRequest request = new AccessRequest(UUID.randomUUID(), tenantId, AccessRequestKind.LOWER_LEVEL, documentId,
                 null, null, requestedLevel, reason, actorId, blankToNull(actorName), now, AccessRequestStatus.PENDING,
@@ -212,6 +216,7 @@ public class AccessRequestService {
     public RequestView requestLowerRecord(UUID tenantId, String actorId, String actorName,
                                           RecordReferences.ResolvedRecord record, SensitivityLevel currentLevel,
                                           SensitivityLevel requestedLevel, String reason, String correlationId) {
+        grants.expireDue(tenantId, correlationId); // Task 0107 (#24)
         Instant now = clock.instant();
         AccessRequest request = new AccessRequest(UUID.randomUUID(), tenantId, AccessRequestKind.LOWER_RECORD_LEVEL, null,
                 record.sourceId(), record.recordId(), requestedLevel, reason, actorId, blankToNull(actorName), now,
