@@ -62,6 +62,8 @@ public enum SdvErrorCode {
     ROL_005("SDV-ROL-005", false, true),
     /** Task 0038: the person's role doesn't include this action (403). INFO line with the capability. */
     ROL_006("SDV-ROL-006", false, true),
+    /** Task 0107: a Roles & permissions change names no roles, or a role Vero doesn't have (400). */
+    ROL_007("SDV-ROL-007"),
     /**
      * Task 0038: no sign-in at all, or the session ended (401). Task 0039 (owner answer to report 0038, 1): a DEBUG
      * line, not INFO, since every request without a sign-in would write one.

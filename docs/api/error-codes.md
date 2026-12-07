@@ -192,6 +192,13 @@ Every error from Vero comes back with one body: a short, stable `code`, a plain 
 - **What the user should do:** ask someone who has the role, or ask your IT team whether you should have it.
 - **What support should tell the customer:** working as intended. Roles come from the customer's sign-in groups; their IT team changes the person's groups if the person should have the action.
 
+### SDV-ROL-007: no roles, or a role Vero doesn't have
+
+- **HTTP status:** 400. Sent by Roles & permissions (`PUT /api/v1/admin/role-capabilities`). Task 0107; before, a plain `BAD_REQUEST`.
+- **Meaning:** the change has no `roles`, or names a role that Vero doesn't have. Nothing was changed, for any role in the request.
+- **What the user should do:** reload Roles & permissions and save again.
+- **What support should tell the customer:** the screen always sends a valid request; this comes from another program calling the API. Check what it sends.
+
 ## Sign-in (AUT)
 
 Task 0038. A sign-in Vero refuses gets the one error body. The message is a fixed sentence: it never says whether an account exists and never holds anything from the token. Vero's log has one line with the code, the reference and the exact cause (a claim's name, a host, a reason class; never a claim's value or the token): INFO for an expected refusal, WARN when a person must fix something, ERROR for a 5xx. A refused bearer token keeps its `WWW-Authenticate: Bearer error="invalid_token"` header; its `error_description` is the code only.
