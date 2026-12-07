@@ -279,6 +279,13 @@ class DocumentViewerServicePageViewTest {
         service.search(TENANT, DOC, "x", viewing, ALL, "steward", "c");
         assertEquals("DOCUMENT_TEXT_SEARCHED", events.getLast().action());
         assertTrue(events.getLast().safeDetailsJson().contains("\"viewingId\":\"" + viewing + "\""));
+        // Task 0107 (#14): the level under the key the audit list's level filter reads, and the roles, as the opening has.
+        String opened = events.stream().filter(e -> e.action().equals("DOCUMENT_VIEW_OPENED")).reduce((a, b) -> b).orElseThrow().safeDetailsJson();
+        String level = opened.replaceAll(".*(\"sensitivityLevel\":\"[A-Z_]+\").*", "$1");
+        assertTrue(level.startsWith("\"sensitivityLevel\""), opened);
+        assertTrue(events.getLast().safeDetailsJson().contains(level), events.getLast().safeDetailsJson());
+        assertEquals(opened.contains("\"roles\":["), events.getLast().safeDetailsJson().contains("\"roles\":["), "roles as the opening has them");
+        assertEquals(com.sdv.platform.application.access.AuditRoles.field(ALL).isEmpty(), !opened.contains("\"roles\":["));
         UUID again = open(DOC, "steward");
         service.previews(TENANT, DOC, 1, 2, again, ALL, "steward", "c");
         assertEquals(2, events.stream().filter(e -> e.action().equals("DOCUMENT_PREVIEWED")).count());
