@@ -280,3 +280,12 @@ export function levelWords(level: string | null | undefined): string {
 export function SensitiveMark({ on }: { on?: boolean }) {
   return on ? <span className="v-hint" title="Stored encrypted. Shown to people who may open the record's documents.">Sensitive</span> : null
 }
+
+/** Next and First page; pages holds the positions already passed (so First page goes back to the start). Pages are 50 (the server's). */
+export function Pager({ next, pages, onPage }: { next: string | null; pages: string[]; onPage: (after: string | null, pages: string[]) => void }) {
+  if (!next && pages.length === 0) return null
+  return <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end', padding: '10px 16px' }}>
+    {pages.length > 0 && <button type="button" className="v-btn sm" onClick={() => onPage(null, [])}>First page</button>}
+    {next && <button type="button" className="v-btn sm" onClick={() => onPage(next, [...pages, next])}>Next 50</button>}
+  </div>
+}

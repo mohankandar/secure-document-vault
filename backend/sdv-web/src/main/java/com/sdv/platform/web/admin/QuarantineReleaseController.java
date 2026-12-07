@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 
 /**
  * Task 0048: requests to release a whole quarantine incident, for the Business Admin's Approvals list
@@ -40,8 +40,8 @@ public class QuarantineReleaseController {
     }
 
     @GetMapping
-    public ResponseEntity<List<QuarantineService.ReleaseRequestView>> pending() {
-        return noStore(quarantine.pendingReleaseRequests(approver()));
+    public ResponseEntity<QuarantineService.ReleaseRequestPage> pending(@RequestParam(name = "after", required = false) String after) {
+        return noStore(quarantine.pendingReleasePage(approver(), after));
     }
 
     @PostMapping("/{requestId}/approve")

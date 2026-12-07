@@ -113,7 +113,8 @@ public class QuarantineService {
     public static final int REASON_MIN = 3;
     public static final int REASON_MAX = 500;
     public static final int FIELD_VALUE_MAX = 512;
-    static final int LIST_LIMIT = 200;
+    /** Task 0108 (#7): incidents and waiting release requests come a page of this many at a time (the server decides). */
+    public static final int LIST_PAGE = 50;
     /** Task 0052: the review list and the exposure view come a page of this many documents at a time. */
     public static final int PAGE = 100;
     /** Task 0051: the background job writes (task 0052: and releases) this many rows per batch, each in its own transaction. */
@@ -412,18 +413,74 @@ public class QuarantineService {
 
     // ------------------------------------------------------------------ review
 
-    /** Incidents, open first then newest, with their counts as kept on them (task 0052: never the whole incident). */
+    /** The first page of {@link #incidentPage}. */
     public List<IncidentSummary> incidents(Actor actor) {
-        List<Incident> incidents = quarantine.findIncidents(actor.tenantId(), LIST_LIMIT);
+        return incidentPage(actor, null).items();
+    }
+
+    /** Task 0108: a page of incidents and where the next one starts (null: this is the last page). */
+    public record IncidentPage(List<IncidentSummary> items, String next) { }
+
+    /**
+     * Incidents, open first then newest, with their counts as kept on them (task 0052: never the whole incident). Task
+     * 0108 (#7): a page at a time; who may know of an incident is decided in the query, before the page is cut, so an
+     * older incident is never lost behind ones the person can't see.
+     */
+    public IncidentPage incidentPage(Actor actor, String after) {
+        QuarantineRepository.IncidentAfter from = incidentAfter(after);
+        List<Incident> incidents = quarantine.findIncidents(actor.tenantId(),
+                new QuarantineRepository.Visibility(actor.actorId(), reviewable(actor)), from, LIST_PAGE + 1);
+        String next = null;
+        if (incidents.size() > LIST_PAGE) {
+            incidents = incidents.subList(0, LIST_PAGE);
+            Incident last = incidents.getLast();
+            next = listCursor(last.status(), last.createdAt(), last.incidentId());
+        }
         Map<UUID, Counts> counts = quarantine.counts(actor.tenantId(), incidents.stream().map(Incident::incidentId).toList());
-        return incidents.stream().filter(i -> mayKnow(actor, i, counts.getOrDefault(i.incidentId(), Counts.NONE))).map(i -> {
+        // Checked once more against the same counts (the query decided already; this keeps the rule in one place in Java too).
+        return new IncidentPage(incidents.stream().filter(i -> mayKnow(actor, i, counts.getOrDefault(i.incidentId(), Counts.NONE))).map(i -> {
             Progress progress = progress(actor.tenantId(), i.incidentId());
             Counts c = counts.getOrDefault(i.incidentId(), Counts.NONE);
             return new IncidentSummary(i.incidentId(), i.name(), i.scope(), i.status(),
                     i.createdByName(), i.createdAt(), i.closedAt(), narrow(c.inForce()),
                     quarantine.findPendingRequest(actor.tenantId(), i.incidentId()).isPresent(), progress.preparing(),
                     progress.prepared(), progress.expected(), c.releasing() && i.open(), c.documents(), c.released());
-        }).toList();
+        }).toList(), next);
+    }
+
+    /** Task 0108: a list page position, as text the screen hands back (opaque to it): the last row's order key. */
+    static String listCursor(String status, Instant at, UUID id) {
+        String raw = (status == null ? "" : status) + "|" + at + "|" + id;
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String[] listKey(String cursor) {
+        try {
+            String raw = new String(Base64.getUrlDecoder().decode(cursor.strip()), StandardCharsets.UTF_8);
+            String[] parts = raw.split("\\|", -1);
+            if (parts.length != 3) throw new IllegalArgumentException();
+            Instant.parse(parts[1]);
+            UUID.fromString(parts[2]);
+            return parts;
+        } catch (IllegalArgumentException | DateTimeParseException ex) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.QUA_004, "This page of the list isn't known. Start again from the first page.");
+        }
+    }
+
+    private static QuarantineRepository.IncidentAfter incidentAfter(String cursor) {
+        if (blank(cursor)) return null;
+        String[] k = listKey(cursor);
+        if (!"OPEN".equals(k[0]) && !"RELEASED".equals(k[0])) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.QUA_004, "This page of the list isn't known. Start again from the first page.");
+        }
+        return new QuarantineRepository.IncidentAfter(k[0], Instant.parse(k[1]), UUID.fromString(k[2]));
+    }
+
+    private static QuarantineRepository.RequestAfter requestAfter(String cursor) {
+        if (blank(cursor)) return null;
+        String[] k = listKey(cursor);
+        if (!k[0].isEmpty()) throw new CodedRefusal.BadRequest(SdvErrorCode.QUA_004, "This page of the list isn't known. Start again from the first page.");
+        return new QuarantineRepository.RequestAfter(Instant.parse(k[1]), UUID.fromString(k[2]));
     }
 
     /** Task 0051: a filter incident's preparation; expected is null for an incident without a stored filter. */
@@ -678,10 +735,26 @@ public class QuarantineService {
      * dates, who asked. Never a reason, title, file name or content.
      */
     public List<ReleaseRequestView> pendingReleaseRequests(Actor actor) {
+        return pendingReleasePage(actor, null).items();
+    }
+
+    /** Task 0108: a page of waiting release requests, where the next starts, and how many wait in all. */
+    public record ReleaseRequestPage(List<ReleaseRequestView> items, String next, long total) { }
+
+    /** Task 0108 (#7): {@link #pendingReleaseRequests} a page at a time (oldest first), with the total waiting. */
+    public ReleaseRequestPage pendingReleasePage(Actor actor, String after) {
+        QuarantineRepository.RequestAfter from = requestAfter(after);
         Instant now = clock.instant();
         transactions.executeWithoutResult(status -> expire(actor.tenantId(), now, actor.correlationId()));
-        return quarantine.findPendingRequests(actor.tenantId(), LIST_LIMIT).stream()
-                .map(r -> requestView(actor.tenantId(), r)).toList();
+        List<ReleaseRequest> rows = quarantine.findPendingRequests(actor.tenantId(), from, LIST_PAGE + 1);
+        String next = null;
+        if (rows.size() > LIST_PAGE) {
+            rows = rows.subList(0, LIST_PAGE);
+            ReleaseRequest last = rows.getLast();
+            next = listCursor(null, last.requestedAt(), last.requestId());
+        }
+        return new ReleaseRequestPage(rows.stream().map(r -> requestView(actor.tenantId(), r)).toList(), next,
+                quarantine.countPendingRequests(actor.tenantId()));
     }
 
     /**

@@ -122,7 +122,17 @@ public interface QuarantineRepository extends QuarantineLookup {
 
     Optional<Incident> lockIncident(UUID tenantId, UUID incidentId);
 
-    List<Incident> findIncidents(UUID tenantId, int limit);
+    /**
+     * Task 0108 (#7): who may know of which incidents, applied in the query before the page is cut: everybody when
+     * {@code levels} is null; else the incident's creator, and incidents with documents kept at one of the levels.
+     */
+    record Visibility(String actorId, java.util.Set<SensitivityLevel> levels) { }
+
+    /** Task 0108: the last incident of the previous page (the list is open first, then newest, then by ID). */
+    record IncidentAfter(String status, Instant createdAt, UUID incidentId) { }
+
+    /** A page of the incidents the person may know of, after {@code after} (null: from the start). */
+    List<Incident> findIncidents(UUID tenantId, Visibility visibility, IncidentAfter after, int limit);
 
     void closeIncident(UUID tenantId, UUID incidentId, Instant closedAt);
 
@@ -156,7 +166,14 @@ public interface QuarantineRepository extends QuarantineLookup {
 
     Optional<ReleaseRequest> findPendingRequest(UUID tenantId, UUID incidentId);
 
-    List<ReleaseRequest> findPendingRequests(UUID tenantId, int limit);
+    /** Task 0108: the last request of the previous page (oldest first, then by ID). */
+    record RequestAfter(Instant requestedAt, UUID requestId) { }
+
+    /** A page of the waiting release requests, oldest first, after {@code after} (null: from the start). */
+    List<ReleaseRequest> findPendingRequests(UUID tenantId, RequestAfter after, int limit);
+
+    /** Task 0108: how many release requests are waiting. */
+    long countPendingRequests(UUID tenantId);
 
     boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at);
 

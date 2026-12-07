@@ -12,6 +12,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -44,15 +46,19 @@ public class UsageJob {
     private final Map<UUID, SeatMeter.Counts> written = new HashMap<>();
     private final Map<SeatMeter.Month, Integer> namedWritten = new HashMap<>();
     private final NamedSeats named;
+    private final ActiveSeats active;
+    /** Task 0108: rows of the shared active people older than this are removed. */
+    static final Duration KEEP_ACTIVE = Duration.ofHours(1);
 
     public UsageJob(WorkGate gate, TenantRepository tenants, PlatformIdentityReads identity, JdbcTemplate db,
-                    SeatMeter seats, LicenceService licence, NamedSeats named) {
+                    SeatMeter seats, LicenceService licence, NamedSeats named, ActiveSeats active) {
         this.gate = gate;
         this.tenants = tenants;
         this.identity = identity;
         this.db = db;
         this.seats = seats;
         this.named = named;
+        this.active = active;
         this.ledger = (slot, type, month, amount) -> licence.usage().record(slot, licence.productCode().orElseThrow(), type, month, amount, true);
     }
 
@@ -68,6 +74,7 @@ public class UsageJob {
                 cleaned = today;
             }
             Map<UUID, SeatMeter.Counts> counts = seats.counts();
+            boolean shared = shareActive();
             for (var tenant : tenants.findActive()) {
                 UUID entity = tenant.tenantId();
                 String slot = identity.slotOf(entity).map(PlatformIdentityReads.EntitySlot::slotId).orElse(null);
@@ -77,9 +84,10 @@ public class UsageJob {
                     ledger.record(slot, AllowanceType.STORAGE, thisMonth, gigabytes(bytes == null ? 0 : bytes));
                     storageDone.put(entity, today);
                 }
-                if (counts.containsKey(entity)) {
-                    seats(slot, counts.get(entity), written.get(entity), thisMonth, ledger);
-                    written.put(entity, counts.get(entity));
+                SeatMeter.Counts now = combined(today, counts.get(entity), shared ? acrossInstances(entity) : 0, written.get(entity));
+                if (now != null) {
+                    seats(slot, now, written.get(entity), thisMonth, ledger);
+                    written.put(entity, now);
                 }
                 // The previous month too, for who signed in just before it ended.
                 for (YearMonth month : new YearMonth[]{thisMonth.minusMonths(1), thisMonth}) {
@@ -95,6 +103,43 @@ public class UsageJob {
         } catch (RuntimeException ex) {
             log.warn("Writing the usage failed; the next run continues. Nothing is limited by it. Cause: {}", ex.getClass().getSimpleName());
         }
+    }
+
+    /**
+     * Task 0108: writes who this Vero saw lately into the table every Vero shares, and removes old rows. False when there is
+     * no key service or the writing failed: then this Vero counts only its own people, as before.
+     */
+    private boolean shareActive() {
+        if (!active.usable()) return false;
+        try {
+            seats.recent().forEach(active::record);
+            active.deleteBefore(clock.instant().minus(KEEP_ACTIVE));
+            return true;
+        } catch (RuntimeException ex) {
+            log.warn("The active people can't be shared just now; this Vero counts its own. Cause: {}", ex.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    private int acrossInstances(UUID entity) {
+        try {
+            return active.count(entity, clock.instant().minus(SeatMeter.ACTIVE));
+        } catch (RuntimeException ex) {
+            log.warn("The active people of every Vero can't be counted just now. Cause: {}", ex.getClass().getSimpleName());
+            return 0;
+        }
+    }
+
+    /**
+     * Task 0108: the day's concurrent peak: the highest of this Vero's own peak, the people active now in every Vero
+     * together, and what was already written today. Null when nobody was seen.
+     */
+    static SeatMeter.Counts combined(LocalDate today, SeatMeter.Counts local, int across, SeatMeter.Counts before) {
+        int peak = across;
+        if (local != null && today.equals(local.day())) peak = Math.max(peak, local.concurrentPeak());
+        if (before != null && today.equals(before.day())) peak = Math.max(peak, before.concurrentPeak());
+        if (peak > 0) return new SeatMeter.Counts(today, peak);
+        return local;
     }
 
     /** Task 0090: also when Vero stops, so a planned restart loses nobody. */

@@ -4,6 +4,9 @@ import com.sdv.platform.persistence.fields.CaseRows;
 import com.sdv.platform.application.access.Clearance;
 import com.sdv.platform.application.access.DocumentAccessGuard;
 import com.sdv.platform.application.approvals.ApprovalSettings;
+import com.sdv.platform.application.port.QuarantineRepository;
+import com.sdv.platform.domain.document.SensitivityLevel;
+import com.sdv.platform.application.port.QuarantineRepository.Incident;
 import com.sdv.platform.application.port.QuarantineRepository.ReleaseRequest;
 import com.sdv.platform.application.retention.RetentionDeletionService;
 import com.sdv.platform.domain.error.CodedRefusal;
@@ -226,5 +229,55 @@ class QuarantinePostgresTest {
         assertEquals(A, repository.findSingleReleases(T1, last, 5).getFirst().document().documentId());
         sql("update documents set expires_at = now() + interval '30 days' where tenant_id in ('" + T1 + "','" + T2 + "')"
                 + " and status <> 'EXPIRED_DELETED'");
+    }
+
+    /** Task 0108 (#7): the list query decides who may know of an incident before it cuts the page, and pages on its order. */
+    @Test
+    void theIncidentListFiltersBeforeItCutsAndPagesOnItsOrder() {
+        UUID t3 = UUID.fromString("10000000-0000-0000-0000-000000004803");
+        sql("insert into tenants(tenant_id, tenant_key, display_name, status) values ('" + t3 + "', 'quarantine-t3', 'Quarantine paging', 'ACTIVE')");
+        try {
+            Instant start = Instant.parse("2026-11-01T09:00:00Z");
+            UUID visible = UUID.randomUUID();
+            insertIncident(t3, visible, "OPEN", start, "stan", 1, 0);
+            int hidden = 60;
+            for (int i = 1; i <= hidden; i++) insertIncident(t3, UUID.randomUUID(), i % 7 == 0 ? "RELEASED" : "OPEN", start.plusSeconds(60L * i), "rory", 0, 1);
+
+            QuarantineRepository.Visibility steward = new QuarantineRepository.Visibility("sam",
+                    java.util.EnumSet.of(SensitivityLevel.STANDARD, SensitivityLevel.CONFIDENTIAL));
+            assertEquals(List.of(visible), repository.findIncidents(t3, steward, null, 51).stream().map(Incident::incidentId).toList(),
+                    "the visible one, older than a page of hidden ones, is found");
+            assertEquals(1, repository.findIncidents(t3, new QuarantineRepository.Visibility("stan", java.util.EnumSet.noneOf(SensitivityLevel.class)),
+                    null, 51).size(), "its creator knows of it");
+
+            QuarantineRepository.Visibility all = new QuarantineRepository.Visibility("rita", null);
+            List<Incident> everything = repository.findIncidents(t3, all, null, 1000);
+            List<Incident> paged = new java.util.ArrayList<>();
+            QuarantineRepository.IncidentAfter after = null;
+            for (int guard = 0; guard < 20; guard++) {
+                List<Incident> page = repository.findIncidents(t3, all, after, 7);
+                paged.addAll(page);
+                if (page.size() < 7) break;
+                Incident last = page.getLast();
+                after = new QuarantineRepository.IncidentAfter(last.status(), last.createdAt(), last.incidentId());
+            }
+            assertEquals(hidden + 1, everything.size());
+            assertEquals(everything.stream().map(Incident::incidentId).toList(), paged.stream().map(Incident::incidentId).toList(),
+                    "pages add up to the whole list, in its order");
+            assertEquals("OPEN", everything.getFirst().status());
+            assertEquals(0, repository.countPendingRequests(t3));
+            assertTrue(repository.findPendingRequests(t3, null, 51).isEmpty());
+        } finally {
+            sql("delete from quarantine_incidents where tenant_id='" + t3 + "'");
+            sql("delete from tenants where tenant_id='" + t3 + "'");
+        }
+    }
+
+    private void insertIncident(UUID tenant, UUID id, String status, Instant at, String by, int standard, int highly) {
+        jdbc.update("insert into quarantine_incidents(incident_id, tenant_id, name, reason, scope, created_by, created_by_display_name, "
+                + "created_at, status, closed_at, document_count, standard_count, highly_confidential_count) values (:id, :t, 'Incident', 'Reason', "
+                + "'DOCUMENT', :by, 'Person', :at, :status, case when cast(:status as text)='RELEASED' then cast(:at as timestamptz) end, :std + :hc, :std, :hc)",
+                new MapSqlParameterSource().addValue("id", id).addValue("t", tenant).addValue("by", by)
+                        .addValue("at", java.sql.Timestamp.from(at)).addValue("status", status).addValue("std", standard).addValue("hc", highly));
     }
 }

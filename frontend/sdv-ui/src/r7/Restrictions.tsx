@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useStore } from './store'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
-import { Callout, fmtDate, fmtDateTime } from './ui'
+import { Callout, Pager, fmtDate, fmtDateTime } from './ui'
 import { LevelBadge } from './Sensitivity'
 import { restrictions, restrictionChanges, restrictedRecords, type RestrictionChange, type RestrictedRecord, type RestrictionsOverview } from './liveApi'
 import { changeScopeWords, levelWords, oldestWords, recordWords } from './restrictionWords'
@@ -103,13 +103,4 @@ export function Restrictions() {
       <Pager next={changes.next} pages={changes.pages} onPage={(after, pages) => void pageChanges(after, pages)} />
     </section>
   </>
-}
-
-/** Next and First page; pages holds the positions already passed (so First page goes back to the start). */
-function Pager({ next, pages, onPage }: { next: string | null; pages: string[]; onPage: (after: string | null, pages: string[]) => void }) {
-  if (!next && pages.length === 0) return null
-  return <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end', padding: '10px 16px' }}>
-    {pages.length > 0 && <button type="button" className="v-btn sm" onClick={() => onPage(null, [])}>First page</button>}
-    {next && <button type="button" className="v-btn sm" onClick={() => onPage(next, [...pages, next])}>Next 50</button>}
-  </div>
 }

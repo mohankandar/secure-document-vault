@@ -57,7 +57,7 @@ Both screens are mounted in `frontend/sdv-ui/src/r7/Governance.tsx`.
 | Only `MANAGE_LEGAL_HOLD` (Business Admin) may use the legal-hold endpoints; others get 403 `SDV-HLD-001` | `LegalHoldController.requireHoldManager` |
 | Identifier is required and at most 300 characters, else 400 `SDV-HLD-003` | `LegalHoldService.find` (`IDENTIFIER_MAX`) |
 | Lookup returns at most 100 documents; deleted or being-deleted documents are left out | `LegalHoldService.FIND_LIMIT`, `JdbcLegalHoldRepository.findByPrimaryIdentifier` |
-| Holds in place: at most 200 listed | `LegalHoldService.LIST_LIMIT` |
+| Holds in place: at most 200 listed; the screens say "200 or more" when the list is full | `LegalHoldService.LIST_LIMIT`; `liveApi.ts` `HOLD_LIST_MAX`, `LegalHolds.tsx`, `KeepingDocuments.tsx` |
 | Reason 3 to 500 characters after trimming, else 400 `SDV-HLD-002`; the database checks the same (`ck_legal_holds_reason`) | `LegalHoldService.reason`; changeset `026-legal-holds.sql` |
 | A reference must be a canonical UUID; anything else is 404 (`SDV-HLD-004` document, `SDV-HLD-007` hold) | `LegalHoldService.parse` |
 | A document already on hold: 409 `SDV-HLD-005`; one hold in place per document (`uq_legal_holds_active`) | `LegalHoldService.place`; changeset 026 |
@@ -144,7 +144,7 @@ Both screens are mounted in `frontend/sdv-ui/src/r7/Governance.tsx`.
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/RetentionPolicyController.java:41` | defect | The PUT carries no expected version, so two admins can overwrite each other; the "rule changed meanwhile" check is only a read-then-write in `KeepingDocuments.tsx:81`. |
 | `frontend/sdv-ui/src/r7/KeepingDocuments.tsx:69` | doc-code gap | The reason ("Why this changed") and the "This change has been approved" tick are required only by the screen; the API takes a rule without a description and records no approval. |
 | `frontend/sdv-ui/src/r7/LegalHolds.tsx:93` | defect | The field and messages say "Contract number" / "contract" for every install, though the server returns each record's own `primaryIdentifierLabel`. |
-| `frontend/sdv-ui/src/r7/LegalHolds.tsx:111` | defect | "On hold now · N" shows the list length, which the server caps at 200 (`LegalHoldService.LIST_LIMIT`), without saying "200 or more" as `KeepingDocuments.tsx:111` does. |
+| `frontend/sdv-ui/src/r7/LegalHolds.tsx:111` | fixed | "On hold now · N" showed the list length, capped at 200. **Fixed in task 0108 item 3:** a full list says "200 or more" and "The newest 200 shown" (the list itself is not paged). |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/retention/RetentionDeletionService.java:94` | fixed | A document whose erase was refused after its claim stayed `RETENTION_DELETING`. **Fixed in task 0107 item 6:** the claim keeps the earlier status (`documents.retention_previous_status`, changeset 053) and a refused erase puts it back. Claims made before 053 have no earlier status and keep the old behaviour. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/retention/RetentionSweepMonitor.java:31` | doc-code gap | The monitor's `schemaCurrent` is `WorkGate.open`, which also includes the erase log, while the class comment (line 19) mentions only the database version. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/retention/RetentionScheduler.java:41` | missing doc | The run size (100 documents a day, at most 500) is fixed in code and not mentioned in the guides; a backlog above 100 takes several days. |

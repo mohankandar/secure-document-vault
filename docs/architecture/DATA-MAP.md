@@ -81,11 +81,12 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 050 | `050-approval-links.sql` | Adds `access_requests.link_request_id`. |
 | 051 | `051-role-holders.sql` | Creates `role_holders`. |
 | 052 | `052-first-start-attempts.sql` | Creates `first_start_attempts` with append-only triggers. |
+| 054 | `054-usage-active-seats.sql` | Creates `usage_active_seats`. |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
 
-Live tables after 053: 39. Dropped along the way: 9 (listed at the end).
+Live tables after 054: 40. Dropped along the way: 9 (listed at the end).
 
 ### `tenants`
 
@@ -654,6 +655,18 @@ Live tables after 053: 39. Dropped along the way: 9 (listed at the end).
 - **Index:** `idx_usage_named_seats_month`.
 - **Writes and reads:** `WEB/licensing/NamedSeats`: insert `on conflict do nothing`, and delete.
 - **Retention/erase:** Months before the previous month are deleted (`delete ... where month < current - 1 month`).
+
+### `usage_active_seats`
+
+- **Changesets:** 054 (task 0108).
+- **Purpose:** Who was active in an entity lately, shared by every Vero of the database, so concurrent seats are counted across instances with each person once. A person is a keyed hash (HMAC with the customer's key, context `usage-active-seat:<entity>`, no month, so one row across midnight).
+- **Key columns:**
+  - PK (`tenant_id`, `person_hash`); `tenant_id` FK to `tenants`.
+  - `last_seen_at`.
+- **Index:** `idx_usage_active_seats_seen` (`last_seen_at`).
+- **Writes:** `WEB/licensing/ActiveSeats.record` (from `UsageJob.run`, every run): upsert, a later `last_seen_at` wins (`greatest`). `ActiveSeats.deleteBefore`: rows older than an hour (`UsageJob.KEEP_ACTIVE`).
+- **Reads:** `ActiveSeats.count`: people seen at or after now − 15 minutes (`SeatMeter.ACTIVE`).
+- **Retention/erase:** Rows live at most about an hour. Nothing is written without a key service (each Vero then counts only its own people).
 
 ### `notification_recipients`
 

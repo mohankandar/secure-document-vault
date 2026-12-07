@@ -10,6 +10,7 @@ import com.sdv.platform.application.port.UnidentifiedIntakeAttemptRepository;
 import com.sdv.platform.application.storage.StorageVolumeAdminService;
 import com.sdv.platform.application.storage.StorageVolumeView;
 import com.sdv.platform.domain.tenant.Tenant;
+import com.sdv.platform.web.erase.WorkGate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -47,18 +48,22 @@ public class TechnicalWatch {
     private final KeyServiceHealthProbe keyService;
     private final NotificationPort notifications;
     private final Clock clock;
+    private final WorkGate gate;
+    /** Task 0108 (#31): the first count of unidentified attempts after a start covers one watch interval. */
+    private final Duration interval;
     private final Map<UUID, Instant> attemptsSince = new HashMap<>();
 
     @org.springframework.beans.factory.annotation.Autowired
     public TechnicalWatch(TenantRepository tenants, OperationalRepository operations, StorageVolumeAdminService storage,
                           UnidentifiedIntakeAttemptRepository attempts, KeyServiceHealthProbe keyService,
-                          NotificationPort notifications) {
-        this(tenants, operations, storage, attempts, keyService, notifications, Clock.systemUTC());
+                          NotificationPort notifications, WorkGate gate,
+                          @org.springframework.beans.factory.annotation.Value("${sdv.notifications.watch-delay-ms:300000}") long delayMs) {
+        this(tenants, operations, storage, attempts, keyService, notifications, Clock.systemUTC(), gate, Duration.ofMillis(delayMs));
     }
 
     TechnicalWatch(TenantRepository tenants, OperationalRepository operations, StorageVolumeAdminService storage,
                    UnidentifiedIntakeAttemptRepository attempts, KeyServiceHealthProbe keyService,
-                   NotificationPort notifications, Clock clock) {
+                   NotificationPort notifications, Clock clock, WorkGate gate, Duration interval) {
         this.tenants = tenants;
         this.operations = operations;
         this.storage = storage;
@@ -66,12 +71,17 @@ public class TechnicalWatch {
         this.keyService = keyService;
         this.notifications = notifications;
         this.clock = clock;
+        this.gate = gate;
+        this.interval = interval;
     }
 
     @Scheduled(initialDelayString = "${sdv.notifications.watch-initial-delay-ms:90000}",
             fixedDelayString = "${sdv.notifications.watch-delay-ms:300000}")
     public synchronized void run() {
         if (notifications == NotificationPort.NONE) return;
+        // Task 0108 (#30): as the retention scheduler, nothing is read or sent while the database doesn't match this
+        // version or the erase log stops all work. Attempts made meanwhile are counted at the next open round.
+        if (!gate.open()) return;
         Instant now = clock.instant();
         check("key service", () -> keyService(now));
         List<Tenant> active;
@@ -119,7 +129,7 @@ public class TechnicalWatch {
     }
 
     private void unidentified(UUID entity, Instant now) {
-        Instant since = attemptsSince.getOrDefault(entity, now.minus(Duration.ofMinutes(5)));
+        Instant since = attemptsSince.getOrDefault(entity, now.minus(interval));
         long count = attempts.count(entity, since);
         attemptsSince.put(entity, now);
         if (count > 0) {

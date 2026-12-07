@@ -285,6 +285,45 @@ class QuarantineServiceTest {
         assertEquals(1, service.incident(steward, high).documents().size());
     }
 
+    /**
+     * Task 0108 (#7): who may know of an incident is decided before the page is cut. A Steward whose one visible
+     * incident is older than a page of Highly Confidential ones still finds it; a Restricted Steward pages through all.
+     */
+    @Test
+    void incidentsComeAPageAtATimeAndHiddenOnesNeverCrowdOutVisibleOnes() {
+        service.quarantineDocument(as("steward", STEWARD), STD.toString(), null, "Visible", "Suspected leak");
+        int hidden = QuarantineService.LIST_PAGE + 11;
+        for (int i = 0; i < hidden; i++) {
+            UUID doc = UUID.randomUUID();
+            add(doc, SensitivityLevel.HIGHLY_CONFIDENTIAL, "2026-11-04T09:00:00Z", "AVAILABLE", "300000000001");
+            clock.now = clock.now.plusSeconds(60);
+            service.quarantineDocument(as("restricted", RESTRICTED), doc.toString(), null, "Hidden " + i, "Suspected leak");
+        }
+
+        QuarantineService.IncidentPage stewards = service.incidentPage(as("steward2", STEWARD), null);
+        assertEquals(List.of("Visible"), stewards.items().stream().map(QuarantineService.IncidentSummary::name).toList());
+        assertNull(stewards.next());
+
+        QuarantineService.Actor restricted = as("restricted2", RESTRICTED);
+        QuarantineService.IncidentPage first = service.incidentPage(restricted, null);
+        assertEquals(QuarantineService.LIST_PAGE, first.items().size());
+        assertEquals("Hidden " + (hidden - 1), first.items().getFirst().name(), "newest first");
+        assertNotNull(first.next());
+        QuarantineService.IncidentPage second = service.incidentPage(restricted, first.next());
+        assertEquals(hidden + 1 - QuarantineService.LIST_PAGE, second.items().size());
+        assertEquals("Visible", second.items().getLast().name(), "the oldest last");
+        assertNull(second.next());
+        java.util.Set<UUID> seen = new java.util.HashSet<>();
+        first.items().forEach(i -> seen.add(i.incidentId()));
+        second.items().forEach(i -> seen.add(i.incidentId()));
+        assertEquals(hidden + 1, seen.size(), "every incident once");
+
+        refused("SDV-QUA-004", () -> service.incidentPage(restricted, "not-a-page"));
+        refused("SDV-QUA-004", () -> service.incidentPage(restricted,
+                QuarantineService.listCursor("PENDING", NOW, UUID.randomUUID())));
+        refused("SDV-QUA-004", () -> service.pendingReleasePage(as("admin", ADMIN), first.next()));
+    }
+
     // ------------------------------------------------------------------ whole-incident release
 
     @Test
@@ -295,7 +334,10 @@ class QuarantineServiceTest {
         service.requestIncidentRelease(as("steward", STEWARD), incident.incidentId().toString(), "Investigation closed");
         refused("SDV-QUA-010", () -> service.requestIncidentRelease(as("steward2", STEWARD), incident.incidentId().toString(), "Again"));
 
-        List<QuarantineService.ReleaseRequestView> pending = service.pendingReleaseRequests(as("admin", ADMIN));
+        QuarantineService.ReleaseRequestPage page = service.pendingReleasePage(as("admin", ADMIN), null);
+        assertEquals(1, page.total());
+        assertNull(page.next());
+        List<QuarantineService.ReleaseRequestView> pending = page.items();
         assertEquals(1, pending.size());
         QuarantineService.ReleaseRequestView view = pending.getFirst();
         assertEquals("Leak", view.incidentName());

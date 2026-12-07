@@ -25,7 +25,8 @@ import java.util.UUID;
 /**
  * Task 0075: who is active, for the two seat counts (answer 10). Concurrent: people with a request in the last 15 minutes,
  * the day's peak. Named: people whose sign-in gave a steward or admin role in the month. Who they are stays in memory
- * here; only the counts and keyed hashes leave ({@link UsageJob}, {@link NamedSeats}). Sending systems are not people. Nothing is ever refused.
+ * here; only the counts and keyed hashes leave ({@link UsageJob}, {@link NamedSeats}, {@link ActiveSeats}: task 0108, the
+ * active people of every Vero of the database counted together). Sending systems are not people. Nothing is ever refused.
  */
 @Component
 public class SeatMeter implements HandlerInterceptor {
@@ -89,6 +90,18 @@ public class SeatMeter implements HandlerInterceptor {
 
     synchronized void giveBack(Month month, Set<String> people) {
         pending.computeIfAbsent(month, k -> new HashSet<>()).addAll(people);
+    }
+
+    /** Task 0108: who this Vero saw in each entity within the active window, with when; for {@link ActiveSeats}. */
+    synchronized Map<UUID, Map<String, Instant>> recent() {
+        Instant from = clock.instant().minus(ACTIVE);
+        Map<UUID, Map<String, Instant>> out = new HashMap<>();
+        entities.forEach((id, e) -> {
+            Map<String, Instant> people = new HashMap<>();
+            e.lastSeen.forEach((who, at) -> { if (!at.isBefore(from)) people.put(who, at); });
+            if (!people.isEmpty()) out.put(id, people);
+        });
+        return out;
     }
 
     /** The counts of every entity somebody used since Vero started. */

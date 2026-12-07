@@ -254,7 +254,7 @@ All answers carry `no-store` and a strict content security policy.
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/quarantine-releases` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Whole-incident releases waiting for a decision. | `QuarantineService.pendingReleaseRequests` | none |
+| GET | `/api/v1/admin/quarantine-releases?after=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Whole-incident releases waiting for a decision, 50 a page: `{items, next, total}`; a bad `after` is `SDV-QUA-004`. | `QuarantineService.pendingReleasePage` | none |
 | POST | `/api/v1/admin/quarantine-releases/{requestId}/approve` | same | Approves an incident release. | `QuarantineService.decide` | `QUARANTINE_RELEASE_APPROVED`, `DOCUMENT_QUARANTINE_RELEASED`, `QUARANTINE_INCIDENT_CLOSED` |
 | POST | `/api/v1/admin/quarantine-releases/{requestId}/decline` | same | Declines it. | `QuarantineService.decide` | `QUARANTINE_RELEASE_DECLINED` |
 
@@ -266,7 +266,7 @@ All answers carry `no-store` and a strict content security policy.
 | POST | `/api/v1/quarantine/documents/{documentId}/release` | same | Releases one document (reason). | `QuarantineService.releaseDocument` | `DOCUMENT_QUARANTINE_RELEASED`; `QUARANTINE_INCIDENT_CLOSED` when the last one goes |
 | POST | `/api/v1/quarantine/filter/count` | `QUARANTINE_BY_FILTER` (Restricted Steward); else `SDV-QUA-003` | Counts documents a filter matches (received days, sending system, field values). | `QuarantineService.countMatching` | none |
 | POST | `/api/v1/quarantine/filter` | same | Quarantines exactly `expectedCount` documents by filter, or nothing. 201. | `QuarantineService.quarantineByFilter` | `QUARANTINE_INCIDENT_CREATED`, `DOCUMENT_QUARANTINED` (rows written in the background) |
-| GET | `/api/v1/quarantine/incidents` | `QUARANTINE_DOCUMENTS` | Lists incidents. | `QuarantineService.incidents` | none |
+| GET | `/api/v1/quarantine/incidents?after=` | `QUARANTINE_DOCUMENTS` | Lists incidents, 50 a page: `{items, next}`; a bad `after` is `SDV-QUA-004`. | `QuarantineService.incidentPage` | none |
 | GET | `/api/v1/quarantine/incidents/{incidentId}?after=` | same | One incident with a page of its documents. | `QuarantineService.incident` | none |
 | POST | `/api/v1/quarantine/incidents/{incidentId}/release-request` | same | Asks a Business Admin to release the whole incident. 201. | `QuarantineService.requestIncidentRelease` | `QUARANTINE_RELEASE_REQUESTED` |
 | GET | `/api/v1/quarantine/incidents/{incidentId}/exposure?after=` | same | Who opened, printed or downloaded the incident's documents. | `QuarantineService.exposure` | none |

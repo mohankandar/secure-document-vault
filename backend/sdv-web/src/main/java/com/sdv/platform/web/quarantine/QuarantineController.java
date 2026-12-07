@@ -88,9 +88,9 @@ public class QuarantineController {
     }
 
     @GetMapping("/incidents")
-    public ResponseEntity<List<QuarantineService.IncidentSummary>> incidents() {
+    public ResponseEntity<QuarantineService.IncidentPage> incidents(@RequestParam(name = "after", required = false) String after) {
         QuarantineService.Actor actor = actor(Capability.QUARANTINE_DOCUMENTS, SdvErrorCode.QUA_002, REFUSED);
-        return noStore(HttpStatus.OK, quarantine.incidents(actor));
+        return noStore(HttpStatus.OK, quarantine.incidentPage(actor, after));
     }
 
     @GetMapping("/incidents/{incidentId}")

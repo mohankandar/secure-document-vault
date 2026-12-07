@@ -2436,7 +2436,14 @@ test.describe('SDV role-based screen capture', () => {
       await capture(page, testInfo, 'approvals-release-incident')
       await decide.getByRole('button', { name: 'Approve release' }).click()
       await expect(page.getByText('Release approved')).toBeVisible({ timeout: 15000 })
-      const after = await (await page.request.get('/api/v1/quarantine/incidents', { headers: dana })).json() as { name: string; status: string }[]
+      // Task 0108: the list comes a page at a time; look through the pages for it.
+      const after: { name: string; status: string }[] = []
+      for (let next: string | null = null, n = 0; n < 40; n++) {
+        const p = await (await page.request.get('/api/v1/quarantine/incidents' + (next ? '?after=' + encodeURIComponent(next) : ''), { headers: dana })).json() as { items: { name: string; status: string }[]; next: string | null }
+        after.push(...p.items)
+        if (!p.next) break
+        next = p.next
+      }
       expect(after.find((i) => i.name === name)?.status, 'the approval released the incident').toBe('RELEASED')
 
       // 8. One document from the record panel (and the viewer's button), then released from the review list.

@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 054-usage-active-seats
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/054-usage-active-seats.sql
+            relativeToChangelogFile: false

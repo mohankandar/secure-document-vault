@@ -4,7 +4,7 @@ import { useStore } from './store'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
 import { Callout, Dialog, fmtDate } from './ui'
 import { LevelBadge, refusalText } from './Sensitivity'
-import { activeHolds, holdDocuments, holdReleaseRequests, placeHold, requestHoldRelease, type HoldDocument, type HoldReleaseWaiting, type LegalHold } from './liveApi'
+import { HOLD_LIST_MAX, activeHolds, holdDocuments, holdReleaseRequests, placeHold, requestHoldRelease, type HoldDocument, type HoldReleaseWaiting, type LegalHold } from './liveApi'
 
 /**
  * Task 0030 (S9a part 2), board Sens-LegalHold. A Business admin puts every document of a contract on hold by its
@@ -108,7 +108,7 @@ export function LegalHolds() {
 
     {error && !holds ? <FailureNotice failure={error} loadTitle="Legal holds didn't load" onRetry={() => setReload((x) => x + 1)} />
       : <section className="v-panel flush" aria-label="On hold now">
-        <header className="hold-head"><h2>On hold now · {holds?.length ?? '…'}</h2><span className="faint" style={{ fontSize: 13 }}>Released holds stay in the audit</span></header>
+        <header className="hold-head"><h2>On hold now · {holds ? (holds.length >= HOLD_LIST_MAX ? `${HOLD_LIST_MAX} or more` : holds.length) : '…'}</h2><span className="faint" style={{ fontSize: 13 }}>{holds && holds.length >= HOLD_LIST_MAX ? `The newest ${HOLD_LIST_MAX} shown. ` : ''}Released holds stay in the audit</span></header>
         {holds && holds.length === 0 ? <p className="muted" style={{ padding: 16 }}>No document is on hold.</p> : holds &&
           <table className="v-table" aria-label="Legal holds in place"><thead><tr><th>Contract and document</th><th>Level</th><th>Received</th><th>Reason</th><th>Placed by</th><th>Since</th><th><span className="sr-only">Release</span></th></tr></thead>
             <tbody>{holds.map((h) => <tr key={h.holdId}>

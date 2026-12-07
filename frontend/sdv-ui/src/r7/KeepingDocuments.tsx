@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
 import { Badge, Callout, Drawer, Panel, fmtDate } from './ui'
-import { activateRetentionPolicy, activeHolds, getRetentionPolicy, type RetentionPolicyOverview } from './liveApi'
+import { HOLD_LIST_MAX, activateRetentionPolicy, activeHolds, getRetentionPolicy, type RetentionPolicyOverview } from './liveApi'
 import { ApiRequestError } from '../api'
 
 // Task 0009 Part A (finding 21): the keeping rule in words.
@@ -36,7 +36,7 @@ const setBy = (r: { createdBy: string; createdByDisplayName?: string | null }) =
 
 export function KeepingDocuments() {
   const { can, toast, navigate } = useStore()
-  // Task 0030 (item 5): how many documents are on legal hold (the server lists at most 200).
+  // Task 0030 (item 5): how many documents are on legal hold (the server lists at most HOLD_LIST_MAX).
   const [held, setHeld] = useState<number | null>(null)
   useEffect(() => {
     if (!can('MANAGE_LEGAL_HOLD')) return
@@ -113,7 +113,7 @@ export function KeepingDocuments() {
         {/* The last cleanup run is in Platform operations' retention status, which a Business admin cannot read. */}
         <section className="v-panel keep-fact" aria-label="When time is up"><h3 className="v-sec">When time is up</h3>
           <p>Vero deletes the document for good and records it in the audit. A daily cleanup does this.</p>
-          {held != null && <p className="keep-held"><button type="button" className="v-link" onClick={() => navigate('governance', 'holds')}>{held >= 200 ? '200 or more documents' : `${held} document${held === 1 ? '' : 's'}`} on legal hold</button>{held > 0 ? ': never deleted while the hold lasts.' : '.'}</p>}</section>
+          {held != null && <p className="keep-held"><button type="button" className="v-link" onClick={() => navigate('governance', 'holds')}>{held >= HOLD_LIST_MAX ? `${HOLD_LIST_MAX} or more documents` : `${held} document${held === 1 ? '' : 's'}`} on legal hold</button>{held > 0 ? ': never deleted while the hold lasts.' : '.'}</p>}</section>
         <section className="v-panel keep-fact" aria-label="Changing the rule"><h3 className="v-sec">Changing the rule</h3>
           <p>A new rule applies to documents that arrive after it starts. Documents already stored keep the rule they arrived with.</p></section>
       </div>

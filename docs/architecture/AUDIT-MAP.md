@@ -49,7 +49,7 @@ Screens:
 
 ## Every audit action written by the backend
 
-Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every `*_ACTION` constant, and the helper methods that pass an action on (`DocumentContent.event`, `appendAudit`, `auditRecordLevel` and the like). 96 action codes. "Server sentence" means `AuditSentences` has a sentence for it (the CSV exports and sealed reports); "Screen sentence" means `auditWords.ts` has one (the Audit list). Without one, both fall back to "who · Humanized code".
+Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every `*_ACTION` constant, and the helper methods that pass an action on (`DocumentContent.event`, `appendAudit`, `auditRecordLevel` and the like). 97 action codes. "Server sentence" means `AuditSentences` has a sentence for it (the CSV exports and sealed reports); "Screen sentence" means `auditWords.ts` has one (the Audit list). Without one, both fall back to "who · Humanized code".
 
 | Action code | Class that writes it | Server sentence | Screen sentence |
 |---|---|---|---|
@@ -146,6 +146,7 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `STORAGE_REPORT_EXPORTED` | `StorageReportService` (APP/reports) | yes | yes |
 | `STORAGE_VOLUME_CREATED` | `StorageVolumeAdminService` | yes | yes |
 | `STORAGE_VOLUME_UPDATED` | `StorageVolumeAdminService` | yes | yes |
+| `STORAGE_LEFTOVERS_REMOVED` | `LeftoverFilesJob` (WEB/storage, task 0108; actor `SYSTEM` / `storage-cleanup`, one per volume and daily run; details `partFiles`, `orphanFiles`, `failed`, `minAgeHours`; outcome `FAILED` when something could not be checked or removed) | yes | yes |
 | `SUBMISSION_CREATED` | `SubmissionService` | yes | yes |
 | `TIME_ZONE_CHANGED` | `NotificationsController` | no | no |
 | `USAGE_EXPORTED` | `UsageExports` (WEB/licensing) | yes | no |

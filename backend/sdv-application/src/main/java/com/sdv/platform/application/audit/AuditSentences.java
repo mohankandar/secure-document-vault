@@ -176,6 +176,8 @@ public final class AuditSentences {
             case "INGESTION_SOURCE_UPDATED" -> w + " changed a sending system";
             case "STORAGE_VOLUME_CREATED" -> w + " added a storage volume";
             case "STORAGE_VOLUME_UPDATED" -> w + " changed a storage volume";
+            case "STORAGE_LEFTOVERS_REMOVED" -> w + " cleaned up a storage volume: " + d.path("partFiles").asInt() + " unfinished and "
+                    + d.path("orphanFiles").asInt() + " unused files removed" + (d.path("failed").asInt() > 0 ? ", " + d.path("failed").asInt() + " not done" : "");
             case "STORAGE_FOLDER_CHECKED" -> d.path("writable").isBoolean() && !d.path("writable").asBoolean()
                     ? w + " checked a folder for a new volume; Vero couldn't write there"
                     : w + " checked a folder for a new volume";
