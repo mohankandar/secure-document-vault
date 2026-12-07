@@ -85,7 +85,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 
 - `ui.tsx` holds the shared formatters and components:
   - formatters: `fmtDate`, `fmtDateTime`, `fmtRel`, `humanize`, `levelWords`
-  - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`
+  - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`, `Pager` (Next 50 and First page; task 0108 moved it here from `Restrictions.tsx`)
 - `r7.css` holds the colour, type and spacing tokens from the approved canvases. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
 - `brand.ts` sets `PRODUCT_NAME = 'Vero'`.
 - `model.ts` sets `RoleId`, `AreaId`, `Capability`, `KNOWN_CAPABILITIES`, `ROLES` and `BUSINESS_LIMITS` (`pageSize` 25, `maxCommentLength` 2000, `maxTagLength` 80).
@@ -211,7 +211,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
   - `ExposureDrawer`
 - **Calls:**
   - incidents:
-    - list: `GET /api/v1/quarantine/incidents`
+    - list, 50 a page with `Pager`: `GET /api/v1/quarantine/incidents?after=`; the counts say "N+" when more follow
     - one incident: `GET /api/v1/quarantine/incidents/{id}?after=`
   - quarantining:
     - `QuarantineDialog`, also used by Workspace and Viewer: `POST /api/v1/quarantine/documents`
@@ -232,7 +232,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 
 - **Who:** `BUSINESS_ADMIN`.
 - **Frame:** `AreaFrame` gives the crumbs, title, lede and tab bar for every tab of this area. IT and Platform operations use it too.
-- **Approvals badge:** counts `GET /api/v1/admin/access-requests` plus `GET /api/v1/admin/quarantine-releases`.
+- **Approvals badge:** counts `GET /api/v1/admin/access-requests` plus the `total` of `GET /api/v1/admin/quarantine-releases` (task 0108).
 
 | Tab | Component | Calls | States |
 |---|---|---|---|
@@ -275,7 +275,7 @@ The calls:
   - one request: `POST .../access-requests/{id}/{decision}`
   - in bulk: `POST .../access-requests/decisions` (`BULK_MAX` 100)
 - quarantine releases:
-  - `GET /api/v1/admin/quarantine-releases`
+  - `GET /api/v1/admin/quarantine-releases?after=` (50 a page with `Pager`; the heading counts `total`)
   - `POST .../{id}/approve|decline`
 - approval links (`ApprovalLink.tsx`): `POST /api/v1/approval-links/open` and `POST /api/v1/approval-links/decide`. The link token is kept in sessionStorage `vero.approvalLink`; `entry.tsx` adopts it from the address.
 
@@ -601,7 +601,7 @@ File paths are relative to `frontend/sdv-ui/src/`.
 | `r7/ApprovalLink.tsx:47` | doc-code gap | Shows the server's `message`, against the task 0044 rule that screens never show server text. |
 | `r7/Sensitivity.tsx:239` | doc-code gap | The request text says "within 24 hours" as a fixed value. |
 | `r7/LegalHolds.tsx:93` | defect | The search label is fixed as "Contract number" instead of the record's own identifier label. |
-| `r7/Restrictions.tsx:113` | defect | The button text "Next 50" is fixed; the page size comes from the server. |
+| `r7/ui.tsx:289` | defect | The `Pager` button text "Next 50" is fixed; the page size comes from the server (Restrictions, Quarantine and Approvals use it). |
 | `r7/EntityChoice.tsx:72` | unused | Tells a Business Admin they can activate further entities, but no screen calls `POST /api/v1/admin/entities/{slotId}/activate`. |
 | `r7/Licence.tsx:25` | doc-code gap | Shows the server's `clockMessage` text. |
 | `r7/NotificationsIt.tsx:78` | doc-code gap | Shows the server's `reason` text next to the code. |

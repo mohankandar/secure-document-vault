@@ -146,9 +146,29 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
     }
 
     @Override
-    public List<Incident> findIncidents(UUID tenantId, int limit) {
-        return jdbc.query(INCIDENT + " where tenant_id=:tenantId order by status, created_at desc, incident_id limit :limit",
-                new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("limit", limit), (rs, row) -> incident(rs));
+    public List<Incident> findIncidents(UUID tenantId, Visibility visibility, IncidentAfter after, int limit) {
+        // Task 0108 (#7): who may know of an incident is decided here, before the limit, from the counts kept on it.
+        java.util.Set<SensitivityLevel> levels = visibility.levels();
+        MapSqlParameterSource p = new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("limit", limit)
+                .addValue("all", levels == null).addValue("actor", visibility.actorId())
+                .addValue("std", levels != null && levels.contains(SensitivityLevel.STANDARD))
+                .addValue("conf", levels != null && levels.contains(SensitivityLevel.CONFIDENTIAL))
+                .addValue("hc", levels != null && levels.contains(SensitivityLevel.HIGHLY_CONFIDENTIAL))
+                .addValue("first", after == null)
+                .addValue("afterStatus", after == null ? "" : after.status())
+                .addValue("afterAt", after == null ? Timestamp.from(Instant.EPOCH) : Timestamp.from(after.createdAt()))
+                .addValue("afterId", after == null ? new UUID(0, 0) : after.incidentId());
+        return jdbc.query(INCIDENT + """
+                 where tenant_id=:tenantId
+                   and (:all or created_by=:actor
+                        or (case when :std then standard_count else 0 end + case when :conf then confidential_count else 0 end
+                            + case when :hc then highly_confidential_count else 0 end) > 0)
+                   and (:first or status > :afterStatus
+                        or (status = :afterStatus and created_at < :afterAt)
+                        or (status = :afterStatus and created_at = :afterAt and incident_id > :afterId))
+                 order by status, created_at desc, incident_id
+                 limit :limit
+                """, p, (rs, row) -> incident(rs));
     }
 
     @Override
@@ -407,9 +427,24 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
     }
 
     @Override
-    public List<ReleaseRequest> findPendingRequests(UUID tenantId, int limit) {
-        return jdbc.query(REQUEST + " where tenant_id=:tenantId and status='PENDING' order by requested_at, request_id limit :limit",
-                new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("limit", limit), (rs, row) -> request(rs));
+    public List<ReleaseRequest> findPendingRequests(UUID tenantId, RequestAfter after, int limit) {
+        MapSqlParameterSource p = new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("limit", limit)
+                .addValue("first", after == null)
+                .addValue("afterAt", after == null ? Timestamp.from(Instant.EPOCH) : Timestamp.from(after.requestedAt()))
+                .addValue("afterId", after == null ? new UUID(0, 0) : after.requestId());
+        return jdbc.query(REQUEST + """
+                 where tenant_id=:tenantId and status='PENDING'
+                   and (:first or requested_at > :afterAt or (requested_at = :afterAt and request_id > :afterId))
+                 order by requested_at, request_id
+                 limit :limit
+                """, p, (rs, row) -> request(rs));
+    }
+
+    @Override
+    public long countPendingRequests(UUID tenantId) {
+        Long n = jdbc.queryForObject("select count(*) from quarantine_release_requests where tenant_id=:tenantId and status='PENDING'",
+                new MapSqlParameterSource("tenantId", tenantId), Long.class);
+        return n == null ? 0 : n;
     }
 
     @Override

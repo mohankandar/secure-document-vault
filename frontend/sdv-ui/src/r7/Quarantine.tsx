@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, Download, Plus } from 'lucide-react'
 import { useStore } from './store'
 import { FailureNotice, exportFailureText, loadFailed, type Failure } from './CardError'
-import { Badge, Banner, Callout, Dialog, Drawer, PageHead, fmtDate, fmtDateTime } from './ui'
+import { Badge, Banner, Callout, Dialog, Drawer, PageHead, Pager, fmtDate, fmtDateTime } from './ui'
 import { FIELD_VALUE_MAX, wholeHint } from './searchRouting'
 import { LevelBadge, refusalText, whenWords } from './Sensitivity'
 import { Viewer } from './Viewer'
 import type { RecordItem, Source } from './model'
 import {
   countQuarantineFilter, quarantineByFilter, quarantineDocument, quarantineExposure, quarantineExposureCsv, quarantineIncident,
-  quarantineIncidents, releaseQuarantinedDocument, requestIncidentRelease, schema, toSource,
-  type ExposureReport, type QuarantineCount, type QuarantineFilter, type QuarantineIncident, type QuarantineIncidentSummary, type QuarantinedDocument,
+  openQuarantineIncidents, quarantineIncidents, releaseQuarantinedDocument, requestIncidentRelease, schema, toSource,
+  type ExposureReport, type QuarantineCount, type QuarantineFilter, type QuarantineIncident, type QuarantineIncidentPage, type QuarantineIncidentSummary, type QuarantinedDocument,
 } from './liveApi'
 import { NAME_MAX, REASON_MAX, countWords, exportNote, filterProblem, inQuarantineCount, levelsLine, nameReady, oldestFirst, pageNote, plural, progressWords, reasonReady, releaseWords, scopeWords } from './quarantineWords'
 
@@ -26,7 +26,9 @@ const pagesWords = (n: number | null) => (n == null ? '—' : plural(n, 'page'))
 
 export function Quarantine() {
   const { can } = useStore()
-  const [incidents, setIncidents] = useState<QuarantineIncidentSummary[] | null>(null)
+  // Task 0108: a page of 50 at a time (open first, then newest); pages holds the positions passed.
+  const [list, setList] = useState<{ page: QuarantineIncidentPage; pages: string[] } | null>(null)
+  const incidents = list?.page.items ?? null
   const [error, setError] = useState<Failure | null>(null)
   const [reload, setReload] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -37,9 +39,14 @@ export function Quarantine() {
   useEffect(() => {
     if (!allowed) return
     let active = true
-    quarantineIncidents().then((l) => { if (active) { setIncidents(l); setError(null) } }).catch((e) => { if (active) setError(loadFailed('Quarantine incidents did not load', e)) })
+    quarantineIncidents().then((page) => { if (active) { setList({ page, pages: [] }); setError(null) } }).catch((e) => { if (active) setError(loadFailed('Quarantine incidents did not load', e)) })
     return () => { active = false }
   }, [allowed, reload])
+  const toPage = async (after: string | null, pages: string[]) => {
+    try { setList({ page: await quarantineIncidents(after), pages }); setError(null) } catch (e) { setError(loadFailed('Quarantine incidents did not load', e)) }
+  }
+  // More on later pages: open ones while this page has no released one; released ones whenever there is a next page.
+  const more = !!list?.page.next
 
   const open = incidents?.filter((i) => i.status === 'OPEN') ?? []
   const released = incidents?.filter((i) => i.status !== 'OPEN') ?? []
@@ -58,18 +65,19 @@ export function Quarantine() {
             {error && !incidents ? <FailureNotice failure={error} loadTitle="Quarantine incidents didn't load" onRetry={() => setReload((x) => x + 1)} />
               : <>
                 <section className="v-panel flush" aria-label="Open incidents">
-                  <header className="hold-head"><h2>Open incidents · {incidents ? open.length : '…'}</h2><span className="faint" style={{ fontSize: 13 }}>{byFilter ? 'Start one with New incident, or from a document' : 'Start one from a document, in its record or the viewer'}</span></header>
+                  <header className="hold-head"><h2>Open incidents · {incidents ? `${open.length}${more && released.length === 0 ? '+' : ''}` : '…'}</h2><span className="faint" style={{ fontSize: 13 }}>{byFilter ? 'Start one with New incident, or from a document' : 'Start one from a document, in its record or the viewer'}</span></header>
                   {incidents && open.length === 0 ? <p className="muted" style={{ padding: 16 }}>No open incident you can review.</p> : incidents && <IncidentTable rows={open} label="Open incidents" onOpen={setOpenId} />}
                 </section>
                 {incidents && released.length > 0 && <section className="v-panel flush" aria-label="Released incidents">
                   <header className="hold-head">
                     <button type="button" className="q-toggle" aria-expanded={releasedOpen} onClick={() => setReleasedOpen((o) => !o)}>
                       {releasedOpen ? <ChevronDown size={14} strokeWidth={2.4} aria-hidden /> : <ChevronRight size={14} strokeWidth={2.4} aria-hidden />}
-                      <h2>Released incidents · {released.length}</h2></button>
+                      <h2>Released incidents · {released.length}{more ? '+' : ''}</h2></button>
                     <span className="faint" style={{ fontSize: 13 }}>Kept as history, with who released each document</span>
                   </header>
                   {releasedOpen && <IncidentTable rows={released} label="Released incidents" onOpen={setOpenId} />}
                 </section>}
+                {list && <Pager next={list.page.next} pages={list.pages} onPage={(after, pages) => void toPage(after, pages)} />}
               </>}
           </>}
       </div>
@@ -422,7 +430,7 @@ export function QuarantineDialog({ documents, initialId, onClose, onDone }: { do
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     let active = true
-    quarantineIncidents().then((l) => { if (!active) return; const open = l.filter((i) => i.status === 'OPEN'); setIncidents(open); if (open[0]) setIncidentId(open[0].incidentId) })
+    openQuarantineIncidents().then((open) => { if (!active) return; setIncidents(open); if (open[0]) setIncidentId(open[0].incidentId) })
       .catch(() => { if (active) setIncidents([]) })
     return () => { active = false }
   }, [])

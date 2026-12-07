@@ -4,10 +4,10 @@ import { ChevronDown, ChevronRight, CircleAlert, FileText, Files } from 'lucide-
 import type { SensitivityLevel } from '../api'
 import { useStore } from './store'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
-import { Callout, Dialog, Drawer, Switch, fmtDate } from './ui'
+import { Callout, Dialog, Drawer, Pager, Switch, fmtDate } from './ui'
 import { refusalText, whenWords } from './Sensitivity'
 import { itemWords } from './problemWords'
-import { BULK_MAX, LEVEL_NAMES, approvalLevelNote, decideIncidentRelease, decideMany, decideRequest, decidedRecently, incidentReleaseRequests, pendingRequests, type BulkItem, type DecidedRequest, type IncidentReleaseRequest, type PendingList, type PendingRequest } from './liveApi'
+import { BULK_MAX, LEVEL_NAMES, approvalLevelNote, decideIncidentRelease, decideMany, decideRequest, decidedRecently, incidentReleaseRequests, pendingRequests, type BulkItem, type DecidedRequest, type IncidentReleaseRequest, type IncidentReleaseRequestPage, type PendingList, type PendingRequest } from './liveApi'
 import { levelsLine } from './quarantineWords'
 
 /**
@@ -51,11 +51,12 @@ export function waitingSummary(list: PendingList): WaitingSummary {
   const oldest = all.reduce<string | null>((o, r) => (!o || r.requestedAt < o ? r.requestedAt : o), null)
   return { count: list.requestCount, oldest: oldest ? waitedFor(oldest) : null }
 }
-/** Task 0049: the waiting count with the whole-incident release requests added. */
-export function waitingWithReleases(list: PendingList, releases: IncidentReleaseRequest[]): WaitingSummary {
-  const all = [...list.groups.flatMap((g) => g.requests.map((r) => r.requestedAt)), ...releases.map((r) => r.requestedAt)]
+/** Task 0049: the waiting count with the whole-incident release requests added. Task 0108: from their first page (oldest
+ *  first, so its first is the oldest of all) and the server's total, never from the rows shown. */
+export function waitingWithReleases(list: PendingList, releases: IncidentReleaseRequestPage | null): WaitingSummary {
+  const all = [...list.groups.flatMap((g) => g.requests.map((r) => r.requestedAt)), ...(releases?.items ?? []).map((r) => r.requestedAt)]
   const oldest = all.reduce<string | null>((o, at) => (!o || at < o ? at : o), null)
-  return { count: list.requestCount + releases.length, oldest: oldest ? waitedFor(oldest) : null }
+  return { count: list.requestCount + (releases?.total ?? 0), oldest: oldest ? waitedFor(oldest) : null }
 }
 
 function Lvl({ level }: { level: SensitivityLevel }) {
@@ -113,15 +114,22 @@ export function Approvals({ onWaiting }: { onWaiting: (w: WaitingSummary) => voi
     return () => { active = false }
   }, [reload]) // eslint-disable-line react-hooks/exhaustive-deps
   // Task 0049: whole-incident release requests (quarantine), decided one at a time; never in bulk, never a reason.
-  const [releases, setReleases] = useState<IncidentReleaseRequest[] | null>(null)
+  // Task 0108: a page of 50 at a time; releasesFirst is the first page (the summary's), pages the positions passed.
+  const [releasesFirst, setReleasesFirst] = useState<IncidentReleaseRequestPage | null>(null)
+  const [releasePage, setReleasePage] = useState<{ page: IncidentReleaseRequestPage; pages: string[] } | null>(null)
+  const releases = releasePage?.page.items ?? null
   const [releasesError, setReleasesError] = useState<Failure | null>(null)
   const [reviewRelease, setReviewRelease] = useState<IncidentReleaseRequest | null>(null)
   useEffect(() => {
     let active = true
-    incidentReleaseRequests().then((r) => { if (active) { setReleases(r); setReleasesError(null) } }).catch((e) => { if (active) { setReleases(null); setReleasesError(loadFailed('Incident release requests did not load', e)) } })
+    incidentReleaseRequests().then((r) => { if (active) { setReleasesFirst(r); setReleasePage({ page: r, pages: [] }); setReleasesError(null) } }).catch((e) => { if (active) { setReleasesFirst(null); setReleasePage(null); setReleasesError(loadFailed('Incident release requests did not load', e)) } })
     return () => { active = false }
   }, [reload])
-  useEffect(() => { if (list) onWaiting(waitingWithReleases(list, releases ?? [])) }, [list, releases]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (list) onWaiting(waitingWithReleases(list, releasesFirst)) }, [list, releasesFirst]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pageReleases = async (after: string | null, pages: string[]) => {
+    try { const page = after ? await incidentReleaseRequests(after) : releasesFirst; if (page) setReleasePage({ page, pages }) } catch (e) { setReleasesError(loadFailed('Incident release requests did not load', e)) }
+  }
+  const releasesTotal = releasePage?.page.total ?? 0
 
   const all = useMemo(() => list?.groups.flatMap((g) => g.requests) ?? [], [list])
   const byId = useMemo(() => new Map(all.map((r) => [r.requestId, r])), [all])
@@ -222,7 +230,7 @@ export function Approvals({ onWaiting }: { onWaiting: (w: WaitingSummary) => voi
 
     {releasesError && <FailureNotice failure={releasesError} loadTitle="Incident release requests didn't load" onRetry={() => setReload((x) => x + 1)} />}
     {releases && releases.length > 0 && <section className="v-panel apr-card" aria-label="Release incident requests">
-      <div className="apr-gh"><b>Release incident</b><span className="faint">{plural(releases.length, 'request')} · quarantine</span>
+      <div className="apr-gh"><b>Release incident</b><span className="faint">{plural(releasesTotal, 'request')} · quarantine</span>
         <span className="apr-lock"><CircleAlert size={12} strokeWidth={2.4} aria-hidden />Whole incident: decide each on its own</span></div>
       {releases.map((r) => <div key={r.requestId} className="apr-row q-release">
         <span className="apr-sc whole" title="Whole incident" aria-label="Whole incident" role="img"><Files size={16} aria-hidden /></span>
@@ -237,6 +245,7 @@ export function Approvals({ onWaiting }: { onWaiting: (w: WaitingSummary) => voi
           <button type="button" className="v-btn xs primary" disabled={busy} onClick={() => setReviewRelease(r)} aria-label={`Review release of ${r.incidentName}`}>Review</button>
         </span>
       </div>)}
+      {releasePage && <Pager next={releasePage.page.next} pages={releasePage.pages} onPage={(after, pages) => void pageReleases(after, pages)} />}
     </section>}
 
     {groups.length === 0 ? <section className="v-panel"><p className="muted" style={{ padding: 16 }}>{total === 0 ? (releases?.length ? 'No other request is waiting.' : 'Nothing is waiting. New requests show up here.') : 'No waiting request matches these filters.'}</p></section>

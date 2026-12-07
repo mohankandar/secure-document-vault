@@ -53,7 +53,7 @@ export function Governance() {
   useEffect(() => {
     if (!approver || route.tab === 'approvals') return
     let active = true
-    Promise.all([pendingRequests(), incidentReleaseRequests().catch(() => [])]).then(([l, r]) => { if (active) setWaiting(waitingWithReleases(l, r)) }).catch(() => { if (active) setWaiting(null) })
+    Promise.all([pendingRequests(), incidentReleaseRequests().catch(() => null)]).then(([l, r]) => { if (active) setWaiting(waitingWithReleases(l, r)) }).catch(() => { if (active) setWaiting(null) })
     return () => { active = false }
   }, [approver, route.tab])
   const counts: Record<string, { count: number; label: string }> = waiting && waiting.count > 0 ? { approvals: { count: waiting.count, label: `${waiting.count} waiting` } } : {}

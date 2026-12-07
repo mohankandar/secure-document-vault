@@ -302,6 +302,8 @@ export type LegalHold = { holdId: string; documentId: string; primaryIdentifier:
 /** The documents of the record with this primary identifier (at most 100). */
 export const holdDocuments = (identifier: string) => roleApi<HoldDocument[]>('/api/v1/admin/legal-holds/documents?identifier=' + encodeURIComponent(identifier), 'businessAdmin')
 /** Holds in place, newest first (at most 200). */
+/** The server lists at most this many holds, newest first (LegalHoldService.LIST_LIMIT). Task 0108 (#28): a full list says "or more". */
+export const HOLD_LIST_MAX = 200
 export const activeHolds = () => roleApi<LegalHold[]>('/api/v1/admin/legal-holds', 'businessAdmin')
 export const placeHold = (documentId: string, reason: string) => roleApi<LegalHold>('/api/v1/admin/legal-holds', 'businessAdmin', { method: 'POST', body: JSON.stringify({ documentId, reason }) })
 /** Task 0071: a request that another Business admin decides in Approvals; not the one who placed the hold. */
@@ -434,7 +436,21 @@ export type QuarantineFilter = { receivedFrom: string; receivedTo: string; sourc
 /** Task 0051: no limit; the count alone. */
 export type QuarantineCount = { count: number }
 const quarantinePath = '/api/v1/quarantine'
-export const quarantineIncidents = () => roleApi<QuarantineIncidentSummary[]>(quarantinePath + '/incidents', 'steward')
+/** Task 0108: incidents a page of 50 at a time (open first, then newest); next is where the following page starts (null: the last). */
+export type QuarantineIncidentPage = { items: QuarantineIncidentSummary[]; next: string | null }
+export const quarantineIncidents = (after?: string | null) => roleApi<QuarantineIncidentPage>(quarantinePath + '/incidents' + (after ? '?after=' + encodeURIComponent(after) : ''), 'steward')
+/** Task 0108: the open incidents for "Into an open incident" (open ones come first: pages until a released one shows), at most 1,000. */
+export async function openQuarantineIncidents(): Promise<QuarantineIncidentSummary[]> {
+  const open: QuarantineIncidentSummary[] = []
+  let after: string | null = null
+  for (let page = 0; page < 20; page++) {
+    const p: QuarantineIncidentPage = await quarantineIncidents(after)
+    open.push(...p.items.filter((i) => i.status === 'OPEN'))
+    if (!p.next || p.items.some((i) => i.status !== 'OPEN')) break
+    after = p.next
+  }
+  return open
+}
 /** Task 0052: a page at a time; after is the previous page's next (omitted: the first page). */
 export const quarantineIncident = (id: string, after?: string | null) => roleApi<QuarantineIncident>(quarantinePath + '/incidents/' + encodeURIComponent(id) + (after ? '?after=' + encodeURIComponent(after) : ''), 'steward')
 /** Into a new incident (name and reason) or an open one (incidentId; no reason needed). */
@@ -462,7 +478,9 @@ export const quarantineExposureCsv = (incidentId: string): Promise<RegisteredExp
 
 /** A whole-incident release waiting for a Business admin: counts, levels and dates; never a reason. */
 export type IncidentReleaseRequest = { requestId: string; incidentId: string; incidentName: string; documentCount: number; standard: number; confidential: number; highlyConfidential: number; incidentCreatedAt: string; firstReceivedAt: string | null; lastReceivedAt: string | null; requestedByName: string; requestedAt: string; expiresAt: string; status: string; decidedByName: string | null; decidedAt: string | null }
-export const incidentReleaseRequests = () => roleApi<IncidentReleaseRequest[]>('/api/v1/admin/quarantine-releases', 'businessAdmin')
+/** Task 0108: a page of 50 (oldest first), where the next starts, and how many wait in all. */
+export type IncidentReleaseRequestPage = { items: IncidentReleaseRequest[]; next: string | null; total: number }
+export const incidentReleaseRequests = (after?: string | null) => roleApi<IncidentReleaseRequestPage>('/api/v1/admin/quarantine-releases' + (after ? '?after=' + encodeURIComponent(after) : ''), 'businessAdmin')
 /** One at a time: there is no bulk decision for these. */
 export const decideIncidentRelease = (requestId: string, decision: 'approve' | 'decline') =>
   roleApi<IncidentReleaseRequest>('/api/v1/admin/quarantine-releases/' + encodeURIComponent(requestId) + '/' + decision, 'businessAdmin', { method: 'POST' })

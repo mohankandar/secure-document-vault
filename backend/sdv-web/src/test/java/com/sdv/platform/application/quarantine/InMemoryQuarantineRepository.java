@@ -73,10 +73,23 @@ class InMemoryQuarantineRepository implements QuarantineRepository {
 
     @Override public Optional<Incident> lockIncident(UUID tenantId, UUID incidentId) { return findIncident(tenantId, incidentId); }
 
-    @Override public List<Incident> findIncidents(UUID tenantId, int limit) {
+    @Override public List<Incident> findIncidents(UUID tenantId, Visibility visibility, IncidentAfter after, int limit) {
+        Comparator<Incident> order = Comparator.comparing(Incident::status).thenComparing(Incident::createdAt, Comparator.reverseOrder())
+                .thenComparing(Incident::incidentId);
+        Incident from = after == null ? null : new Incident(after.incidentId(), tenantId, null, null, null, null, null, after.createdAt(), after.status(), null);
         return incidents.values().stream().filter(i -> i.tenantId().equals(tenantId))
-                .sorted(Comparator.comparing(Incident::status).thenComparing(Incident::createdAt, Comparator.reverseOrder()))
-                .limit(limit).toList();
+                .filter(i -> visible(tenantId, i, visibility))
+                .filter(i -> from == null || order.compare(i, from) > 0)
+                .sorted(order).limit(limit).toList();
+    }
+
+    /** As the query: everybody, or the creator, or documents kept at one of the levels. */
+    private boolean visible(UUID tenantId, Incident i, Visibility v) {
+        if (v.levels() == null || i.createdBy().equals(v.actorId())) return true;
+        Counts c = counts(tenantId, List.of(i.incidentId())).getOrDefault(i.incidentId(), Counts.NONE);
+        long shown = 0;
+        for (SensitivityLevel l : v.levels()) shown += c.atLevel(l);
+        return shown > 0;
     }
 
     @Override public void closeIncident(UUID tenantId, UUID incidentId, Instant closedAt) {
@@ -348,8 +361,16 @@ class InMemoryQuarantineRepository implements QuarantineRepository {
                 && "PENDING".equals(r.status())).findFirst();
     }
 
-    @Override public List<ReleaseRequest> findPendingRequests(UUID tenantId, int limit) {
-        return requests.values().stream().filter(r -> r.tenantId().equals(tenantId) && "PENDING".equals(r.status())).limit(limit).toList();
+    @Override public List<ReleaseRequest> findPendingRequests(UUID tenantId, RequestAfter after, int limit) {
+        Comparator<ReleaseRequest> order = Comparator.comparing(ReleaseRequest::requestedAt).thenComparing(ReleaseRequest::requestId);
+        return requests.values().stream().filter(r -> r.tenantId().equals(tenantId) && "PENDING".equals(r.status()))
+                .filter(r -> after == null || r.requestedAt().isAfter(after.requestedAt())
+                        || (r.requestedAt().equals(after.requestedAt()) && r.requestId().compareTo(after.requestId()) > 0))
+                .sorted(order).limit(limit).toList();
+    }
+
+    @Override public long countPendingRequests(UUID tenantId) {
+        return requests.values().stream().filter(r -> r.tenantId().equals(tenantId) && "PENDING".equals(r.status())).count();
     }
 
     private ReleaseRequest with(ReleaseRequest r, String status, String by, String byName, Instant at) {
