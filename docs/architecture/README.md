@@ -2,6 +2,16 @@
 
 Checked against `772ddd6`.
 
+## Purpose and audience
+
+(Owner, 2026-12-06.) These maps are working documents for development, and they save tokens. A coding session reads the map of the area to understand the logic and works from it. It opens the code (or other docs) only for the lines it changes, or when the map leaves a doubt.
+
+So each map must be precise and complete enough to work from: every rule, limit, state, transaction boundary, audit event and error code, with its file:line.
+
+Audience: AI coding sessions and technically advanced team members, not business readers.
+
+Every change to the code updates its map in the same change. A map found wrong is corrected in the same change.
+
 **Rule: read the map before changing that area; update the map in the same change.** A fix or a new feature that leaves its map out of date is not finished. Run `pwsh ./scripts/Test-SDV-MapCoverage.ps1` after adding or moving a source file: every backend `.java` file under `src/main/java` and every non-test file under `frontend/sdv-ui/src` must be named in at least one map.
 
 The script proves only that every source file path is named in some map; it does not prove a map is right. Maps are confirmed by review, and each map's "Checked against" line says which commit it describes.

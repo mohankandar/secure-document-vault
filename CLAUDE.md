@@ -53,6 +53,8 @@ The agreed UI changes are in the Lexavault project document `SDV-UI-Review-Findi
 
 Tasks and reports live in `docs/work/`. When the owner says "do the next SDV task", follow `docs/work/README.md`.
 
+**Work from the maps** (owner, 2026-12-06). Before starting a task, read `docs/architecture/README.md` and the map of each area the task touches. Work from the map; open the code (or other docs) only for the lines you change, or when the map leaves a doubt. Every change to the code updates its map in the same change, and a map found wrong is corrected in the same change.
+
 ## Environment (Windows)
 
 | Task | Command (from the repository root) |
