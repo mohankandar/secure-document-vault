@@ -95,7 +95,7 @@ class ActiveSeatsPostgresTest {
         for (String hash : db.queryForList("select person_hash from usage_active_seats where tenant_id in (?, ?)", String.class, A, B)) {
             for (String person : List.of("dana", "jonas", "priya")) assertFalse(hash.contains(person));
         }
-        assertEquals(3, one.shared().deleteBefore(T0.plus(Duration.ofMinutes(19))));
+        assertEquals(2, one.shared().deleteBefore(T0.plus(Duration.ofMinutes(19))), "dana and priya; jonas was seen again at 20 minutes");
         assertEquals(1, db.queryForObject("select count(*) from usage_active_seats where tenant_id in (?, ?)", Integer.class, A, B));
         db.update("delete from usage_active_seats where tenant_id in (?, ?)", A, B);
     }
