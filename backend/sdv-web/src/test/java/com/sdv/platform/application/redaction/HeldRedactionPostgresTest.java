@@ -217,7 +217,15 @@ class HeldRedactionPostgresTest {
         // Task 0091: the version rose by one, in the switch; the database never lets it fall.
         assertEquals("2", one("select object_version::text from document_crypto_metadata where document_id='" + FREE + "'"));
         assertThrows(RuntimeException.class, () -> sql("update document_crypto_metadata set object_version=1 where document_id='" + FREE + "'"));
+        // Task 0107 item 1: who, when, why and where are kept for good, not in the audit; the history refuses changes.
+        assertEquals("Ordinary correction|stan|1", one("select reason || '|' || actor_id || '|' || jsonb_array_length(regions_json) from document_redaction_history where document_id='" + FREE + "'"));
+        assertEquals(free.operationId().toString(), one("select safe_details->>'operationId' from audit_events where action='DOCUMENT_PERMANENTLY_REDACTED' and target_id='" + FREE + "'"));
+        assertEquals("1", one("select count(*) from document_redaction_history where operation_id='" + free.operationId() + "' and access_request_id is null"));
+        assertThrows(RuntimeException.class, () -> sql("update document_redaction_history set reason='changed' where document_id='" + FREE + "'"));
+        assertThrows(RuntimeException.class, () -> sql("delete from document_redaction_history where document_id='" + FREE + "'"), "kept while the document is");
+        assertThrows(RuntimeException.class, () -> sql("truncate document_redaction_history"));
         assertEquals("AVAILABLE", ask(FREE, "Once more").status());
+        assertEquals("2", one("select count(*) from document_redaction_history where document_id='" + FREE + "'"));
         assertEquals("3", one("select object_version::text from document_crypto_metadata where document_id='" + FREE + "'"));
         // An earlier version's ciphertext with its key, in place of the current one: a failed check.
         bound.put("put back", StreamingCryptoPort.Binding.document(T, FREE, 2));
@@ -246,6 +254,7 @@ class HeldRedactionPostgresTest {
         assertFalse(files.containsKey("original-" + HELD));
         assertNotEquals("key-" + HELD, one("select protected_data_key_reference from sealed_originals where document_id='" + HELD + "'"));
         assertEquals("0", one("select count(*) from audit_events where tenant_id='" + T + "' and safe_details::text like '%4711%'"), "no reason in the audit");
+        assertEquals("Secret reason 4711", one("select reason from document_redaction_history where document_id='" + HELD + "' and access_request_id='" + again.accessRequestId() + "'"));
         assertEquals("1", one("select count(*) from audit_events where tenant_id='" + T + "' and action='DOCUMENT_PERMANENTLY_REDACTED' and target_id='" + HELD + "' and actor_id='stan' and safe_details->>'sealedOriginalId' is not null"));
 
         // 3. Only a Restricted Steward opens it, by an opening of its own.
@@ -324,7 +333,9 @@ class HeldRedactionPostgresTest {
         assertTrue(files.containsKey("original-" + RACE));
         assertEquals("0", one("select count(*) from sealed_originals where document_id='" + RACE + "'"));
         assertEquals("original-" + RACE, key(RACE));
+        assertEquals("0", one("select count(*) from document_redaction_history where document_id='" + RACE + "'"), "a failed redaction keeps no history");
         assertEquals("AVAILABLE", ask(RACE, "Interrupted").status(), "the same request goes on");
+        assertEquals("1", one("select count(*) from document_redaction_history where document_id='" + RACE + "' and reason='Interrupted'"));
         String raceSealed = one("select object_key from sealed_originals where document_id='" + RACE + "'");
         assertTrue(files.containsKey(raceSealed));
         assertFalse(files.containsKey("original-" + RACE));
@@ -340,5 +351,12 @@ class HeldRedactionPostgresTest {
         assertThrows(RuntimeException.class, () -> sql("update sealed_originals set state='SEALED' where sealed_id='" + sealedId + "'"));
         assertThrows(RuntimeException.class, () -> sql("update held_redactions set state='APPLIED' where request_id='" + late + "'"));
         assertThrows(RuntimeException.class, () -> sql("update access_requests set requested_level='STANDARD' where request_id='" + late + "'"));
+
+        // 8. Task 0107 item 1: erasing the document (through the erase log) removes its redaction history with it.
+        sql("update documents set status='RETENTION_DELETING', retention_delete_started_at=now() where document_id='" + FREE + "'");
+        erase.port.document(T, FREE, UUID.randomUUID());
+        assertEquals("EXPIRED_DELETED", one("select status from documents where document_id='" + FREE + "'"));
+        assertEquals("0", one("select count(*) from document_redaction_history where document_id='" + FREE + "'"));
+        assertEquals("1", one("select count(*) from document_redaction_history where document_id='" + RACE + "'"), "other documents keep theirs");
     }
 }
