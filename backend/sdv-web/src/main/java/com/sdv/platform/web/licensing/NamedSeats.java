@@ -53,6 +53,17 @@ public class NamedSeats {
                 fingerprints.ofAll(customer, version, inputs).stream().map(f -> new Object[]{entity, month.toString(), f.text()}).toList());
     }
 
+    /**
+     * Task 0108: the keyed hashes of subjects under a context, in the order given (as {@code add}, the oldest usable key
+     * version, two calls of the key service however many). Also used by {@link ActiveSeats}.
+     */
+    List<String> keyed(String context, List<String> subjects) {
+        if (subjects.isEmpty()) return List.of();
+        int version = Collections.min(fingerprints.usableVersions(customer));
+        return fingerprints.ofAll(customer, version, subjects.stream().map(s -> new Fingerprinter.Input(context, sha256(s))).toList())
+                .stream().map(Fingerprinter.Fingerprint::text).toList();
+    }
+
     int count(UUID entity, YearMonth month) {
         Integer n = db.queryForObject("select count(*) from usage_named_seats where tenant_id = ? and month = ?", Integer.class, entity, month.toString());
         return n == null ? 0 : n;

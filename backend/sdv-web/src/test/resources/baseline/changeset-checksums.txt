@@ -51,3 +51,4 @@
 051-role-holders sdv 9:ce50a25fe96b11f62c9bd486a1a963bf
 052-first-start-attempts sdv 9:97194ce828b33f859432efc005d937eb
 053-redaction-history sdv 9:ce6a1bc0c82216e3d23ee4a6c2d4161b
+054-usage-active-seats sdv 9:c76e50897c0e2ae4e7ddc5dcd7ecf7e4

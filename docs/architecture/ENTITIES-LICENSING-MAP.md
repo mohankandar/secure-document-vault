@@ -44,6 +44,7 @@ Screens (frontend):
 | Exports the usage file for the vendor (finished months since the last file; numbers only) | LicenceController.export (`CONFIGURE_TENANT_AUTH`); WEB/licensing/UsageExports.export; `Licence.tsx` UsageFile | POST `/api/v1/admin/licence/usage-export?startAgain=` | `usage_export_anchor` (table locked exclusively), `audit_events` (last `USAGE_EXPORTED` read), ledger | `USAGE_EXPORTED` (`anchor`, `startedAgain`) |
 | Stops new documents while the licence does not allow intake | WEB/licensing/LicenceGate (interceptor on `/api/v1/ingestion/**`, methods marked `@LicensedIntake` in `DocumentIntakeController` and `SubmissionController`); IntakeStopped; answer 503 in `ErrorReplies` | intake addresses | – | – |
 | Counts people for the seat counts (in memory): active in last 15 minutes (daily peak); steward or admin roles this month | WEB/licensing/SeatMeter (interceptor on `/api/**`) | all `/api/**` | – | – |
+| Shares who was active lately with every Vero of the database and counts concurrent seats across instances, each person once (task 0108); the day's peak is the highest of this Vero's own peak, the people active now across instances and what was written today | WEB/licensing/ActiveSeats (record, count, deleteBefore); UsageJob.shareActive, acrossInstances, combined | – | `usage_active_seats` | – |
 | Stores this month's named seats as keyed hashes (HMAC with the customer's key in the key service), current and previous month only | WEB/licensing/NamedSeats | – | `usage_named_seats` | – |
 | Writes usage into the licence ledger: storage once a day (whole GB, rounded up), seats when a count grew; on stop too | WEB/licensing/UsageJob.run (scheduled), writeNamed (`@PreDestroy`) | – | `documents` (sum of `content_size_bytes`, `status = 'AVAILABLE'`), `usage_named_seats`, ledger | – |
 | Keeps the licence out of the overall health address (it is one of the checks instead) | WEB/licensing/LicensingWebConfiguration.licenceNotInTheOverallHealth | `/actuator/health` | – | – |
@@ -94,7 +95,7 @@ Screens (frontend):
 
 ## Tests
 
-Backend: `FirstStartTest`, `FirstStartControllerTest`, `FirstStartLockPostgresTest`, `EntityEndpointsTest`, `EntityChoiceFilterTest`, `ActiveTenantCacheTest`, `PlatformIdentityPostgresTest`, `LicensingTest` (licence states, intake gate, seats, ledger), `NamedSeatsPostgresTest`, `UsageExportPostgresTest`, `IngestionContractTest`, `IntakeCodesTest`.
+Backend: `ActiveSeatsPostgresTest` and `UsageSeatPeakTest` (task 0108, seats across instances), `FirstStartTest`, `FirstStartControllerTest`, `FirstStartLockPostgresTest`, `EntityEndpointsTest`, `EntityChoiceFilterTest`, `ActiveTenantCacheTest`, `PlatformIdentityPostgresTest`, `LicensingTest` (licence states, intake gate, seats, ledger), `NamedSeatsPostgresTest`, `UsageExportPostgresTest`, `IngestionContractTest`, `IntakeCodesTest`.
 
 Frontend: `frontend/sdv-ui/src/r7/firstStartWords.test.ts`, `frontend/sdv-ui/src/r7/licenceWords.test.ts`.
 
@@ -110,6 +111,7 @@ Frontend: `frontend/sdv-ui/src/r7/firstStartWords.test.ts`, `frontend/sdv-ui/src
 `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicensedIntake.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicensingWebConfiguration.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/NamedSeats.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/ActiveSeats.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/SeatMeter.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/UsageExports.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/UsageJob.java`
@@ -137,7 +139,7 @@ Frontend: `frontend/sdv-ui/src/r7/firstStartWords.test.ts`, `frontend/sdv-ui/src
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceController.java:59` | defect | The licence view checks IT Admin with the static `RoleCapabilities.has` instead of `AuthorizationService`, and a refused person is audited as missing `VIEW_RESTRICTIONS`, which hides the real rule ("IT Admin or Business Admin"). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceController.java:33` | missing test | No test class references `LicenceController` (`GET /api/v1/admin/licence`, `POST …/usage-export` role checks are untested at the controller). |
 | `frontend/sdv-ui/src/r7/Licence.tsx:56` | defect | The saved usage file is named after the current month (`vero-usage-YYYY-MM.json`), ignoring the server's `Content-Disposition` name `vero-usage-<from>-to-<to>.json`, although the file holds earlier finished months. |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/SeatMeter.java:35` | defect | Concurrent-seat counts live in each Vero process's memory and `UsageJob` writes each process's own daily peak, so with several Vero instances on one database the concurrent seats are under-counted (named seats are shared through `usage_named_seats`). |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/SeatMeter.java:35` | fixed | **Fixed in task 0108 item 1:** `ActiveSeats` and `usage_active_seats` (changeset 054) count across instances; without a key service each Vero still counts its own. Was: Concurrent-seat counts live in each Vero process's memory and `UsageJob` writes each process's own daily peak, so with several Vero instances on one database the concurrent seats are under-counted (named seats are shared through `usage_named_seats`). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/UsageExports.java:29` | doc-code gap | The comment says anchor rows "are only added", but line 76 deletes all of them on "start again". |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/security/PlatformIdentityConfiguration.java:209` | doc-code gap | Comment "Licensing is not on: nothing is ever counted" is stale (licensing is on); `NO_USAGE` now serves only `readOnlyLicence`, used by `DemoStep`. |
 | `backend/sdv-domain/src/main/java/com/sdv/platform/domain/tenant/TenantGuardrails.java:13` | duplicate | `defaults()` repeats the column defaults of `001-foundation-core.sql:9-15` and is used only by tests, so the two can drift. |
