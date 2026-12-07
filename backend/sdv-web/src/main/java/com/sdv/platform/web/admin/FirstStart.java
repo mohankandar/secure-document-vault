@@ -72,6 +72,7 @@ public final class FirstStart {
         List<Refused> takeAll();
     }
 
+    private final java.util.function.Predicate<String> unfinished;
     private final BooleanSupplier anyEntityActive;
     private final Supplier<Licence> stored;
     private final BiFunction<byte[], String, Licence> verify;
@@ -90,6 +91,19 @@ public final class FirstStart {
     public FirstStart(BooleanSupplier anyEntityActive, Supplier<Licence> stored, BiFunction<byte[], String, Licence> verify,
                       SlotActivation activation, TenantRepository tenants, AuditEventPort audit, Lock lock, Clock clock,
                       Attempts attempts, org.springframework.transaction.support.TransactionOperations transactions) {
+        this(anyEntityActive, stored, verify, activation, tenants, audit, lock, clock, attempts, transactions, slot -> false);
+    }
+
+    /**
+     * Task 0107: {@code unfinished} says whether a slot is ACTIVE in identity but Vero's part (its entity row and the
+     * audit) is missing, because something failed after platform-core's activation had committed. Then a retry of that
+     * slot by an allowed person completes Vero's part instead of answering {@link Gone}.
+     */
+    public FirstStart(BooleanSupplier anyEntityActive, Supplier<Licence> stored, BiFunction<byte[], String, Licence> verify,
+                      SlotActivation activation, TenantRepository tenants, AuditEventPort audit, Lock lock, Clock clock,
+                      Attempts attempts, org.springframework.transaction.support.TransactionOperations transactions,
+                      java.util.function.Predicate<String> unfinished) {
+        this.unfinished = Objects.requireNonNull(unfinished);
         this.anyEntityActive = Objects.requireNonNull(anyEntityActive);
         this.stored = Objects.requireNonNull(stored);
         this.verify = Objects.requireNonNull(verify);
@@ -104,14 +118,20 @@ public final class FirstStart {
 
     /** The slots this person may activate first, or {@link Gone} once an entity is ACTIVE. */
     public List<String> open(Person person) {
-        if (anyEntityActive.getAsBoolean()) throw new Gone();
+        if (anyEntityActive.getAsBoolean()) {
+            List<String> left = person.itAdminSlots().stream().filter(unfinished).toList();
+            if (left.isEmpty()) throw new Gone();
+            return left;
+        }
         return List.copyOf(person.itAdminSlots());
     }
 
     public Activated activate(Person person, String slotId, String name, String licenceText) {
         return lock.exclusively(() -> {
-            if (anyEntityActive.getAsBoolean()) throw new Gone();
             String slot = slotId == null ? "" : slotId.trim();
+            // Task 0107: an entity is ACTIVE; only the completion of its own unfinished first start is still open.
+            boolean repair = anyEntityActive.getAsBoolean();
+            if (repair && !(EntityUuid.isSlotId(slot) && person.itAdminSlots().contains(slot) && unfinished.test(slot))) throw new Gone();
             if (!EntityUuid.isSlotId(slot) || !person.itAdminSlots().contains(slot)) {
                 throw refuse(person, EntityUuid.isSlotId(slot) ? slot : "-", "NOT_IT_ADMIN",
                         new CodedRefusal.Forbidden(SdvErrorCode.ENT_002, "Only an IT Admin of " + (EntityUuid.isSlotId(slot) ? slot : "this slot")
@@ -124,23 +144,24 @@ public final class FirstStart {
                         "first start: licence " + problem));
             }
             ActivationOutcome outcome = activation.activate(slot, name, person.subject());
-            if (outcome.refused()) {
+            if (outcome.refused() && !(repair && outcome.result() == ActivationOutcome.Result.ALREADY_ACTIVATED)) {
                 throw refuse(person, slot, outcome.result().name(), new CodedRefusal.Conflict(SdvErrorCode.ENT_001, outcome.message(),
                         "first start refused: " + outcome.result()));
             }
             UUID entity = EntityUuid.fromSlotId(slot);
             String stored = outcome.entity() != null && outcome.entity().displayName() != null
                     ? outcome.entity().displayName() : SlotActivation.cleanName(name).orElse(slot);
-            tenants.createEntity(entity, slot.toLowerCase(Locale.ROOT), stored);
             Instant now = clock.instant();
+            // Task 0107: Vero's part is all or nothing: the entity row, the kept refusals and ENTITY_ACTIVATED together.
             transactions.executeWithoutResult(status -> {
+            tenants.createEntity(entity, slot.toLowerCase(Locale.ROOT), stored);
             for (Refused r : attempts.takeAll()) {
                 audit.append(new AuditEvent(UUID.randomUUID(), entity, "USER", r.subject(), REFUSED_ACTION, "ENTITY", r.slotId(), r.at(),
                         null, AuditOutcome.DENIED, "{\"slotId\":\"" + r.slotId() + "\",\"code\":\"" + r.code() + "\"}", r.displayName()));
             }
             audit.append(new AuditEvent(UUID.randomUUID(), entity, "USER", person.subject(), EntityActivationController.ACTION, "ENTITY", slot,
                     now, org.slf4j.MDC.get("correlationId"), AuditOutcome.SUCCESS,
-                    "{\"slotId\":\"" + slot + "\",\"firstStart\":true}", person.displayName()));
+                    "{\"slotId\":\"" + slot + "\",\"firstStart\":true" + (repair ? ",\"completed\":true" : "") + "}", person.displayName()));
             });
             return new Activated(entity, slot, stored);
         });
