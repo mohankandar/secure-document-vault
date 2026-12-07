@@ -708,7 +708,8 @@ public class DocumentIntakeService {
         try {
             provider.delete(tenantId, volume, objectKey);
         } catch (Exception ignored) {
-            // The receipt still fails closed. Later operational reconciliation owns rare orphan cleanup.
+            // The receipt still fails closed. A file left behind is removed by the daily clean-up (task 0108:
+            // LeftoverFilesJob, once no row names it and it is older than sdv.storage.leftovers.min-age-hours).
         }
     }
 

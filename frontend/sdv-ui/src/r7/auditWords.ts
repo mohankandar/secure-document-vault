@@ -115,6 +115,7 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   INGESTION_SOURCE_UPDATED: (w) => `${w} changed a sending system`,
   STORAGE_VOLUME_CREATED: (w) => `${w} added a storage volume`,
   STORAGE_VOLUME_UPDATED: (w) => `${w} changed a storage volume`,
+  STORAGE_LEFTOVERS_REMOVED: (w, _f, d) => `${w} cleaned up a storage volume: ${Number(d.partFiles ?? 0)} unfinished and ${Number(d.orphanFiles ?? 0)} unused files removed${Number(d.failed ?? 0) > 0 ? `, ${Number(d.failed)} not done` : ''}`,
   STORAGE_FOLDER_CHECKED: (w, _f, d) => (d.writable === false ? `${w} checked a folder for a new volume; Vero couldn't write there` : `${w} checked a folder for a new volume`),
   ENTITY_ACTIVATED: (w) => `${w} activated this entity`,
   ENTITY_SWITCHED: (w) => `${w} switched to this entity`,
