@@ -4,6 +4,8 @@ Checked against `772ddd6`.
 
 Read this map before changing this area; update it in the same change.
 
+**The requirement this map follows: [`docs/product/ROLES-AND-ACCESS.md`](../product/ROLES-AND-ACCESS.md)** (owner decisions of 2026-12-07, task 0109). Where they differ, the code is not yet changed (task 0110); this map describes the code. That document's section 7 lists every difference.
+
 ## What it is for
 
 Vero decides who may do what. A person signs in through the customer's login system (OIDC). Vero reads the person's groups and turns them into Vero roles for one entity, using the grants that setup loaded. Each role gives a fixed set of actions (capabilities). A Business Admin can switch a few document actions on or off for Business Users and Document Stewards. Some roles may never be held together; Vero withholds them, records the conflict, and tells the Business Admins. Sending systems sign in with their own client token and are bound to one entity and one sending system.
