@@ -224,6 +224,11 @@ class HeldRedactionPostgresTest {
         assertThrows(RuntimeException.class, () -> sql("update document_redaction_history set reason='changed' where document_id='" + FREE + "'"));
         assertThrows(RuntimeException.class, () -> sql("delete from document_redaction_history where document_id='" + FREE + "'"), "kept while the document is");
         assertThrows(RuntimeException.class, () -> sql("truncate document_redaction_history"));
+        // The record's document list says which documents were corrected (it read the deleted pending row before).
+        Map<UUID, Boolean> redactedFlags = new java.util.HashMap<>();
+        for (var d : records.findAvailableDocuments(T, S, List.of(SUB))) redactedFlags.put(d.documentId(), d.redacted());
+        assertEquals(Boolean.TRUE, redactedFlags.get(FREE), "the corrected document is marked redacted");
+        assertEquals(Boolean.FALSE, redactedFlags.get(RACE), "an uncorrected document is not");
         assertEquals("AVAILABLE", ask(FREE, "Once more").status());
         assertEquals("2", one("select count(*) from document_redaction_history where document_id='" + FREE + "'"));
         assertEquals("3", one("select object_version::text from document_crypto_metadata where document_id='" + FREE + "'"));

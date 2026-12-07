@@ -283,7 +283,7 @@ Live tables after 053: 39. Dropped along the way: 9 (listed at the end).
   - `created_at`.
 - **Indexes:** `idx_document_redaction_operations_created`, `idx_document_redaction_recovery_due`.
 - **Writes:** `JdbcDocumentRedactionRepository`: insert, recovery claims, and delete when the redaction finishes. `JdbcEraseRepository` deletes it on erase.
-- **Reads:** `JdbcDocumentRedactionRepository`, `JdbcBusinessRecordRepository`, `JdbcOperationalRepository`.
+- **Reads:** `JdbcDocumentRedactionRepository`, `JdbcOperationalRepository` (stuck `REDACTION_PROCESSING` documents).
 - **Retention/erase:** Deleted when the redaction completes or the content is erased. When it completes, `CorrectiveRedactionService.finalizeTransaction` first copies the reason, regions, who and when into `document_redaction_history` in the same transaction.
 
 ### `tenant_role_capability_overrides`
@@ -712,7 +712,7 @@ Live tables after 053: 39. Dropped along the way: 9 (listed at the end).
   - `trg_document_redaction_history_kept` (before delete) calls `sdv_redaction_history_kept()`. It raises `SDV-AUD-017` unless the document's status is `EXPIRED_DELETED`.
   - `update, delete, truncate` are revoked from `public`. The app user keeps them through the install's default privileges; the triggers refuse what is not allowed.
 - **Writes:** `JdbcDocumentRedactionRepository.insertHistory` (caller `CorrectiveRedactionService.finalizeTransaction`). `JdbcEraseRepository.eraseContent` deletes the document's rows after marking it `EXPIRED_DELETED`.
-- **Reads:** None in code yet. No screen shows a redaction's reason; it is there for support and audits (`psql`).
+- **Reads:** `JdbcBusinessRecordRepository.findAvailableDocuments`: the record's document list marks a document "redacted" when it has a history row (task 0107; it read the pending row before, which is deleted on success, so the mark never showed). No screen shows a redaction's reason; it is there for support and audits (`psql`).
 - **Retention/erase:** Kept as long as the document's content; removed when the content is erased.
 
 ### Dropped tables (no code found)

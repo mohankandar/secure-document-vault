@@ -356,10 +356,10 @@ public class JdbcBusinessRecordRepository implements BusinessRecordRepository {
         return jdbc.query("""
                 select d.document_id, d.submission_id, d.source_document_id, d.original_filename,
                        d.ingested_at, d.available_at, d.expires_at, d.page_count, d.sensitivity_level,
-                       -- Redacted: the current content is the result of a finished correction.
-                       exists (select 1 from document_redaction_operations r
-                                where r.tenant_id=d.tenant_id and r.document_id=d.document_id
-                                  and r.new_content_sha256=d.content_sha256) as redacted
+                       -- Redacted: a permanent correction finished (task 0107: the pending row this read before is
+                       -- deleted when the correction finishes, so the flag never showed; the history row is kept).
+                       exists (select 1 from document_redaction_history h
+                                where h.tenant_id=d.tenant_id and h.document_id=d.document_id) as redacted
                   from documents d
                  where d.tenant_id=:tenantId
                    and d.source_id=:sourceId
