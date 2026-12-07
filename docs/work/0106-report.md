@@ -45,6 +45,12 @@ All 37 controller classes in `backend/sdv-web/src/main/java` were read; each end
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/NotificationsController.java:268` | doc-code gap | Notification settings are guarded by a fixed role, not a capability, so the role and capability table in `SECURITY-MAP.md` does not decide them and a Business Admin override cannot change them. |
 | `docs/work/0105-report.md` (Decisions taken) | defect (doc) | It says to stop the owner test's Vero with `Stop-SDV-Local.ps1`, which doesn't stop it (it uses other process records). The correct step is in QUEUE.md and the handoff: `kill $(lsof -ti tcp:8280 -sTCP:LISTEN)`. |
 
+## Addendum (queue row 27g2, owner 2026-12-06)
+
+PR #91 was merged before the addendum arrived, so it went in a small PR of its own (`docs/maps-purpose`):
+- `docs/architecture/README.md` now opens with **Purpose and audience**. The maps are working documents for development that save tokens; a coding session works from the map and opens code only for the lines it changes or doubts. Each map must be complete enough to work from: every rule, limit, state, transaction boundary, audit event and error code with file:line. The audience is AI coding sessions and technically advanced team members. Code changes update their map in the same change, and a wrong map is corrected in the same change.
+- `CLAUDE.md`, "Work routine": the same rule, read before starting a task.
+
 ## Checks run
 
 - `pwsh ./scripts/Test-SDV-MapCoverage.ps1`: 440 of 440 files mapped.
