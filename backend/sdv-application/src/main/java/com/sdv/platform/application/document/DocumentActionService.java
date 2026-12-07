@@ -68,11 +68,13 @@ public class DocumentActionService {
         if (tag.length() > MAX_TAG_LENGTH) {
             throw new CodedRefusal.BadRequest(SdvErrorCode.DOC_010, "Tag exceeds " + MAX_TAG_LENGTH + " characters.");
         }
-        DocumentTagRepository.DocumentTag created = tags.add(tenantId, documentId, tag, actorId, clock.instant());
+        DocumentTagRepository.Added created = tags.add(tenantId, documentId, tag, actorId, clock.instant());
+        // Task 0107 (#11): the document already had this tag: nothing changed, so no event.
+        if (!created.added()) return created.tag();
         audit.append(new AuditEvent(UUID.randomUUID(), tenantId, "USER", actorId,
                 "DOCUMENT_TAG_ADDED", "DOCUMENT", document.documentId().toString(), clock.instant(), correlationId,
                 AuditOutcome.SUCCESS, "{\"tagAdded\":true}"));
-        return created;
+        return created.tag();
     }
 
     public List<DocumentCommentRepository.DocumentComment> comments(UUID tenantId, UUID documentId, Clearance clearance,
