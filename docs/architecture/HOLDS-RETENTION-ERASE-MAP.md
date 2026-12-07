@@ -1,6 +1,6 @@
 # Legal holds, retention and erase map
 
-Checked against `c9ce280`.
+Checked against `772ddd6`.
 
 Read this map before changing this area; update it in the same change.
 
@@ -79,6 +79,7 @@ Both screens are mounted in `frontend/sdv-ui/src/r7/Governance.tsx`.
 | Only `CONFIGURE_RETENTION` may read or change the keeping rule | `RetentionPolicyController.requireRetentionAdmin` |
 | The "Set by" name is kept only when 1 to 300 characters | `RetentionPolicyService.displayName` |
 | Screen only: at most 36,500 days, a reason and the "approved" tick are required, and a rule changed meanwhile is refused | `KeepingDocuments.tsx` (`MAX_DAYS`, `ready`, `activate`) |
+| **Retention maximum, three layers as they are now:** the screen refuses more than 36,500 days (`KeepingDocuments.tsx`, `MAX_DAYS = 36500`); the guide says "at most 36,500 days" (`docs/guides/business-admin-guide.md:52`); the server only checks the days are positive (`RetentionPolicyService`; `RetentionPolicyController` and the changesets add no maximum). So the API accepts any positive number of days. **Known gap, fix queued.** | `KeepingDocuments.tsx`, `RetentionPolicyService.update` |
 | Cleanup time must be `HH:mm`; a bad cron, or the old `sdv.retention.initial-delay-ms` / `sweep-delay-ms` still set, stops the start with `SDV-SYS-009` | `RetentionSchedule` |
 
 ## Settings

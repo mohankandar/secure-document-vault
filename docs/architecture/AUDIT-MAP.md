@@ -1,12 +1,12 @@
 # Audit trail map
 
-Checked against `c9ce280`.
+Checked against `772ddd6`.
 
 Read this map before changing this area; update it in the same change.
 
 ## What it is for
 
-Vero writes down who did what, when, and with what result, every time someone opens, prints, downloads, changes or is refused something. These records (the audit trail) can never be changed or removed. IT can read and filter the trail as plain sentences and export it as a spreadsheet file. A Business Admin or IT Admin can make a "sealed audit report" for a period: a file with a fingerprint, to hand to an auditor, which anyone can later check has not been changed.
+Vero writes down who did what, when, and with what result, every time someone opens, prints, downloads, changes or is refused something. The application can add these records (the audit trail) but not change or remove them; the database owner can, outside the application (see Rules and limits). IT can read and filter the trail as plain sentences and export it as a spreadsheet file. A Business Admin or IT Admin can make a "sealed audit report" for a period: a file with a fingerprint, to hand to an auditor, which anyone can later check has not been changed.
 
 ## Who uses it
 
@@ -44,7 +44,7 @@ Screens:
 | Download the sealed CSV exactly as generated | `SealedAuditReportService.csv`; `AuditReportController.csv` (headers `X-SDV-Export-Rows`, `-Reference`, `-Fingerprint`) | `GET /api/v1/audit-reports/{reportId}/csv` | `audit_reports` | `AUDIT_REPORT_DOWNLOADED` (format `CSV`) |
 | Download a PDF made from the sealed CSV (A4 landscape, stamp and fingerprint on page one, page footers) | `SealedAuditReportService.pdf`, `SealedAuditPdf.write`; `AuditReportController.pdf` | `GET /api/v1/audit-reports/{reportId}/pdf` | `audit_reports` | `AUDIT_REPORT_DOWNLOADED` (format `PDF`) |
 | Verify a file: the browser works out the CSV's SHA-256 (the file is not sent), or a fingerprint is pasted; Vero says if a report of this entity has it | `auditReportWords.ts` › `sha256Hex`, `pastedFingerprint`; `AuditReports.tsx` › `Verify`; `SealedAuditReportService.verify`; `JdbcAuditReportRepository.findByFingerprint` | `POST /api/v1/audit-reports/verify` | `audit_reports` | `AUDIT_REPORT_VERIFIED` (details: `fingerprint`, `matches`, `reportId`), written whether it matches or not |
-| Keep the audit and the register append-only: the database refuses UPDATE, DELETE and TRUNCATE for everyone | changeset `037-sealed-audit-append-only.sql` (`sdv_refuse_append_only_change`, triggers `trg_audit_events_*`, `trg_audit_reports_*`) | none | `audit_events`, `audit_reports` | none (database error `SDV-AUD-017`) |
+| Keep the audit and the register append-only for the application: triggers refuse UPDATE, DELETE and TRUNCATE; the tables' owner and a superuser can still drop or disable the triggers | changeset `037-sealed-audit-append-only.sql` (`sdv_refuse_append_only_change`, triggers `trg_audit_events_*`, `trg_audit_reports_*`) | none | `audit_events`, `audit_reports` | none (database error `SDV-AUD-017`) |
 | Record a refused capability | `AuthorizationService.require` (Roles map) | every guarded endpoint | `audit_events` | `AUTHORIZATION_DENIED` |
 
 ## Every audit action written by the backend
@@ -156,7 +156,7 @@ Actor types written: `USER` (a person), `SOURCE` (a sending system), `SYSTEM` (b
 
 | Rule | Enforced in |
 |---|---|
-| Audit rows and register rows are never updated, deleted or truncated (triggers raise `SDV-AUD-017`; non-owner roles keep only SELECT and INSERT) | `037-sealed-audit-append-only.sql` |
+| The rows of `audit_events` and `audit_reports` are append-only for the application: changeset `037-sealed-audit-append-only.sql` adds triggers that refuse UPDATE, DELETE and TRUNCATE (`SDV-AUD-017`) and revokes those rights from PUBLIC and from every other role that is not the tables' owner. The tables' owner (Vero's database user) and a database superuser can still drop or disable the triggers; that is outside the application and an operating assumption (restricted database administrator access, backups). Which actions are audited is a separate question: see "Every audit action written by the backend" | `037-sealed-audit-append-only.sql` |
 | A display name is added only when the event's actor is the person or sending system signed in for this request (same tenant and subject); background work and events about someone else get none; a failed sending-system lookup still writes the event without a name | `SessionNamedAuditEventPort.withName` |
 | The caller's reference is added as `callerReference` only when the details are a JSON object that does not already have one | `SessionNamedAuditEventPort.withCallerReference` |
 | A display name is stored trimmed and cut to 300 characters; blank becomes null | `JdbcFoundationRepository.auditParameters` |

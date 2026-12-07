@@ -1,15 +1,17 @@
 # Vero functionality maps
 
-Checked against `c9ce280`.
+Checked against `772ddd6`.
 
 **Rule: read the map before changing that area; update the map in the same change.** A fix or a new feature that leaves its map out of date is not finished. Run `pwsh ./scripts/Test-SDV-MapCoverage.ps1` after adding or moving a source file: every backend `.java` file under `src/main/java` and every non-test file under `frontend/sdv-ui/src` must be named in at least one map.
+
+The script proves only that every source file path is named in some map; it does not prove a map is right. Maps are confirmed by review, and each map's "Checked against" line says which commit it describes.
 
 ## What Vero is
 
 Vero (Secure Document Vault, SDV) keeps redacted documents that other systems send it.
 Authorised people search for records, open the documents and see who did what.
 Stewards can correct a document permanently (redaction), and administrators control holds, keeping periods and erasing.
-Every action is written to an audit trail that cannot be changed.
+The actions listed in [AUDIT-MAP.md](AUDIT-MAP.md) are written to an audit trail whose rows the application can add but not change or remove (see that map for what the database guarantees and what it doesn't).
 Vero runs for one or more entities (tenants), each under a licence.
 
 ## The maps
@@ -59,7 +61,7 @@ Module marker classes: `backend/sdv-domain/src/main/java/com/sdv/platform/domain
 
 1. **Browser:** a screen in `frontend/sdv-ui/src/r7` (see [SCREENS-MAP.md](SCREENS-MAP.md)) calls the backend through `liveApi.ts` / `api.ts`.
 2. **Filters:** correlation id, request size limit, schema gate (refuses while the database schema is not ready), sign-in (browser session, enterprise token, or the local header in development) and the access rules in `sdv-security`.
-3. **Controller** in `sdv-web` (see [API-MAP.md](API-MAP.md)) checks the role or capability and calls a service.
+3. **Controller** in `sdv-web` (see [API-MAP.md](API-MAP.md)) checks who is asking and calls a service. The usual pattern for protected business and admin controllers is `SecurityContextFacade.requirePrincipal()` then `AuthorizationService.require(principal, Capability.X)`; sending systems use `requireIngestionSourcePrincipal()`. The controllers with their own checks are listed in [API-MAP.md](API-MAP.md), "How access is decided", step 5.
 4. **Service** in `sdv-application` applies the business rules (holds, sensitivity, restrictions, separation of duties).
 5. **Ports:** JDBC repositories in `sdv-persistence` (PostgreSQL, see [DATA-MAP.md](DATA-MAP.md)); storage volumes in `sdv-storage`; encryption keys in Vault's transit engine through platform-core crypto.
 6. **Audit:** the service or controller writes an audit event (see [AUDIT-MAP.md](AUDIT-MAP.md)); errors come back as coded replies (`SDV-…`, see [OPERATIONS-MAP.md](OPERATIONS-MAP.md)).
