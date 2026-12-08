@@ -14,6 +14,7 @@ import { anywhereProblem, identifierCriteria } from './quickSearchRules'
 import { NO_RANGE, effectiveSort, emptyApplied, filterCount, hasCriteria, recordCount, sortPage, type Applied, type SortKey } from './recordSearchRules'
 import { readingApplies, type DateReading } from './typedDates'
 import { useLiveMatches, type LivePick } from './LiveMatches'
+import { labelInSentence } from './liveMatchRules'
 import { AllFilters, RecordsFilterRow } from './RecordsFilters'
 import { ResultsHead, ResultsList, ResultsPager, isLoaded, type DocsState } from './RecordsResults'
 import { NeedsAttention, RecentlyViewed, ATTENTION_LIMIT, type Attention } from './RecordsStart'
@@ -27,7 +28,8 @@ import { readsOnly } from './readOnlyActions'
 
 const greetingFor = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening')
 const firstNameOf = (displayName?: string | null) => displayName?.trim().split(/\s+/)[0] || ''
-const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
+// Task 0119: field labels in a sentence keep their acronyms ("contract number", "member SSN").
+const lower = labelInSentence
 
 /** What to do with a record once the search that finds it has come back. */
 type Pending = { ref: string; then: 'panel' | 'docs'; /** the search count when it was asked; acts on a later search only */ after: number }
@@ -106,7 +108,9 @@ export function Records() {
   const candidates = useMemo(() => searchableSources(sources), [sources])
   const sourcesKnown = schemaStatus === 'live'
   const nothingToSearch = sourcesKnown && nothingToSearchIn(sources)
-  const activeSourceId = applied?.sourceId ?? sourceId
+  // Task 0119: the default as soon as the sending systems are known. The effect above sets `sourceId` one render later;
+  // an Enter in that render searched with an empty source, which the server refused (SDV-SYS-015).
+  const activeSourceId = applied?.sourceId ?? (sourceId || defaultSource(sources)?.id || '')
   const source = sources.find((s) => s.id === activeSourceId) ?? defaultSource(sources)
   const fields = useMemo(() => source?.fields.filter((f) => f.searchable) ?? [], [source])
   const sourceName = (id: string) => sources.find((s) => s.id === id)?.name ?? 'the sending system'

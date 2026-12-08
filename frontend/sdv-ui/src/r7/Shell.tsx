@@ -90,10 +90,11 @@ const LOCAL_ROLE_OPTIONS: { value: LocalPersona; label: string }[] = [
   { value: 'admin', label: 'Local Administrator (IT + Business admin)' },
 ]
 const switchLocalRole = (selected: LocalPersona) => {
-  const area = selected === 'business' || selected === 'steward' || selected === 'restricted' ? 'workspace' : selected === 'businessAdmin' || selected === 'admin' ? 'governance' : selected === 'tenantIt' ? 'tenant' : 'operations'
   setLocalTestPersona(selected)
-  // Reload discards previous persona's documents, cached queries, and pending component state.
-  window.history.replaceState(null, '', '#/' + area + '/' + (area === 'workspace' ? 'search' : area === 'governance' ? 'access' : area === 'tenant' ? 'storage' : 'overview'))
+  // Reload discards previous persona's documents, cached queries, and pending component state. Task 0119: without an
+  // address, so the new identity lands where a real sign-in lands (Records for search roles, else the role's own
+  // area; ShellInner), not on a fixed tab of the area the switch used to choose.
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
   window.location.reload()
 }
 
@@ -153,7 +154,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         <ul>
           {items.length === 0 && <li className="faint" style={{ padding: 16 }}>No matches</li>}
           {items.map((i, idx) => (
-            <li key={i.key}><button type="button" data-active={idx === active} onMouseEnter={() => setActive(idx)} onClick={() => run(idx)}>
+            <li key={i.key}><button type="button" data-active={idx === active} onMouseMove={(e) => { if ((e.movementX || e.movementY) && idx !== active) setActive(idx) }} onClick={() => run(idx)}>
               <span className="grow truncate">{i.label}</span><span className="faint" style={{ fontSize: 13 }}>{i.hint}</span>{idx === active && <CornerDownLeft size={14} aria-hidden />}
             </button></li>
           ))}

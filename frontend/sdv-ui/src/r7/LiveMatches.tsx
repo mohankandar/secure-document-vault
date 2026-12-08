@@ -110,10 +110,12 @@ export function useLiveMatches({ text, source, fields, recent, enabled, onPick }
   }
 
   const indexed = items.map((item, i) => ({ item, i }))
+  // Task 0119: the pointer highlights a row only when it really moves. A list opening under a still pointer made the
+  // browser report it as entering the row, which took the highlight off "Search everywhere", so Enter opened a record.
   const row = (i: number, body: ReactNode, className = '') => (
     <li key={i} id={optionId(i)} role="option" aria-selected={i === at} className={`qs-item ${className}`}
       // Keep the focus in the box: a click must not blur it before the pick.
-      onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => pick(i)}>
+      onMouseDown={(e) => e.preventDefault()} onMouseMove={(e) => { if ((e.movementX || e.movementY) && i !== at) setActive(i) }} onClick={() => pick(i)}>
       {body}
       {i === at && <span className="qs-enter" aria-hidden><CornerDownLeft size={13} />Enter</span>}
     </li>

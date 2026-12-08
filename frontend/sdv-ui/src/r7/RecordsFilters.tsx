@@ -57,7 +57,7 @@ const RANGE_WORDS = { received: { legend: 'Received', hint: 'When the submission
 function FieldInput({ f, value, onChange, autoFocus }: { f: Field; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <label className="v-field">
-      <span>{f.sensitive && <Lock size={12} aria-hidden className="rc-lock" />}{f.label}<span className="v-hint">{panelHint(f)}</span></span>
+      <span><span className="rc-field-name">{f.sensitive && <Lock size={12} aria-hidden className="rc-lock" />}{f.label}</span><span className="v-hint">{panelHint(f)}</span></span>
       <input className="v-input" type={f.type === 'DATE' ? 'date' : 'text'} value={value} autoComplete="off" spellCheck={false} data-autofocus={autoFocus ? '' : undefined}
         inputMode={f.normalizationRaw === 'DIGITS_ONLY' ? 'numeric' : undefined} placeholder={filterHint(f)} maxLength={FIELD_VALUE_MAX}
         onChange={(e) => onChange(e.target.value)} />
@@ -198,10 +198,11 @@ export function AllFilters({ sources, initial, onApply, onClose }: { sources: So
       </>}>
       <form id="rc-all-filters" className="rc-filters" onSubmit={(e) => { e.preventDefault(); apply() }} noValidate>
         <label className="v-field"><span>Source</span>
-          <select className="v-select" value={src.id} data-autofocus="" onChange={(e) => { setSrcId(e.target.value); setDraft({}); setTouched(false) }}>
+          {/* Task 0119: named "Source" only; a wrapping label would also read the chosen option and the hint. */}
+          <select className="v-select" value={src.id} data-autofocus="" aria-label="Source" aria-describedby="rc-all-filters-source-hint" onChange={(e) => { setSrcId(e.target.value); setDraft({}); setTouched(false) }}>
             {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <span className="faint rc-filters-hint">The fields below come from this source.</span>
+          <span id="rc-all-filters-source-hint" className="faint rc-filters-hint">The fields below come from this source.</span>
         </label>
         <div className="rc-filter-fields">
           {fields.map((f) => <FieldInput key={f.key} f={f} value={draft[f.key] ?? ''} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} />)}
