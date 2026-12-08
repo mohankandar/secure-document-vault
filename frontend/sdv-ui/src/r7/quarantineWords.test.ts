@@ -26,7 +26,8 @@ describe('plural and scope words', () => {
   })
   it('names how an incident started', () => {
     expect(scopeWords('FILTER')).toBe('By filter')
-    expect(scopeWords('DOCUMENT')).toBe('One by one')
+    // Task 0115: the board's words (was 'One by one', which read like the one-by-one releases).
+    expect(scopeWords('DOCUMENT')).toBe('Chosen documents')
   })
 })
 

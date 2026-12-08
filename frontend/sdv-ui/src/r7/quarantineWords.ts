@@ -21,7 +21,8 @@ export function levelsLine(standard: number, confidential: number, highlyConfide
   return shown.length ? shown.join(', ') : 'None'
 }
 
-export const scopeWords = (scope: 'DOCUMENT' | 'FILTER') => (scope === 'FILTER' ? 'By filter' : 'One by one')
+/** Task 0115 (board QuarantineV2): an incident of documents chosen one at a time reads "Chosen documents" (was "One by one"). */
+export const scopeWords = (scope: 'DOCUMENT' | 'FILTER') => (scope === 'FILTER' ? 'By filter' : 'Chosen documents')
 
 /** The review list: oldest received first; documents without a received date last; then by when they were quarantined. */
 export function oldestFirst(documents: QuarantinedDocument[]): QuarantinedDocument[] {

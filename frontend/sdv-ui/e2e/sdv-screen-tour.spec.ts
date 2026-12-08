@@ -2384,8 +2384,10 @@ test.describe('SDV role-based screen capture', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Quarantine' })).toBeVisible({ timeout: 15000 })
       await expect(page.getByRole('region', { name: 'Open incidents' })).toBeVisible({ timeout: 15000 })
       await capture(page, testInfo, 'quarantine-list')
-      await page.getByRole('button', { name: 'New incident' }).click()
-      const form = page.getByRole('region', { name: 'New incident' })
+      // Task 0115: tiles, the Open and Released groups; New incident by filter replaces the list until it is done.
+      await expect(page.getByRole('group', { name: 'Quarantine at a glance' })).toContainText('Documents held now')
+      await page.getByRole('button', { name: 'New incident by filter' }).click()
+      const form = page.getByRole('region', { name: 'New incident by filter' })
       await form.getByLabel('Received from').fill('2020-01-01')
       await form.getByLabel('Received to').fill(new Date().toISOString().slice(0, 10))
       await form.getByRole('combobox', { name: 'Sending system' }).selectOption({ label: 'Loan Origination System' })
@@ -2400,8 +2402,10 @@ test.describe('SDV role-based screen capture', () => {
       await capture(page, testInfo, 'quarantine-new-incident')
       await form.getByRole('button', { name: 'Quarantine 1 document' }).click()
 
-      // 2. The incident: the review list (oldest first, level shown), Open, Release, the whole-incident request.
+      // 2. The incident panel (task 0115: from the right, over the list): the review list (oldest first, level shown),
+      // Open, Release…, the one-by-one limit, the whole-incident request.
       const incident = page.getByRole('region', { name: `Incident ${name}` })
+      await expect(page.getByRole('dialog', { name })).toContainText('Releases one by one: up to 25 a day', { timeout: 15000 })
       await expect(incident).toBeVisible({ timeout: 15000 })
       const review = page.getByRole('table', { name: 'Quarantined documents' })
       await expect(review.locator('tbody tr')).toHaveCount(1)
@@ -2457,14 +2461,14 @@ test.describe('SDV role-based screen capture', () => {
       // 6. Daniel (Document steward): can open nothing in it, so the incident's name isn't shown to them (task 0071).
       await selectRole(page, 'Document Steward')
       await areaTab(page, 'Quarantine').click()
-      await expect(page.getByRole('region', { name: 'Open incidents' })).toContainText(/Open incidents · [0-9]/, { timeout: 15000 })
+      await expect(page.getByRole('group', { name: 'Quarantine at a glance' })).toContainText('Open incidents', { timeout: 15000 })
       await expect(page.getByText(name)).toHaveCount(0)
       await capture(page, testInfo, 'quarantine-steward-hidden-level')
 
       // 7. Dana asks to release the whole incident; Priya (Business admin) decides it on its own in For you.
       await selectRole(page, 'Restricted Steward')
       await areaTab(page, 'Quarantine').click()
-      await page.getByRole('region', { name: 'Open incidents' }).getByRole('button', { name: `Open incident ${name}` }).click()
+      await page.getByRole('region', { name: 'Open incidents' }).getByRole('button', { name }).click()
       await page.getByRole('button', { name: 'Request release of whole incident' }).click()
       const ask = page.getByRole('alertdialog', { name: 'Request release of the whole incident' })
       await ask.getByLabel('Why it can be released').fill('Tour check: review finished')
@@ -2521,15 +2525,16 @@ test.describe('SDV role-based screen capture', () => {
       await expect(dPanel.getByRole('button', { name: 'Quarantine a document' })).toHaveCount(0)
       await capture(page, testInfo, 'quarantine-from-record-panel')
       await areaTab(page, 'Quarantine').click()
-      await page.getByRole('region', { name: 'Open incidents' }).getByRole('button', { name: `Open incident ${name} (one document)` }).click()
+      await page.getByRole('region', { name: 'Open incidents' }).getByRole('button', { name: `${name} (one document)` }).click()
       await page.getByRole('table', { name: 'Quarantined documents' }).getByRole('button', { name: `Release ${TOUR_RECORD}` }).click()
       const rel = page.getByRole('alertdialog', { name: 'Release this document?' })
       await rel.getByLabel('Why it can be released').fill('Tour check: nothing exposed')
       await rel.getByRole('button', { name: 'Release document' }).click()
       await expect(page.getByRole('table', { name: 'Quarantined documents' })).toContainText('Released', { timeout: 15000 })
-      await page.getByRole('button', { name: 'All incidents' }).click()
-      await page.getByRole('button', { name: /Released incidents · \d+/ }).click()
-      await expect(page.getByRole('table', { name: 'Released incidents' })).toContainText(name)
+      // Task 0115: × closes the panel; the Released group (folded, the history) holds it.
+      await page.getByRole('dialog', { name: `${name} (one document)` }).getByRole('button', { name: 'Close' }).click()
+      await page.getByRole('button', { name: /Kept as history/ }).click()
+      await expect(page.getByRole('region', { name: 'Released incidents' })).toContainText(name)
       await capture(page, testInfo, 'quarantine-released')
     } finally {
       await releaseLeftover()
