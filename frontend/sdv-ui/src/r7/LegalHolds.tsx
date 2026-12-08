@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { useStore } from './store'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
-import { Callout, Dialog, fmtDate } from './ui'
+import { Callout, Dialog, SkeletonRows, fmtDate } from './ui'
 import { LevelBadge, refusalText } from './Sensitivity'
 import { HOLD_LIST_MAX, activeHolds, holdDocuments, holdReleaseRequests, placeHold, requestHoldRelease, type HoldDocument, type HoldReleaseWaiting, type LegalHold } from './liveApi'
+import { HOLD_REASON_MAX, HOLD_REASON_MIN, documentsToHold, heldCountWords, holdButtonWords, holdLabel, holdReady } from './adminRules'
 
 /**
- * Task 0030 (S9a part 2), board Sens-LegalHold. A Business admin puts every document of a contract on hold by its
- * number, with a reason; the screen says how many documents that covers, never which ones (no title, file name or
- * content: the server sends none). Holds in place are listed with Release; released holds stay in the audit.
- * Task 0071: a release is asked for with a reason and decided by another Business admin in For you.
- * The server holds one document at a time (task 0027), so a contract is held document by document; each refusal is
- * shown in the server's words with its code.
+ * Task 0030 (S9a part 2), board Sens-LegalHold; task 0116 (SPEC §9, board AdminOversight "Legal holds"). A Business admin
+ * puts the documents of a record on hold by its number, with a reason; the documents are listed by date and level only
+ * (no title, file name or content: the server sends none) and each can be left out. Holds in place are listed with
+ * Request release; released holds stay in the audit. Task 0071: a release is asked for with a reason and decided by
+ * another Business admin in For you. The server holds one document at a time (task 0027), so the chosen documents are
+ * held one by one; each refusal is shown in the catalog's words with its code.
  */
 
 const sameDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
@@ -26,6 +27,7 @@ export function LegalHolds() {
   const [number, setNumber] = useState('')
   const [reason, setReason] = useState('')
   const [found, setFound] = useState<{ number: string; documents: HoldDocument[] } | null>(null)
+  const [unticked, setUnticked] = useState<Set<string>>(new Set())
   const [looking, setLooking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -40,10 +42,10 @@ export function LegalHolds() {
     return () => { active = false }
   }, [reload])
 
-  // The documents of the contract, looked up as the number is typed (a short pause first).
+  // The documents of the record, looked up as the number is typed (a short pause first).
   useEffect(() => {
     const value = number.trim()
-    setFound(null); setProblem(null)
+    setFound(null); setProblem(null); setUnticked(new Set())
     if (!value) return
     let active = true
     const t = window.setTimeout(() => {
@@ -58,9 +60,10 @@ export function LegalHolds() {
   if (!can('MANAGE_LEGAL_HOLD')) return <Callout tone="warn" title="Only a Business admin manages legal holds" />
 
   const waitingFor = (h: LegalHold) => waiting.find((w) => w.holdId === h.holdId)
-  const toHold = found?.documents.filter((d) => !d.onHold) ?? []
-  const already = (found?.documents.length ?? 0) - toHold.length
-  const ready = !!found && toHold.length > 0 && reason.trim().length >= 3 && !busy
+  const toHold = found ? documentsToHold(found.documents, unticked) : []
+  const ready = holdReady(toHold.length, reason, busy)
+  const label = holdLabel(found?.documents ?? null, holds)
+  const tick = (id: string, on: boolean) => setUnticked((s) => { const next = new Set(s); if (on) next.delete(id); else next.add(id); return next })
 
   const place = async () => {
     if (!ready || !found) return
@@ -71,7 +74,7 @@ export function LegalHolds() {
       try { await placeHold(d.documentId, reason.trim()); placed += 1 } catch (e) { refused.push(refusalText(e)) }
     }
     setBusy(false)
-    if (placed) toast({ tone: 'ok', title: `Hold placed on ${placed} document${placed === 1 ? '' : 's'}`, detail: `Contract ${found.number}. The daily cleanup won't delete ${placed === 1 ? 'it' : 'them'}.` })
+    if (placed) toast({ tone: 'ok', title: `Hold placed on ${placed} document${placed === 1 ? '' : 's'}`, detail: `${label} ${found.number}. The daily cleanup won't delete ${placed === 1 ? 'it' : 'them'}.` })
     if (refused.length) setProblem(`${refused.length} document${refused.length === 1 ? ' was' : 's were'} not held: ${[...new Set(refused)].join(' ')}`)
     else { setNumber(''); setReason('') }
     setReload((x) => x + 1)
@@ -87,50 +90,69 @@ export function LegalHolds() {
   }
 
   return <>
-    <section className="v-panel hold-form" aria-label="Put a document on hold">
-      <span className="v-sec">Put a document on hold</span>
-      <form className="hold-fields" onSubmit={(e) => { e.preventDefault(); void place() }}>
-        <label className="v-field" style={{ width: 300 }}><span>Contract number</span>
+    <section className="v-panel adm-form" aria-label="Put a document on hold">
+      <h2 className="adm-card-h">Put a document on hold</h2>
+      <form className="adm-fields" onSubmit={(e) => { e.preventDefault(); void place() }}>
+        <label className="v-field adm-w-number"><span>{label}</span>
           <input className="v-input mono" value={number} maxLength={300} inputMode="numeric" onChange={(e) => setNumber(e.target.value)} /></label>
-        <label className="v-field" style={{ flex: 1, minWidth: 240 }}><span>Reason</span>
-          <input className="v-input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="For example: Litigation, case 26-CV-0412" /></label>
-        <button type="submit" className="v-btn primary" disabled={!ready}>{busy && !releasing ? 'Placing…' : 'Place hold'}</button>
+        <label className="v-field grow"><span>Reason</span>
+          <input className="v-input" value={reason} maxLength={HOLD_REASON_MAX} onChange={(e) => setReason(e.target.value)} placeholder="For example: Litigation, case 26-CV-0412" /></label>
       </form>
-      {looking && <p className="faint">Looking for the contract…</p>}
+      {looking && <p className="faint adm-small" role="status">Looking for the record…</p>}
       {found && !looking && (found.documents.length === 0
-        ? <div className="hold-found warn" role="status"><AlertTriangle size={16} aria-hidden /><span>No documents have contract number <span className="mono">{found.number}</span></span></div>
-        : <div className="hold-found" role="status"><Check size={16} strokeWidth={2.2} aria-hidden />
-          <span>{toHold.length === 0 ? <>All {found.documents.length} documents on contract <span className="mono">{found.number}</span> are already on hold</>
-            : <>{toHold.length} document{toHold.length === 1 ? '' : 's'} on contract <span className="mono">{found.number}</span> will be held{already ? ` (${already} already on hold)` : ''}</>}</span>
-          <span className="faint" style={{ marginLeft: 'auto' }}>You won&apos;t see their titles or contents</span></div>)}
+        ? <div className="adm-found warn" role="status"><AlertTriangle size={16} aria-hidden /><span>No documents have {label.toLowerCase()} <span className="mono">{found.number}</span></span></div>
+        : <HoldChoice found={found} unticked={unticked} busy={busy} onTick={tick} />)}
       {problem && <Callout tone="warn" title="Not done">{problem}</Callout>}
+      <div className="adm-actions">
+        {reason.trim().length > 0 && reason.trim().length < HOLD_REASON_MIN && <span className="faint grow">A reason of at least {HOLD_REASON_MIN} characters.</span>}
+        <button type="button" className="v-btn primary" disabled={!ready} onClick={() => void place()}>{busy && !releasing ? 'Placing…' : holdButtonWords(toHold.length)}</button>
+      </div>
     </section>
 
     {error && !holds ? <FailureNotice failure={error} loadTitle="Legal holds didn't load" onRetry={() => setReload((x) => x + 1)} />
-      : <section className="v-panel flush" aria-label="On hold now">
-        <header className="hold-head"><h2>On hold now · {holds ? (holds.length >= HOLD_LIST_MAX ? `${HOLD_LIST_MAX} or more` : holds.length) : '…'}</h2><span className="faint" style={{ fontSize: 13 }}>{holds && holds.length >= HOLD_LIST_MAX ? `The newest ${HOLD_LIST_MAX} shown. ` : ''}Released holds stay in the audit</span></header>
-        {holds && holds.length === 0 ? <p className="muted" style={{ padding: 16 }}>No document is on hold.</p> : holds &&
-          <table className="v-table" aria-label="Legal holds in place"><thead><tr><th>Contract and document</th><th>Level</th><th>Received</th><th>Reason</th><th>Placed by</th><th>Since</th><th><span className="sr-only">Release</span></th></tr></thead>
-            <tbody>{holds.map((h) => <tr key={h.holdId}>
-              <td className="lead" data-label="Contract and document"><span className="mono">{h.primaryIdentifier ?? '—'}</span> <span className="faint" style={{ fontSize: 12 }}>{pages(h.pageCount)}</span></td>
-              <td data-label="Level">{h.sensitivityLevel ? <LevelBadge level={h.sensitivityLevel} /> : '—'}</td>
-              <td data-label="Received">{fmtDate(h.receivedAt)}</td>
-              <td data-label="Reason">{h.reason}</td>
-              <td data-label="Placed by">{h.placedByName?.trim() || 'A Business admin'}</td>
-              <td data-label="Since" className="faint">{sameDay(h.placedAt) ? 'Today' : fmtDate(h.placedAt)}</td>
-              <td className="act">{waitingFor(h) ? <span className="faint" title={`Asked by ${waitingFor(h)!.requestedBy}`}>Release requested</span>
-                : <button type="button" className="v-btn sm" disabled={busy} onClick={() => { setWhy(''); setReleasing(h) }}>Request release</button>}</td>
-            </tr>)}</tbody></table>}
-      </section>}
+      : <HoldList holds={holds} waitingFor={waitingFor} busy={busy} onRelease={(h) => { setWhy(''); setReleasing(h) }} />}
+    <p className="faint adm-small">Release: another Business admin decides it in For you, not the one who placed the hold. Once released, the daily cleanup can delete the document when its keeping rule says so, and a sealed original is destroyed.</p>
 
     {releasing && <Dialog title="Ask to release this hold" onClose={() => { if (!busy) setReleasing(null) }} footer={<>
       <button type="button" className="v-btn" disabled={busy} onClick={() => setReleasing(null)}>Cancel</button>
-      <button type="button" className="v-btn primary" disabled={busy || why.trim().length < 3} onClick={() => void release(releasing)}>{busy ? 'Sending…' : 'Send request'}</button>
+      <button type="button" className="v-btn primary" disabled={busy || why.trim().length < HOLD_REASON_MIN} onClick={() => void release(releasing)}>{busy ? 'Sending…' : 'Send request'}</button>
     </>}>
       <p><span className="mono">{releasing.primaryIdentifier ?? '—'}</span>{pages(releasing.pageCount)}, on hold since {fmtDate(releasing.placedAt)}: “{releasing.reason}”.</p>
       <label className="v-field"><span>Why it can be released</span>
-        <textarea className="v-input" rows={3} value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} placeholder="For example: Case closed" /></label>
+        <textarea className="v-input" rows={3} value={why} maxLength={HOLD_REASON_MAX} onChange={(e) => setWhy(e.target.value)} placeholder="For example: Case closed" /></label>
       <p className="muted">Another Business admin decides it in For you; not the one who placed the hold. Once released, the daily cleanup can delete the document when its keeping rule says so, and a sealed original is destroyed.</p>
     </Dialog>}
   </>
+}
+
+/** The record's documents by date and level, each ticked unless left out; those on hold already can't be chosen. */
+export function HoldChoice({ found, unticked, busy, onTick }: { found: { number: string; documents: HoldDocument[] }; unticked: ReadonlySet<string>; busy: boolean; onTick: (id: string, on: boolean) => void }) {
+  const already = found.documents.filter((d) => d.onHold).length
+  return <div className="adm-choice" role="group" aria-label={`Documents of ${found.number}`}>
+    <div className="adm-choice-head"><span>{found.documents.length} document{found.documents.length === 1 ? '' : 's'} of <span className="mono">{found.number}</span>{already ? ` (${already} already on hold)` : ''}</span><span className="faint">You won’t see their titles or contents</span></div>
+    {found.documents.map((d) => <label key={d.documentId} className="v-check adm-choice-row">
+      <input type="checkbox" checked={!d.onHold && !unticked.has(d.documentId)} disabled={d.onHold || busy} onChange={(e) => onTick(d.documentId, e.target.checked)} />
+      <span>Received {d.receivedAt ? fmtDate(d.receivedAt) : '—'}{pages(d.pageCount)} · {d.sensitivityLevel ? <LevelBadge level={d.sensitivityLevel} /> : 'Level not known'}{d.onHold && <span className="faint"> · On hold</span>}</span>
+    </label>)}
+  </div>
+}
+
+/** On hold now: newest first, at most HOLD_LIST_MAX from the server. */
+export function HoldList({ holds, waitingFor, busy, onRelease }: { holds: LegalHold[] | null; waitingFor: (h: LegalHold) => HoldReleaseWaiting | undefined; busy: boolean; onRelease: (h: LegalHold) => void }) {
+  return <section className="v-panel flush" aria-labelledby="adm-held">
+    <header className="adm-head"><h2 id="adm-held">On hold now · {holds ? heldCountWords(holds.length, HOLD_LIST_MAX) : '…'}</h2><span className="faint">{holds && holds.length >= HOLD_LIST_MAX ? `The newest ${HOLD_LIST_MAX} shown. ` : ''}Released holds stay in the audit</span></header>
+    {!holds ? <SkeletonRows rows={4} columns={6} label="Loading the legal holds" />
+      : holds.length === 0 ? <p className="muted adm-pad">No document is on hold.</p>
+      : <table className="v-table" aria-label="Legal holds in place"><thead><tr><th>Record and document</th><th>Level</th><th>Received</th><th>Reason</th><th>Placed by</th><th>Since</th><th><span className="sr-only">Release</span></th></tr></thead>
+        <tbody>{holds.map((h) => { const w = waitingFor(h); return <tr key={h.holdId}>
+          <td className="lead" data-label="Record and document"><span className="mono">{h.primaryIdentifier ?? '—'}</span> <span className="faint">{pages(h.pageCount)}</span></td>
+          <td data-label="Level">{h.sensitivityLevel ? <LevelBadge level={h.sensitivityLevel} /> : '—'}</td>
+          <td data-label="Received">{fmtDate(h.receivedAt)}</td>
+          <td data-label="Reason">{h.reason}</td>
+          <td data-label="Placed by">{h.placedByName?.trim() || 'A Business admin'}</td>
+          <td data-label="Since" className="faint">{sameDay(h.placedAt) ? 'Today' : fmtDate(h.placedAt)}</td>
+          <td className="act">{w ? <span className="faint" title={`Asked by ${w.requestedBy}`}>Release requested</span>
+            : <button type="button" className="v-btn sm" disabled={busy} onClick={() => onRelease(h)}>Request release</button>}</td>
+        </tr> })}</tbody></table>}
+  </section>
 }

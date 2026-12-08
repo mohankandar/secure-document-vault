@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
-import { Callout, Dialog, Drawer, TechDetails, fmtDate, fmtRel } from './ui'
+import { Callout, Dialog, Drawer, SkeletonRows, TechDetails, fmtDate, fmtRel } from './ui'
 import {
   caseFields, identityOverview, itCreateSource, itFields, itSourceSummary, itSources, itStandardLimits, itUpdateSource, itUpsertField,
   type ItField, type ItSource, type ItSourceSummary,
@@ -128,7 +128,7 @@ export function Integrations() {
         <header className="v-panel-head int-list-head"><h2 id="int-list-h">Sending systems{loaded ? ` · ${sources.length}` : ''}</h2>
           <button type="button" className="v-btn sm primary" onClick={() => setEditor('new')}><Plus size={14} aria-hidden />Add</button></header>
         <div className="int-items">
-          {!loaded ? <p className="muted">Loading…</p> : sources.length === 0 ? <p className="muted">No sending systems yet. Add the first one.</p> : sources.map((s) => {
+          {!loaded ? <SkeletonRows rows={3} columns={1} label="Loading sending systems" /> : sources.length === 0 ? <p className="muted">No sending systems yet. Add the first one.</p> : sources.map((s) => {
             const line = statusLine(s, summaries[s.sourceId])
             return <button key={s.sourceId} type="button" className="int-item" aria-pressed={s.sourceId === selectedId} onClick={() => setSelectedId(s.sourceId)}>
               <strong>{s.displayName}</strong><span className={`int-status ${line.tone}`}><span className={`v-dot ${line.tone === 'ok' ? 'g' : line.tone === 'warn' ? 'y' : ''}`} aria-hidden />{line.text}</span>

@@ -13,7 +13,7 @@ The Business Admin's Reports tab gives four reports of counts for one entity: wh
 | Who | What | Capability (from `RoleCapabilities`) |
 |---|---|---|
 | Business Admin | All four reports and their CSVs | `VIEW_INTAKE_REPORTS` |
-| Business Admin | The governance screen and its tabs (People & roles, Roles & permissions, Keeping documents, Legal holds, Restrictions, Search fields, Approvals, Notifications, Reports, Audit report, Licence) | each tab checks its own capability on the server |
+| Business Admin | The Admin area (task 0116; address `#/governance`), in three groups: Access (Roles and permissions, Notifications), Records rules (Search fields, Keeping documents), Oversight (Legal holds, Restrictions, Decisions made, Reports, Audit reports, Licence); approvals are in For you | each tab checks its own capability on the server |
 | Document Steward, Restricted Steward | Notices of uncorrected copies; mark them read | checked in `IntakeNoticeController` (Ingestion map) |
 | Background jobs | Count closed days for the Activity report; count storage for the Storage report | none |
 
@@ -39,9 +39,10 @@ Screens:
 | Show a Steward their unread notices of uncorrected copies (newest 50, and the full unread count) | `StewardNoticeService.unread`; `JdbcStewardNoticeRepository.findUnread`, `countUnread`; endpoint in `IntakeNoticeController` (Ingestion map) | `GET /api/v1/business/intake-notices` | `steward_notices`, `ingestion_sources` | none |
 | Mark notices read for this Steward only (1 to 100 at once) | `StewardNoticeService.markRead`; `JdbcStewardNoticeRepository.findExisting`, `markRead` (adds the person's key to `read_by`) | `POST /api/v1/business/intake-notices/read` | `steward_notices` | `STEWARD_NOTICE_READ` (details `noticeIds`, `markedCount`), only when something changed |
 | Record intake attempts Vero couldn't link to a sending system, one row per key per minute, for IT's Problems list (Operations › Problems) | `JdbcUnidentifiedIntakeAttemptRepository.record`, `count`, `findRecent`, `limit` | read by the Problems endpoints (Operations map) | `unidentified_intake_attempts`, `tenants` | none |
-| Governance frame: page head, tabs with an "N waiting" count on Approvals for anyone who can approve, the lede for each tab | `Governance.tsx` › `AreaFrame`, `Governance` (uses `pendingRequests`, `incidentReleaseRequests`, `waitingWithReleases`) | `GET /api/v1/admin/access-requests`, `GET /api/v1/admin/quarantine-releases` | (Approvals and Quarantine maps) | none |
-| People & roles: the five customer roles, what each is for, its group name, and whether it can be changed in Vero (read only) | `Governance.tsx` › `PeopleTab` (`PEOPLE_ROLES`) | none | none | none |
-| Roles & permissions: switch download, print, tags, comments and permanent redaction on or off for Business user and Document steward | `Governance.tsx` › `RolesTab` (`getRolePolicy`, `saveRolePolicy`); server `RoleCapabilityAdminController` (Roles map) | `GET`, `PUT /api/v1/admin/role-capabilities` | (Roles map) | `ROLE_CAPABILITIES_UPDATED`, `ROLE_CAPABILITIES_UPDATE_REFUSED` |
+| Admin frame (task 0116): page head, group tabs, the lede for each page | `Governance.tsx` › `AreaFrame`, `Governance`; groups and ledes in `adminRules.ts` | none | none | none |
+| Roles and permissions, top: the five customer roles, what each is for, its group name, and whether it can be changed in Vero (read only) | `AdminRoles.tsx` (task 0116; was People & roles) | none | none | none |
+| Roles and permissions, below: switch download, print, tags, comments and permanent redaction on or off for Business user and Document steward, with Undo changes and Save changes | `AdminRoles.tsx` (`getRolePolicy`, `saveRolePolicy`); server `RoleCapabilityAdminController` (Roles map) | `GET`, `PUT /api/v1/admin/role-capabilities` | (Roles map) | `ROLE_CAPABILITIES_UPDATED`, `ROLE_CAPABILITIES_UPDATE_REFUSED` |
+| Decisions made (task 0116): the last 30 days' decisions by every Business Admin, never the reason or the requester | `AdminDecisions.tsx` | `GET /api/v1/admin/access-requests/decided` | (Approvals map) | none |
 
 ## Rules and limits
 

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Eye } from 'lucide-react'
 import { ApiRequestError } from '../api'
 import { useStore } from './store'
 import type { Doc, RecordItem } from './model'
 import { failureText } from './CardError'
-import { Callout, Dialog, EmptyCard, ErrorCard, FoldGroup, Panel, SkeletonRows, fmtDateTime, useMediaQuery } from './ui'
-import { endItLook, grantItLook, itLookAdmins, itLookPage, itLooksForMe, myItLooks, openItLook, technicalDocument, type TechnicalDocument, type ViewerMetadata } from './liveApi'
+import { Callout, Dialog, SkeletonRows, fmtDateTime, useMediaQuery } from './ui'
+import { endItLook, grantItLook, itLookAdmins, itLookPage, myItLooks, openItLook, technicalDocument, type TechnicalDocument, type ViewerMetadata } from './liveApi'
 import { DEFAULT_LOOK_MINUTES, LOOK_MINUTES, LOOK_REASON_MAX, countdownWords, granterWords, lookFormProblem, lookStateWords, openLooksAt, reasonCount, timeLeft, type ItLook } from './itLookRules'
 import { PageStage, type PageControls } from './ViewerPages'
 import { docKind, keepZoom, readZoom, type Zoom } from './viewerRules'
@@ -13,7 +12,8 @@ import { bytesWords } from './storageWords'
 
 // Task 0113 item 8 (board RoleScreens views 3–4, IpadV2 "Let IT look"; server task 0110b). Someone who can open a
 // document lets one named IT admin read it, read only, for 15, 30 or 60 minutes with a ticket or reason; never a Highly
-// Confidential document. The IT admin opens it from IT › Access granted: a dark banner (who granted it, why, the time
+// Confidential document. The IT admin opens it from IT › Status, "Access granted to you and to support" (ItAccess.tsx,
+// task 0116; before under IT › Access granted): a dark banner (who granted it, why, the time
 // left, Done), the pages and a technical panel, nothing else. The server checks every rule again (SDV-ITL-001 to -005).
 
 /** The words of a refusal, from the catalog (problemWords); never the server's own message. */
@@ -108,57 +108,6 @@ export function ItLooksHere({ documentId, revision }: { documentId: string; revi
         ))}
       </ul>
     </section>
-  )
-}
-
-/** IT › Access granted: the looks given to this IT admin (last 30 days); an open one opens read only. */
-export function ItLooks() {
-  const [looks, setLooks] = useState<ItLook[] | null>(null)
-  const [failure, setFailure] = useState<{ text: string; reference?: string; code?: string } | null>(null)
-  const [reload, setReload] = useState(0)
-  const [now, setNow] = useState(() => Date.now())
-  const [opened, setOpened] = useState<ItLook | null>(null)
-  useEffect(() => {
-    let active = true
-    itLooksForMe().then((l) => { if (active) { setLooks(l); setFailure(null) } })
-      .catch((e) => { if (active) { setLooks(null); setFailure({ text: refusal('IT looks did not load', e), code: e instanceof ApiRequestError ? e.code : undefined, reference: e instanceof ApiRequestError ? e.correlationId : undefined }) } })
-    return () => { active = false }
-  }, [reload])
-  // Time left changes on screen; the list itself is asked for again every 30 seconds (a new look shows by itself).
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(t) }, [])
-  useEffect(() => { if (opened) return; const t = window.setInterval(() => setReload((n) => n + 1), 30000); return () => window.clearInterval(t) }, [opened])
-  const close = useCallback(() => { setOpened(null); setReload((n) => n + 1) }, [])
-  if (failure) return <ErrorCard title="Your looks didn't load." sentence={failure.text} reference={failure.reference} code={failure.code} onRetry={() => setReload((n) => n + 1)} />
-  if (looks === null) return <SkeletonRows rows={3} columns={3} label="Loading your looks" />
-  const open = looks.filter((l) => l.open && timeLeft(l.expiresAt, now) > 0)
-  const past = looks.filter((l) => !open.includes(l))
-  return (
-    <div className="stack-lg">
-      <Panel id="it-looks-open" title="Let IT look" description="Documents someone let you read to fix a problem. View only; each look ends by itself. It's recorded in the audit.">
-        {open.length === 0 ? <EmptyCard title="Nobody has let you look at a document right now.">When someone lets you look, it shows here.</EmptyCard> : (
-          <ul className="it-looks">
-            {open.map((l) => (
-              <li key={l.grantId} className="it-look">
-                <span className="grow"><strong>Let IT look · a document</strong><span className="muted">Granted by {granterWords(l)} · “{l.reason}” · {lookStateWords(l, now)}</span></span>
-                <button type="button" className="v-btn" onClick={() => setOpened(l)}><Eye size={16} aria-hidden />Open</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-      {past.length > 0 && (
-        <FoldGroup title="Ended, last 30 days" count={past.length} defaultOpen={false}>
-          <ul className="it-looks">
-            {past.map((l) => (
-              <li key={l.grantId} className="it-look">
-                <span className="grow"><strong>Granted by {granterWords(l)}</strong><span className="muted">“{l.reason}” · {l.minutes} minutes from {fmtDateTime(l.grantedAt)} · {lookStateWords(l, now)}</span></span>
-              </li>
-            ))}
-          </ul>
-        </FoldGroup>
-      )}
-      {opened && <ItLookViewer look={opened} onClose={close} />}
-    </div>
   )
 }
 

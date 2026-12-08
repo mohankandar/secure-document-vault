@@ -24,13 +24,15 @@ export const AREA_TABS: Record<AreaId, { id: string; label: string }[]> = {
   workspace: [{ id: 'search', label: 'Records' }],
   // Task 0049: the Stewards' quarantine incidents (task 0048).
   quarantine: [{ id: 'incidents', label: 'Quarantine' }],
-  // Labels only; the addresses (#/governance/access …) stay the same.
-  // Task 0030: Legal holds after Keeping documents (board Sens-LegalHold). Task 0032: Reports last. Task 0114 (SPEC §9):
-  // Approvals moved to For you.
-  governance: [{ id: 'access', label: 'People & roles' }, { id: 'roles', label: 'Roles & permissions' }, { id: 'retention', label: 'Keeping documents' }, { id: 'holds', label: 'Legal holds' }, { id: 'restrictions', label: 'Restrictions' }, { id: 'metadata', label: 'Search fields' }, { id: 'notifications', label: 'Notifications' }, { id: 'reports', label: 'Reports' }, { id: 'audit-report', label: 'Audit report' }, { id: 'licence', label: 'Licence' }],
-  // Task 0113: "Access granted" holds the looks someone let this IT admin have at a document (Let IT look).
-  tenant: [{ id: 'storage', label: 'Storage' }, { id: 'authentication', label: 'Sign-in' }, { id: 'integrations', label: 'Integrations' }, { id: 'notifications', label: 'Notifications' }, { id: 'problems', label: 'Problems' }, { id: 'it-look', label: 'Access granted' }, { id: 'audit-report', label: 'Audit report' }, { id: 'about', label: 'About' }],
-  operations: [{ id: 'overview', label: 'Overview' }, { id: 'problems', label: 'Problems' }, { id: 'storage', label: 'Storage' }, { id: 'health', label: 'Health' }, { id: 'audit', label: 'Audit' }, { id: 'about', label: 'About' }],
+  // Task 0116 (SPEC §9): Admin, in the order of its groups Access · Records rules · Oversight (adminRules.ts
+  // ADMIN_GROUPS). The addresses (#/governance/roles …) stay; People & roles joined Roles and permissions (toRoute).
+  // Task 0114: Approvals moved to For you.
+  governance: [{ id: 'roles', label: 'Roles and permissions' }, { id: 'notifications', label: 'Notifications' }, { id: 'metadata', label: 'Search fields' }, { id: 'retention', label: 'Keeping documents' }, { id: 'holds', label: 'Legal holds' }, { id: 'restrictions', label: 'Restrictions' }, { id: 'decisions', label: 'Decisions made' }, { id: 'reports', label: 'Reports' }, { id: 'audit-report', label: 'Audit reports' }, { id: 'licence', label: 'Licence' }],
+  // Task 0116 (SPEC §9, board ItAdmin): Status first. It holds Problems and the looks someone let this IT admin have
+  // (task 0113, before the tabs Problems and Access granted; toRoute). The addresses #/tenant/integrations … stay.
+  tenant: [{ id: 'status', label: 'Status' }, { id: 'integrations', label: 'Sending systems' }, { id: 'storage', label: 'Storage' }, { id: 'authentication', label: 'Sign-in' }, { id: 'notifications', label: 'Notifications' }, { id: 'audit-report', label: 'Audit reports' }, { id: 'about', label: 'About' }],
+  // Task 0116 (SPEC §9, board PlatformOps): Checks has its own tab (before inside Health); Audit reads Audit log.
+  operations: [{ id: 'overview', label: 'Overview' }, { id: 'problems', label: 'Problems' }, { id: 'storage', label: 'Storage' }, { id: 'health', label: 'Health' }, { id: 'checks', label: 'Checks' }, { id: 'audit', label: 'Audit log' }, { id: 'about', label: 'About' }],
   system: [{ id: 'foundations', label: 'Foundations' }, { id: 'components', label: 'Components' }, { id: 'states', label: 'States' }],
 }
 
@@ -39,6 +41,10 @@ const toRoute = (area: string | undefined, tab: string | undefined): Route | nul
   if (area === 'home') return { area: 'workspace', tab: 'search' }
   // Task 0114: Approvals are in For you; the old address (and the server's "Approval waiting" links) open it.
   if (area === 'governance' && tab === 'approvals') return { area: 'foryou', tab: 'inbox' }
+  // Task 0116: People & roles is part of Roles and permissions now.
+  if (area === 'governance' && tab === 'access') return { area: 'governance', tab: 'roles' }
+  // Task 0116: IT's Problems and Access granted are parts of IT › Status now.
+  if (area === 'tenant' && (tab === 'problems' || tab === 'it-look')) return { area: 'tenant', tab: 'status' }
   if (!area || !Object.prototype.hasOwnProperty.call(AREA_TABS, area)) return null
   const tabs = AREA_TABS[area as AreaId]
   // Old addresses: Intake and Incidents are now Problems (task 0011); Environment and Configuration are now About (task 0012).

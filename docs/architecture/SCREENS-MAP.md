@@ -35,7 +35,7 @@ This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For
 
 `store.tsx`:
 
-- **Route.** Hash routing `#/area/tab`, with `AREA_TABS` for each area. `routeFromPath` turns link paths into routes. Task 0114: `#/governance/approvals` (and the path `/governance/approvals` that the server's "Approval waiting" messages link to, `VeroEvent.APPROVAL_WAITING`) opens For you (`toRoute`).
+- **Route.** Hash routing `#/area/tab`, with `AREA_TABS` for each area. `routeFromPath` turns link paths into routes. Task 0114: `#/governance/approvals` (and the path `/governance/approvals` that the server's "Approval waiting" messages link to, `VeroEvent.APPROVAL_WAITING`) opens For you (`toRoute`). Task 0116: `#/governance/access` opens Roles and permissions (`roles`); `#/tenant/problems` and `#/tenant/it-look` open IT › Status.
 - **For you count.** `forYouRevision` / `forYouChanged()` (task 0114): For you bumps it after a decision or a notice marked read, so the top bar's count reads again.
 - **Session.** Read from `GET /api/v1/session`. A failure reads "Session did not load".
 - **Roles.** `primaryRole`, `heldRoles` and `areas` come from `ROLES` in `model.ts`. `can(capability)` checks the session's capabilities.
@@ -56,7 +56,7 @@ Roles map to areas in `model.ts` `ROLES`. `Shell.tsx` also checks a capability f
 | `operations` | `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES` |
 | `system` | development builds only | none |
 
-If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role". Since task 0112 there is no `home` area: the old `#/home` address opens Records (`store.tsx` `toRoute`). Task 0114: `AREA_ORDER` puts For you first on the bar (SPEC §3), but opening Vero without an address still lands on Records for every role that has it (`Shell.tsx`), else on the role's own area.
+If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role". Task 0116: Platform operations without an open support session sees the no-session page instead (`OpsSession.tsx`), and the Operations problem count is asked for only while a session is open (`VIEW_TECHNICAL_FAILURES`). Since task 0112 there is no `home` area: the old `#/home` address opens Records (`store.tsx` `toRoute`). Task 0114: `AREA_ORDER` puts For you first on the bar (SPEC §3), but opening Vero without an address still lands on Records for every role that has it (`Shell.tsx`), else on the role's own area.
 
 ### Shell, top bar and account menu
 
@@ -260,81 +260,97 @@ SPEC §7, boards `QuarantineV2` (tweak `view`), `IpadV2` "Quarantine". It replac
 - **Loading:** `SkeletonRows` (list, incident, exposure). **Error:** `FailureNotice` cards "Quarantine incidents didn't load", "The incident didn't load", "The exposure report didn't load". Screens show only the catalog's words by code (`problemWords.ts`), never the server's message.
 - **CSS:** `.qa-*` in `r7.css` (tokens only, light and dark; rows of two lines, the panel a sheet and tables as rows below 900 px, targets at least 44 px). `.q-into` (the dialog) and `.q-note` (also audit reports) stay.
 
-## Business administration (`Governance.tsx`)
+## Admin, the Business admin's area (`Governance.tsx`; task 0116)
 
-- **Who:** `BUSINESS_ADMIN`.
-- **Frame:** `AreaFrame` gives the crumbs, title, lede and tab bar for every tab of this area. IT and Platform operations use it too. Since task 0111 it takes `groups` (`AreaGroup`, `groupFor` in `ui.tsx`): group tabs above the page tabs, the page tabs cut to the chosen group; no area passes groups yet (0116).
-- Task 0114: Approvals and their count moved to For you (see above); no tab of this area counts anything now.
+SPEC §9 and §10, boards `AdminRules`, `AdminOversight` (tweak `page`) and `IpadV2` ("Business admin", "Business admin · Oversight"). Area id `governance`, top bar tab "Admin" (`Shell.tsx`), addresses `#/governance/<tab>`.
 
-| Tab | Component | Calls | States |
-|---|---|---|---|
-| People & roles | `PeopleTab` | none (a fixed role table and a banner) | none |
-| Roles & permissions | `RolesTab` | `GET` and `PUT /api/v1/admin/role-capabilities` | load and save errors through `CardError` |
-| Keeping documents | `KeepingDocuments.tsx` | `GET` and `PUT /api/v1/admin/retention-policy` (read again before saving, to catch a change by someone else); held count from `GET /api/v1/admin/legal-holds` | `MAX_DAYS` 36500 |
-| Legal holds | `LegalHolds.tsx` | `GET /api/v1/admin/legal-holds/documents?identifier=` (350 ms pause after typing); `POST /api/v1/admin/legal-holds` once per document; `POST /api/v1/admin/legal-holds/{holdId}/release`; `GET /api/v1/admin/legal-holds/release-requests` | empty list; `FailureNotice` |
-| Restrictions | `Restrictions.tsx`, `restrictionWords.ts` | `GET /api/v1/admin/restrictions`, `.../records?after=`, `.../level-changes?after=` | needs `VIEW_RESTRICTIONS` |
-| Search fields | `SearchFields.tsx`, `FieldList.tsx` | see below | the order is read back after saving |
-| Notifications | `NotificationsBusiness.tsx` | see below | `SDV-NTF-007` means notifications are switched off |
-| Reports | `Reports.tsx`, `storageWords.ts` | see below | see below |
-| Audit report | `AuditReports.tsx` | see "Audit report" below | see below |
-| Licence | `Licence.tsx`, `licenceWords.ts` | `GET /api/v1/admin/licence` | load error card |
+- **Who:** `BUSINESS_ADMIN` (the capabilities `Shell` checks are in the area table above). Each page also checks its own capability and shows a warn callout without it.
+- **Frame:** `AreaFrame` (in `Governance.tsx`; IT and Operations use it too) gives the crumb "Admin", the title (the page tab's label), the lede (`adminRules.ts` `ADMIN_LEDE`), the group tabs (`GroupTabs`, tablist "Admin groups") and the chosen group's page tabs (`Tabs`, tablist "Admin sections"). Groups: `adminRules.ts` `ADMIN_GROUPS`; `groupFor` (`ui.tsx`) picks the group of the open page, and a group tab opens its first page. The pages sit in `<div class="adm">` (CSS block `/* 0116 Admin (part A) */` in `r7.css`).
+- **Addresses** (`store.tsx` `AREA_TABS.governance`, `toRoute`; `routeFromPath.test.ts`): every old address works. `#/governance/access` (People & roles, now part of Roles and permissions) opens `roles`; `#/governance/approvals` and the path `/governance/approvals` open For you (task 0114); an unknown tab opens `roles`.
+- No tab of this area counts anything (Approvals and their count are in For you, task 0114).
 
-### Search fields
+| Group | Page tab (id) | Component | Calls | States |
+|---|---|---|---|---|
+| Access | Roles and permissions (`roles`) | `AdminRoles.tsx` (`RoleTable`, `PermissionTable`) | `GET` and `PUT /api/v1/admin/role-capabilities` | grey rows; `LoadErrorCard` "Roles & permissions didn't load"; `ActionError` "The changes weren't saved" |
+| Access | Notifications (`notifications`) | `NotificationsBusiness.tsx`, `adminNotificationRules.ts` | see below | `SDV-NTF-007` means notifications are switched off |
+| Records rules | Search fields (`metadata`) | `SearchFields.tsx`, `FieldList.tsx` | see below | the order is read back after saving |
+| Records rules | Keeping documents (`retention`) | `KeepingDocuments.tsx` | `GET` and `PUT /api/v1/admin/retention-policy` (read again before saving); held count from `GET /api/v1/admin/legal-holds` | `MAX_KEEP_DAYS` 36500; `SDV-RET-004` |
+| Oversight | Legal holds (`holds`) | `LegalHolds.tsx` | `GET /api/v1/admin/legal-holds/documents?identifier=` (350 ms pause after typing); `POST /api/v1/admin/legal-holds` once per chosen document; `POST /api/v1/admin/legal-holds/{holdId}/release`; `GET /api/v1/admin/legal-holds/release-requests` | grey rows; empty list; `FailureNotice` |
+| Oversight | Restrictions (`restrictions`) | `Restrictions.tsx`, `restrictionWords.ts` | `GET /api/v1/admin/restrictions`, `.../records?after=`, `.../level-changes?after=` | needs `VIEW_RESTRICTIONS` |
+| Oversight | Decisions made (`decisions`) | `AdminDecisions.tsx` | `GET /api/v1/admin/access-requests/decided` | needs `APPROVE_SENSITIVE_ACCESS` |
+| Oversight | Reports (`reports`) | `Reports.tsx`, `storageWords.ts` | see below | see below |
+| Oversight | Audit reports (`audit-report`) | `AuditReports.tsx` | see "Audit reports" below | see below |
+| Oversight | Licence (`licence`) | `Licence.tsx`, `licenceWords.ts` | `GET /api/v1/admin/licence` | load error card |
 
-The calls:
+Every page: loading is `SkeletonRows` (no bare "Loading…"); failures in the catalog's words by code (`problemWords.ts` through `CardError.tsx`), never the server's text. Below 900 px every `.v-table` of the area becomes rows (`data-label`), the two- and three-card grids one column, the panels (`Drawer`) sheets; on a touch screen fields, selects, checks and the Reports pills are at least 44 px and a switch has a 44 px hit area.
 
-- `GET /api/v1/admin/metadata-sources`
-- `GET /api/v1/admin/ingestion-sources/{id}/metadata-fields`
-- display order and record title: `GET`/`PUT /api/v1/admin/metadata-sources/{id}/...`
-- `PUT /api/v1/admin/metadata-sources/{id}/fields/{key}`
-- `GET /api/v1/admin/case-fields`
-- the sensitive switch: `PUT /api/v1/admin/case-fields/{key}/...`
-- the field list (`FieldList.tsx`):
-  - `GET /api/v1/admin/case-fields/export`
-  - `POST .../import/preview`
-  - `POST .../import`
+### Roles and permissions (`AdminRoles.tsx`)
 
-Fields are reordered by dragging.
+- **Roles** (`RoleTable`, table "Roles"; `adminRules.ts` `PEOPLE_ROLES`): Role, What it is for, Name in your sign-in system (the claim), Can change in Vero (Yes for Business user and Document steward, else No). Then the guidance "**To give someone a role,** add them to the group with that name in your sign-in system. Vero never stores passwords and keeps no list of people, so there is nothing to add here. Platform operations is your service provider’s role and is not listed." (No outside product is named.)
+- **What each role may do** (`PermissionTable`; `ROLE_ACTIONS`, `ROLE_COLUMNS`): "Search records and open documents" always on; switches (named "<role>: <action>") for Download the PDF, Print, Add tags, Add comments, Permanently redact (badge "Cannot be undone"); a switch the server doesn't list in `configurableCapabilities`, or without `CONFIGURE_ROLE_PERMISSIONS`, is disabled. `policyChanged` compares the switches shown. Footer: Undo changes, **Save changes** (toast "Permissions saved"). The lede says "Changes apply the next time each person does something. Every change is recorded in the audit."
 
-### Notifications (Business admin)
+### Notifications (Business admin) (`NotificationsBusiness.tsx`, `adminNotificationRules.ts`)
 
-The calls:
+- Status banner when Teams and Slack aren't connected: "Teams and Slack aren’t connected yet. IT connects them first; until then messages go by e-mail only."; the lede holds the privacy sentence ("Messages say the event, counts, times and a link. An e-mail may name the record’s identifier, never for a Highly Confidential record; Teams and Slack never name it.").
+- **This entity’s events** (`EventsCard`, `EventLine`): every event `GET /api/v1/admin/notifications/business` lists, in its order, with On, How often (`allowedFrequencies`: Immediately, Every hour, Every 4 hours, Once a day with "at HH:mm"; a critical event only the first two and always on), By e-mail, Teams and Slack (the connected channels, or "None set up"). These are exactly the server's `Frequency` values (`NotificationSettingsService.schedule`: `IMMEDIATELY`, `EVERY_HOUR`, `EVERY_4_HOURS`, `ONCE_A_DAY` with `dailyAt`). Notes "E-mail names the record; Teams and Slack don’t." and "Always on: something is down."; a changed event is marked "· changed".
+- **One Save for the list:** changes are kept as drafts (`draftsOf`, `patchRow`: Once a day starts at 08:00). The footer line (`pendingWords`) "Changes are kept until you save; one Save for the whole list." or "N events changed, not saved yet.", **Discard** and **Save changes** (off while nothing changed or a changed event is wrong: `listProblems` with `notificationWords.ts` `draftProblem`). Save sends `PUT /api/v1/admin/notifications/business/events/{id}` once per changed event (`pendingChanges`, only what changed: `changeOf`), one after another (`saveEach`); a refusal doesn't stop the others. Saved events take the server's answer, an event not saved keeps its draft (`afterSave`) and shows `ActionError` "The setting wasn’t saved" in its row; above the footer "N events not saved". Toast (`saveWords`): "Notifications saved · N events changed." or "N events saved, M not saved" (stays until closed).
+- **This entity’s time zone** (`ZoneForm` from `NotificationParts.tsx`): Now, own time zone, Save, "Follow the customer’s" (`PUT .../business/time-zone`).
+- **Who gets e-mail** (`RecipientsByRole`, `AddRecipient`): the lists by role (`RECIPIENT_ROLES`), "Not confirmed" badge (`confirmedWords`), Remove (`DELETE .../business/recipients/{id}`), Add (list, user ID, e-mail; `POST .../business/recipients`); "The user ID is the one Vero shows for the person, for example in For you." `GET .../business/recipients` loads them.
+- The IT screen keeps `NotificationParts.tsx` `EventsTable` (a Save per row).
 
-- `GET /api/v1/admin/notifications/business`
-- `PUT .../business/events/{id}`
-- `PUT .../business/time-zone`
-- recipients:
-  - `GET .../business/recipients`
-  - `POST .../business/recipients`
-  - `DELETE .../business/recipients/{id}`
+### Search fields (`SearchFields.tsx`, `FieldList.tsx`)
 
-The shared parts are in `NotificationParts.tsx` and `notificationWords.ts`.
+- Sending system select (more than one source); `GET /api/v1/admin/metadata-sources`, then for the chosen one `GET /api/v1/admin/ingestion-sources/{id}/metadata-fields`, the display order and record title (`GET`/`PUT /api/v1/admin/metadata-sources/{id}/display-order`, `.../record-title`) and `GET /api/v1/admin/case-fields`.
+- **Fields** (table "Search fields"): Order (drag handle with the arrow keys, and ↑ ↓ buttons "Move X up/down"; `adminRules.ts` `moveKey`; saved at once and read back), Field ("Identifier · always searchable", "Sensitive"), Searchable (switch; an identifier "Always"), How it matches (a select Exact / Starts with / Contains when searchable and not sensitive, else `matchWords`: "Whole value only, any case" or "—"), Sensitive (switch from the case-field rule, disabled when locked; `PUT /api/v1/admin/case-fields/{key}/...`, for every sending system), Edit. A field change is `PUT /api/v1/admin/metadata-sources/{id}/fields/{key}` (toast "Field saved"; a field nobody searches is stored as Exact). Hints: drag or ↑ ↓; the first identifier is the record's identifier on admin pages.
+- **Edit** (`Drawer`): label (≤ 200), People can search by it, Sensitive (with the lock sentence), How it matches (radios with examples, "Upper and lower case never matter."), Technical details (field key, type, normalization, version).
+- Three cards: **Record title** (first and second field, Save; the default sentence), **Limits** (Records per page 25 (most 50), Comment length 2,000, Tag length 80: `BUSINESS_LIMITS`, `MAX_PAGE_SIZE`), **Field list** (`FieldList.tsx`: Export `GET /api/v1/admin/case-fields/export`; Import → `POST .../import/preview` → dialog "Import this field list?" → `POST .../import`).
+- Empty: "No fields yet — IT adds the fields a sending system sends. They appear here once it has."
+
+### Keeping documents (`KeepingDocuments.tsx`)
+
+- **Rule in use** (facts): In use (`ruleWords`: "Keep for 7 years", "Keep forever"; "Counted from the day each document arrives."), Set by (name · date, "Set at installation", never a sign-in ID: `setByWords`), Why this changed, On legal hold (link to Legal holds, "N documents are never deleted while held"; `HOLD_LIST_MAX` 200 reads "200 or more").
+- **Changing the rule** (a form on the page): Keep new documents for (whole number with years / months / days, or Forever; a year 365 days, a month 30; `keepPeriodValid`, at most `MAX_KEEP_DAYS` 36,500 days; `keepPeriodHint`), Why this changed (required, ≤ 1000), "Applies only to documents received from now on…", When time is up ("Vero deletes the document for good and records it in the audit. A daily cleanup does this."), "This change has been approved" (required: `keepReady`), Cancel (back to the rule in use), **Start new rule**. Before saving the rule is read again; a change by someone else (or `SDV-RET-004`) shows "The rule changed while you were editing". Toast "New rule in use".
+- **Earlier rules** (`FoldGroup`, folded, with the count): rule, in use from – to, set by, why.
+
+### Legal holds (`LegalHolds.tsx`)
+
+- **Put a document on hold:** the record's number (labelled with the record's own identifier label, `holdLabel`, else "Contract number"), Reason (3–500); the documents found (`HoldChoice`, group "Documents of <number>": "N documents of <number> (M already on hold)", "You won’t see their titles or contents", one tick per document by received date, pages and level; one on hold already can't be chosen). **Hold N documents** (`documentsToHold`, `holdReady`, `holdButtonWords`) holds the ticked ones one by one; refusals "N documents were not held: …" in the catalog's words. Toast "Hold placed on N documents".
+- **On hold now · N** (`HoldList`, table "Legal holds in place"; at most 200 from the server, "200 or more"): record and document, level, received, reason, placed by, since; **Request release** or "Release requested". The note under it: another Business admin decides a release in For you, not the one who placed the hold; once released the daily cleanup can delete it and a sealed original is destroyed.
+- **Ask to release this hold** (dialog): why it can be released (3–500), Send request.
+
+### Restrictions (`Restrictions.tsx`, `RestrictionsView`)
+
+Read only. Six tiles (`restrictionTiles`, group "Restrictions at a glance"): Restricted documents, Records with a record level, Level changes 30 days, Lowering requests waiting, Legal holds, Open quarantine incidents. Then: Restricted documents by sending system (a select of one system, `levelsShown`; "Stewards change levels in Records"), cards Lowering requests waiting (link **For you**), Legal holds (link **Legal holds**), Open quarantine incidents (no link: the Stewards'), Records with a record level (paged, `Pager`), Level changes, last 30 days (When, Record, What, From, To, Who; paged). Records by their primary identifier only.
+
+### Decisions made (`AdminDecisions.tsx`)
+
+Every Business admin's decisions of the last 30 days, newest first, at most 50 (the list For you's Decided recently shows): Decided (`whenAt`), Record, Request (`decidedWhat`), Decision (Approved / Declined), By; a button to For you for the waiting requests. Empty: "Nothing was decided in the last 30 days". Error: "Recent decisions didn't load". The server sends neither who asked nor the reason (`DecidedRequest`), so the board's "Requested by" column is not shown.
 
 ### Reports
 
-There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; any other failure shows the `FailureNotice` card.
+"Counts only. No document contents, titles or names." Four reports as pills (the chosen one filled); each has Export CSV. A coded refusal shows inline; any other failure shows the `FailureNotice` card; loading is grey rows.
 
-| Sub-tab | Read | CSV export | Period |
+| Report | Read | CSV export | Period |
 |---|---|---|---|
 | Daily intake | `GET /api/v1/admin/reports/intake` | `.../intake/export` | at most 31 days |
 | Sensitivity | `.../sensitivity` | `.../sensitivity/export` | at most 366 days |
 | Storage and retention | `.../storage` | `.../storage/export` (registered) | no period; a Refresh button |
 | Activity | `.../activity` | `.../activity/export` | at most 92 days; the busiest 20 |
 
-### Audit report (`AuditReports.tsx`, `auditReportWords.ts`)
+### Audit reports (`AuditReports.tsx`, `auditReportWords.ts`)
 
-- **Who:** `GENERATE_AUDIT_REPORT`, on the Business administration tab and on the IT tab. Without it, the screen shows "Only a Business admin or IT generates audit reports".
+- **Who:** `GENERATE_AUDIT_REPORT`, under Admin › Oversight and on the IT tab. Without it, the screen shows "Only a Business admin or IT generates audit reports".
 - **Shows:**
-  - a "New audit report" form: first and last day (whole days in UTC), result, record number (at most 300 characters) and level
-  - the register of every report, newest first
-  - Verify
+  - a "New audit report" form: first and last day (whole days in UTC), result, record number (at most 300 characters) and level; Generate report; "At most 10,000 events per report."
+  - the register "Audit reports · N" (table "Audit report register"), newest first, with CSV and PDF
+  - Verify an audit report: a CSV file or a pasted fingerprint, **Check**; "Matches." / "No match."
 - **Calls:**
   - `GET /api/v1/audit-reports`
   - `POST /api/v1/audit-reports` (generate)
   - `GET /api/v1/audit-reports/{id}/csv` or `.../pdf` (each copy is audited)
   - `POST /api/v1/audit-reports/verify` with the fingerprint only
 - **Verify:** the SHA-256 of a chosen CSV is worked out in the browser by `sha256Hex`; the file is never sent. A pasted fingerprint is checked by `pastedFingerprint`.
-- **Loading:** the register heading shows "…".
+- **Loading:** grey rows in the register.
 - **Empty:** "No audit report has been generated yet."
 - **Error:**
   - the list: `FailureNotice` "Audit reports didn't load"
@@ -343,21 +359,39 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
   - Verify: "Not checked"
   - a wrong period: the `periodProblem` text
 
-## IT (`TenantAdmin.tsx`)
+### Licence (`Licence.tsx`, `licenceWords.ts`)
+
+`LicenceBody`: the banner (`licenceSentence`: valid, ending, ended, not started, product not licensed); "The server’s clock is behind" in Vero's words (`CLOCK_BEHIND`; the server's `clockMessage` is not shown); the facts Customer, Licence (id, version, test environment), Starts, Ends, Updates until, Renewal starts, Entities; **This entity’s use this month** (table "Use this month": Storage, People at the same time, Stewards and administrators; used of allowed; the note `useNoteWords`: "Counted once a day" / "Month’s highest", then Near / At / Over the allowance) and "Counted, never stopped…". IT (About) also gets the usage file (`UsageFile`). The board's "1 TB" style units are not used: the server sends GB.
+
+## IT (`TenantAdmin.tsx`; task 0116)
 
 - **Who:** `IT_ADMIN` (`CONFIGURE_INGESTION_SOURCES`).
-- **Not on a screen yet (task 0110b, server side only):** support sessions (`/api/v1/admin/support-sessions`) and ending a grant early (`/api/v1/admin/access-requests/{requestId}/end-grant`). Screens come in task 0116.
-- **Frame:** `AreaFrame`. The Storage tab is marked when `GET /api/v1/admin/storage-volumes` shows a volume that `volumeNeedsAttention`.
+- **Design:** SPEC §9, boards `ItAdmin.dc.html` (tweak `page`) and `IpadV2.dc.html` "IT admin".
+- **Tabs** (`store.tsx` `AREA_TABS.tenant`): Status (`status`), Sending systems (`integrations`), Storage (`storage`), Sign-in (`authentication`), Notifications (`notifications`), Audit reports (`audit-report`), About (`about`). Task 0116: the old tabs Problems (`#/tenant/problems`) and Access granted (`#/tenant/it-look`) are parts of Status; their addresses open Status (`toRoute`). `#/tenant/environment` opens About (task 0012).
+- **Frame:** `AreaFrame` (from `Governance.tsx`), crumb "IT", tab list "IT sections". The Storage tab is marked when `GET /api/v1/admin/storage-volumes` shows a volume that `volumeNeedsAttention`.
+- Ending an approved print or download early (`/api/v1/admin/access-requests/{requestId}/end-grant`, task 0110b) is the Business admin's, not IT's.
 
-### Access granted (`ItLook.tsx` `ItLooks`, `ItLookViewer`; task 0113)
+### Status (`ItStatus.tsx`, `itStatusRules.ts`)
 
-Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and IpadV2 "Let IT look · IT side"; the board puts this list under IT › Status, which comes with task 0116.
-
-- **Shows:** "Let IT look": the looks given to this IT admin that are open now ("Let IT look · a document", "Granted by … · “reason” · N min left", Open); "Ended, last 30 days" folded (granted by, reason, minutes, when, "Ended early" or "Time ran out"). The server's list carries no document name, so the list can't name it; the opened look does.
-- **Opening a look** (`ItLookViewer`, over the page under the app's top bar): a dark banner "Looking · <granter> let you look at <document kind> for <reason>. View only. · mm:ss left · Done"; the pages (`PageStage`, same zoom, page bar, swipe and pinch as the viewer; no Find, Download, Print, Redact, Level, Comments or Tags); a **Technical view** panel (a fold-out under the pages below 900 px): file name and pages (from the viewer's answer), stored in (volume), size, type, received from and when, status, attempts and error code (from the technical view of the document), document ID, viewing ID; "When time runs out the page closes and says so."
-- **Ends:** when the countdown reaches 0, or any call answers `SDV-ITL-004`, the look closes with the toast "This look has ended". Done or Esc closes it. The list is asked for again every 30 seconds while no look is open.
-- **Calls:** `GET /api/v1/it/it-look`; `GET /api/v1/it/it-look/{grantId}/viewer`; `GET /api/v1/it/it-look/{grantId}/viewer/pages/{n}?scale=&viewingId=`; `GET /api/v1/operations/documents/{documentId}` (the technical view; audited `DOCUMENT_TECHNICAL_VIEWED`, once per opening). Never a business document endpoint.
-- **Loading:** `SkeletonRows`. **Empty:** "Nobody has let you look at a document right now." **Error:** `ErrorCard` "Your looks didn't load."; a look that doesn't open shows the refusal in words (`SDV-ITL-002` when the document became Highly Confidential).
+- **Tiles** (`ItTiles`; words from `storageTile`, `sourcesTile`, `signInTile`, `problemsTile`): Storage, Sending systems, Sign-in, Problems, each with a dot (ok, warn, bad, neutral), one sentence and a link to the tab that fixes it ("Add a volume →", "Test sign-in →" …).
+  - Storage: the volume in trouble first (can't reach, full, can't write, nearly full with its warn percentage), else the fullest active volume; "No volume yet" is bad; no volume in use says deliveries are refused.
+  - Sending systems: "N receiving · M paused · last delivery <ago>" (the newest `lastActivityAt` of the first 20 systems' summaries).
+  - Sign-in: the provider in use; the server keeps no result of the last test, so the tile links to Sign-in to run one. None in use is bad, except on the local test sign-in.
+  - Problems: problems to look at and unidentified intake attempts in 7 days.
+  - Calls: `GET /api/v1/admin/storage-volumes`, `GET /api/v1/admin/ingestion-sources`, `GET .../{id}/operations` (at most 20), `GET /api/v1/admin/login-connection`; the Problems tile reads the summary below. A part that didn't load says so on its tile; "Checking…" while it loads.
+- **Problems by kind:** `ProblemsBlock` with `role="tenantIt"` (see Platform operations › Problems), without the code column. Check again reads the summary, the tiles and the checks again.
+- **Checks:** `Checks` with `role="tenantIt"` (see Platform operations › Checks), with the diagnostic bundle.
+- **Access granted to you and to support** (`ItAccess.tsx`; tasks 0113 and 0116; board ItAdmin "Status", IpadV2):
+  - **Let IT look:** each open look given to this IT admin: "Let IT look · a document · Granted by … · “reason” · N min left", Open read-only. None: "Let IT look: nobody has let you look at a document right now." The server's list carries no document name, so the row can't name it; the opened look does.
+  - **Support session** (only with `CONFIGURE_TENANT_AUTH` in the session): open: "Support session · open · Granted by … · “reason” · 3 h 12 min left" and End now (a dialog "End the support session now?", Keep it / End now; toast "Support session ended"). None: "Support session: none active" and "Grant support a session…".
+  - **Grant support a session** (`GrantSessionDialog`): what support then sees (technical side only, never a document's content, audited, ends by itself); Reason or ticket (3–500 characters, counter), For how long (30 minutes, 1, 2, 3 or 4 hours; default 1 hour; `opsSessionRules.ts` `SESSION_LENGTHS`, server 1–240 minutes); Grant session is greyed until `sessionFormProblem` is null; toast "Support session granted".
+  - **Ended, last 30 days** (folded): support sessions (granted by, reason, length, start, "Ended early by …" or "Time ran out") and looks (granted by, reason, minutes, when, "Ended early" or "Time ran out").
+  - The note: both are time-limited, logged and end by themselves; Let IT look is read-only and never Highly Confidential; support sees technical details only.
+  - **Calls:** `GET /api/v1/it/it-look`; `GET /api/v1/admin/support-sessions`; `POST /api/v1/admin/support-sessions` (`{minutes, reason}`; `SDV-SUP-001`, `SDV-SUP-002`); `POST /api/v1/admin/support-sessions/{sessionId}/end` (`SDV-SUP-003`). Both lists are asked for again every 30 seconds while no look is open; time left moves every 15 seconds.
+  - **Loading:** `SkeletonRows`. **Error:** `ErrorCard` "Your looks didn't load." / "Support sessions didn't load."; a refused grant or end shows the code's words from `problemWords.ts` in a callout ("The session wasn't granted", "The session didn't end").
+- **Opening a look** (`ItLook.tsx` `ItLookViewer`, over the page under the app's top bar): a dark banner "Looking · <granter> let you look at <document kind> for <reason>. View only. · mm:ss left · Done"; the pages (`PageStage`, same zoom, page bar, swipe and pinch as the viewer; no Find, Download, Print, Redact, Level, Comments or Tags); a **Technical view** panel (a fold-out under the pages below 900 px): file name and pages (from the viewer's answer), stored in (volume), size, type, received from and when, status, attempts and error code (from the technical view of the document), document ID, viewing ID; "When time runs out the page closes and says so."
+  - **Ends:** when the countdown reaches 0, or any call answers `SDV-ITL-004`, the look closes with the toast "This look has ended". Done or Esc closes it.
+  - **Calls:** `GET /api/v1/it/it-look/{grantId}/viewer`; `GET /api/v1/it/it-look/{grantId}/viewer/pages/{n}?scale=&viewingId=`; `GET /api/v1/operations/documents/{documentId}` (the technical view; audited `DOCUMENT_TECHNICAL_VIEWED`, once per opening). Never a business document endpoint. A look that doesn't open shows the refusal in words (`SDV-ITL-002` when the document became Highly Confidential).
 
 ### Storage (`Storage.tsx`)
 
@@ -372,7 +406,7 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
     2. `POST /api/v1/admin/storage-volumes/check` (the write check)
     3. role, then `POST /api/v1/admin/storage-volumes`
   - Edit (`EditVolume`): `PUT /api/v1/admin/storage-volumes/{id}`
-- **Loading:** "Loading…".
+- **Loading:** `SkeletonRows`. Below 900 px the volumes table becomes rows (`ops-rows`).
 - **Empty:** "No volumes yet. Add one so Vero can store documents."
 - **Error:** `FailureNotice` "Storage didn't load"; "The folder wasn't checked"; "The volume wasn't added"; "The volume wasn't saved".
 
@@ -382,9 +416,10 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - **Calls:**
   - `GET /api/v1/admin/login-connection`
   - Test sign-in: `POST /api/v1/admin/login-connection/test`
+- **Loading:** `SkeletonRows`.
 - **The test answer** reads `PASSED`, `FAILED` or `NO_CONNECTION`. Anything but `PASSED` counts as not passed. The platform-core code is shown as it is. `codeHint` explains `IDN_TEST_SIGN_IN_REQUIRED`.
 
-### Integrations (`Integrations.tsx`)
+### Sending systems (`Integrations.tsx`; tab `integrations`)
 
 - **Shows:**
   - the sending systems, with their status (`statusLine`)
@@ -409,7 +444,7 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
     - its settings: `PUT .../{id}`
     - each changed field: `PUT .../{id}/source-fields/{fieldKey}`
   - A new system can be saved as paused.
-- **Loading:** "Loading…".
+- **Loading:** `SkeletonRows`.
 - **Empty:**
   - "No sending systems yet. Add the first one."
   - "No fields yet."
@@ -417,6 +452,8 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 
 ### Notifications (IT) (`NotificationsIt.tsx`)
 
+- **Shows:** Channels (mail, Teams and Slack from the install configuration; where each secret is kept, never a secret), "Nothing is sent yet" while the channels aren't connected, the app address and Connect, the destinations table (rows below 900 px), Customer time zone, Technical notifications, IT Admins who get e-mail.
+- **Loading:** `SkeletonRows`.
 - **Calls:**
   - `GET /api/v1/admin/notifications/it`
   - Connect channels: `PUT .../it`
@@ -432,14 +469,18 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 
 ### Other IT tabs
 
-- **Problems:** `Problems` with `role="tenantIt"`, plus `Checks` (see Platform operations).
-- **Audit report:** the same `AuditReports` as Business administration.
+- **Audit reports:** the same `AuditReports` as Business administration.
 - **About:** `About` with `role="tenantIt"`, which adds `Licence`. IT can also export usage with `POST /api/v1/admin/licence/usage-export?startAgain=`; `SDV-LIC-003` shows "start again".
 
-## Platform operations (`Operations.tsx`, `opsWords.ts`)
+## Platform operations (`Operations.tsx`, `opsWords.ts`, `OpsSession.tsx`, `opsSessionRules.ts`; task 0116)
 
-- **Who:** `PLATFORM_OPERATIONS_ADMIN` (`VIEW_TECHNICAL_FAILURES`). Task 0110b: the server gives Platform Operations its capabilities in an entity only during a support session (`GET /api/v1/support-session` tells whether one is open); outside one the area's calls are refused. The screen does not show the session yet (task 0116).
-- **Frame:** `AreaFrame`.
+- **Who:** `PLATFORM_OPERATIONS_ADMIN` (`VIEW_TECHNICAL_FAILURES`). Task 0110b: the server gives Platform Operations its capabilities in an entity only during a support session (`GET /api/v1/support-session` tells whether one is open); outside one the area's calls are refused.
+- **Design:** SPEC §9, boards `PlatformOps.dc.html` (tweak `page`) and `IpadV2.dc.html` "Platform operations". Tokens only, so the dark theme follows.
+- **Tabs** (`AREA_TABS.operations`): Overview, Problems, Storage, Health, Checks (task 0116; before inside Health), Audit log (`audit`; the label read "Audit"), About. Old addresses: `#/operations/intake` and `incidents` open Problems, `configuration` opens About.
+- **Frame:** the session bar, then `AreaFrame` (crumb "Platform operations", tab list "Platform operations sections"). The area tab on the top bar shows the problem count in red (`Shell.tsx` `useIncidentCount`, only while the session gives `VIEW_TECHNICAL_FAILURES`).
+- **Support-session bar** (`OpsSessionBar`, `SessionBarView`; `sessionBar`): under the header, quiet: "Support session · <customer> · granted by <name> (IT) · technical only, no document content · <3 h 12 min left> · The customer's IT ends it". The customer is the session's `tenantDisplayName`. Calls `GET /api/v1/support-session`, again every minute; the time left moves every 30 seconds. When the session has ended (or the time ran out) the bar turns amber: "The support session has ended… new requests are refused" with Reload; when the status can't be read: "Vero couldn't say whether the support session is still open" with Reload. Not shown (the server doesn't allow it): the reason (`SupportSessionService.Status` carries none) and End session (only `CONFIGURE_TENANT_AUTH`, IT, can end one).
+- **No session** (`OpsNoSession`, shown by `Shell.tsx` instead of "This page isn't part of your role" when the person holds the Platform operations role but the session gives no `VIEW_TECHNICAL_FAILURES`): "No support session is open for <entity>", what to ask the customer's IT admin (IT › Status, at most 4 hours, recorded in their audit), Check again (reload; "A session is open now. Reload to start." once `GET /api/v1/support-session` says open).
+- **iPad** (SPEC §10): below 900 px the tables marked `ops-rows` (problems, attempts, checks, services, storage, audit) become rows; panels are bottom sheets (`Drawer`); with a coarse pointer chips, links in tiles and buttons are at least 44 px.
 
 ### Overview
 
@@ -452,27 +493,30 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
   - `GET /api/v1/operations/retention-status`
   - `GET /api/v1/operations/audit-events?limit=100`
   - documents deleted today: `GET .../audit-events` with `action=DOCUMENT_RETENTION_DELETED`
-- **Loading:** "Loading…"; the cleanup tile says "Counting…".
+- **Loading:** `SkeletonRows`; the cleanup tile says "Counting…".
 - **Empty:** "Nothing lately besides searches and routine views."
 - **Error:** `FailureNotice` "The overview didn't load"; "The latest activity didn't load."
 
-### Problems (`Problems.tsx`, `problemWords.ts`)
+### Problems (`Problems.tsx`, `opsProblemRules.ts`, `problemWords.ts`; task 0116)
 
-- **Who:** Platform operations, and IT read only.
+- **Who:** Platform operations (this tab) and IT (inside IT › Status), read only.
+- **Kinds** (`opsProblemRules.ts`): the server's states map onto the chips: `PROCESSING_FAILED` Could not store; `PROCESSING`, `REDACTION_PROCESSING`, `RETENTION_DELETING` Stuck; `INCOMPLETE`, `OPEN`, `RECEIVING` Missing documents (`STATE_KIND`). A state of no kind is listed under All as "Other" and named in the callout "Some problems fit no kind"; a could-not-store code without words (`codesWithoutWords`, not in `PROCESSING_ERROR_WORDS`) is named in "Some codes have no words yet".
 - **Shows:**
-  - the problems, grouped by chips: Could not store, Stuck and Missing documents
-  - a drawer for each problem: What happened, What it means, What you can do, "Copy a note" (`problemNote`), Technical details
-  - a "too busy" callout when `busyAnswers.lastHour` is above 0
+  - one card "Problems by kind": chips All · Could not store · Stuck · Missing documents with counts (group "Show"), a note, Check again
+  - a callout when part of the list didn't load; the "too busy" callout when `busyAnswers.lastHour` is above 0
+  - the list "Problems list": Kind, What happened, Record, Sending system, Code (Platform operations only: the error code, the state, or "1 of 2 received · attention after 24 h"), Attempts, Last activity
+  - a panel for each problem (`ProblemBody`): What happened, What it means, What you can do, "Copy a note for the … team" (`problemNote`; not for "Other"), Technical details
   - Unidentified intake attempts (last 7 days)
-- **Calls:** `GET /api/v1/operations/summary`. "Check again" loads it again.
-- **Loading:** "Loading…".
+- **Calls:** `GET /api/v1/operations/summary` (`useProblems`). "Check again" loads it again.
+- **Loading:** `SkeletonRows`.
 - **Empty:** "No problems right now." / "None of this kind right now." / "None in the last 7 days."
-- **Error:** `FailureNotice` "Problems didn't load"; a callout when part of the list did not load.
+- **Error:** `FailureNotice` "Problems didn't load".
 
 ### Storage (read only)
 
 - **Shows:** each volume's role (`storageRoleWord`), how full it is and whether it can store (`canStoreWords`), "What to do" (`storageWhatToDo`) and Technical details.
 - **Calls:** `GET /api/v1/operations/summary`.
+- **Loading:** `SkeletonRows`.
 - **Empty:** "No storage volume is set up."
 - **Error:** `FailureNotice` "Storage didn't load".
 
@@ -480,7 +524,7 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 
 - **Shows:**
   - services: Vero, Database and Key service
-  - `Checks`
+  - a line pointing to Checks (task 0116: the checks moved to their own tab)
   - Automatic cleanup (`cleanupWords`)
   - a callout when the database schema doesn't match (`schemaWords`)
   - Technical details
@@ -494,15 +538,16 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 
 ### Checks (`Checks.tsx`, `checkWords.ts`)
 
-- **Who:** Platform operations (Health) and IT (Problems).
+- **Who:** Platform operations (tab Checks) and IT (IT › Status).
+- **Shows:** check, state, why, what to do and code (the server's cause and fix sentences of each check); Check again; Download diagnostic bundle with its note.
 - **Calls:**
-  - `GET /api/v1/operations/checks`
+  - `GET /api/v1/operations/checks` (Check again reads it again)
   - Download diagnostic bundle: `GET /api/v1/operations/diagnostic-bundle` (audited)
-- **Loading:** "Loading…".
+- **Loading:** `SkeletonRows`.
 - **Empty:** "Not checked yet. Check again in a minute."
 - **Error:** `FailureNotice` "The checks didn't load"; "Not saved".
 
-### Audit (`AuditLog.tsx`, `auditWords.ts`)
+### Audit log (`AuditLog.tsx`, `auditWords.ts`; tab `audit`)
 
 - **Shows:**
   - filters: activity group (`ACTIVITY_GROUPS`), person, period (default last 7 days), sensitivity and record number
@@ -512,7 +557,7 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - **Calls:**
   - `GET /api/v1/operations/audit-events` with a cursor; "Load older events" gets the next page
   - Export: `GET /api/v1/operations/audit-events/export` (audited)
-- **Loading:** "Loading…".
+- **Loading:** `SkeletonRows`.
 - **Empty:** "Nothing matches in the events loaded so far."
 - **Error:** `FailureNotice` "The audit didn't load"; "Older events didn't load"; an inline note when the export failed.
 
@@ -520,7 +565,7 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 
 - **Who:** Platform operations and IT.
 - **Shows:**
-  - facts: product, status, organization, sign-in, checked
+  - facts: product, status, organization, sign-in, database (task 0116: whether it matches this version, from `databaseSchema`), checked
   - "Copy details for support"
   - Technical details
   - IT also sees `Licence`
@@ -528,7 +573,7 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
   - `GET /api/v1/system/info`
   - `GET /api/v1/session`
   - IT only: `GET /api/v1/admin/login-connection`
-- **Loading:** "Loading…".
+- **Loading:** `SkeletonRows`.
 - **Error:** `FailureNotice` "About this installation didn't load".
 
 ## Design system (`DesignSystem.tsx`)
@@ -547,6 +592,10 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - `frontend/sdv-ui/src/main.tsx`
 - `frontend/sdv-ui/src/vite-env.d.ts`
 - `frontend/sdv-ui/src/r7/About.tsx`
+- `frontend/sdv-ui/src/r7/AdminDecisions.tsx`
+- `frontend/sdv-ui/src/r7/adminNotificationRules.ts`
+- `frontend/sdv-ui/src/r7/AdminRoles.tsx`
+- `frontend/sdv-ui/src/r7/adminRules.ts`
 - `frontend/sdv-ui/src/r7/AuditLog.tsx`
 - `frontend/sdv-ui/src/r7/AuditReports.tsx`
 - `frontend/sdv-ui/src/r7/auditReportWords.ts`
@@ -625,6 +674,12 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - `frontend/sdv-ui/src/r7/viewerRules.ts`
 - `frontend/sdv-ui/src/r7/ItLook.tsx`
 - `frontend/sdv-ui/src/r7/itLookRules.ts`
+- `frontend/sdv-ui/src/r7/ItAccess.tsx`
+- `frontend/sdv-ui/src/r7/ItStatus.tsx`
+- `frontend/sdv-ui/src/r7/itStatusRules.ts`
+- `frontend/sdv-ui/src/r7/OpsSession.tsx`
+- `frontend/sdv-ui/src/r7/opsSessionRules.ts`
+- `frontend/sdv-ui/src/r7/opsProblemRules.ts`
 - `frontend/sdv-ui/src/r7/topbar/AccountMenu.tsx`
 - `frontend/sdv-ui/src/r7/topbar/topbar.css`
 - `frontend/sdv-ui/src/r7/topbar/TopBar.tsx`
@@ -637,12 +692,9 @@ File paths are relative to `frontend/sdv-ui/src/`.
 |---|---|---|
 | `r7/About.tsx:52` | naming | The Build line falls back to `'SDV'` when the server sends no `productCode`. |
 | `r7/Sensitivity.tsx:239` | doc-code gap | The request text says "within 24 hours" as a fixed value. |
-| `r7/LegalHolds.tsx:93` | defect | The search label is fixed as "Contract number" instead of the record's own identifier label. |
 | `r7/EntityChoice.tsx:72` | unused | Tells a Business Admin they can activate further entities, but no screen calls `POST /api/v1/admin/entities/{slotId}/activate`. |
-| `r7/Licence.tsx:25` | doc-code gap | Shows the server's `clockMessage` text. |
 | `r7/Notices.tsx:143` | doc-code gap | The `IntakeNotices` pop-up shows the server's notice `message` text (For you's Updates uses its own words, `sentAgainLine`). |
 | `r7/NotificationsIt.tsx:78` | doc-code gap | Shows the server's `reason` text next to the code. |
-| `r7/Governance.tsx:99` | naming | The People & roles banner names an outside sign-in product as an example, against the independence rule. |
 | `r7/Integrations.tsx:333` | naming | The "Where the secret is kept" placeholder starts with an outside sign-in product's name. |
 | `r7/Integrations.tsx:131` | defect | After a failed load, the list says "No sending systems yet. Add the first one." under the error card. |
 | `r7/Problems.tsx:106` | defect | After a failed load, the list says "No problems right now." under the error card. |

@@ -41,11 +41,9 @@ export function FieldList({ allowed, onImported }: { allowed: boolean; onImporte
     const done = await importFieldList(file)
     setLines(null); toast({ title: 'Field list imported', detail: importWords(done) }); onImported()
   })
-  return <section className="v-panel" aria-label="Field list file"><div className="v-panel-body">
-    <div className="stack grow" style={{ gap: 3 }}>
-      <h2 className="sf-title-h">Field list</h2>
-      <span className="muted">The fields of this entity as a file, to use in another product, or to take over from one.</span>
-    </div>
+  return <section className="v-panel adm-card" aria-label="Field list file">
+    <h2 className="adm-card-h">Field list</h2>
+    <p className="muted">The fields of this entity as a file, to use in another product, or to take over from one.</p>
     {error && <FailureNotice failure={error} loadTitle="" onRetry={() => undefined} />}
     <div className="row wrap" style={{ gap: 8 }}>
       <button type="button" className="v-btn sm" disabled={!allowed || busy} onClick={() => void save()}>Export field list</button>
@@ -59,5 +57,5 @@ export function FieldList({ allowed, onImported }: { allowed: boolean; onImporte
       <table className="v-table" aria-label="What the import does"><thead><tr><th>Field</th><th>Key</th><th>Result</th></tr></thead>
         <tbody>{lines.map((l) => <tr key={l.fieldKey}><td>{l.label}</td><td className="mono">{l.fieldKey}</td><td>{OUTCOME[l.outcome]}{l.conflict ? `: ${CONFLICT[l.conflict] ?? 'conflict'}` : ''}</td></tr>)}</tbody></table>
     </Dialog>}
-  </div></section>
+  </section>
 }

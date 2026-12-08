@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { KeepingDocuments } from './KeepingDocuments'
 import { AREA_TABS, useStore } from './store'
-import { type Capability } from './model'
-import { ActionError, LoadErrorCard, toFailure, type Failure } from './CardError'
-import { Badge, Banner, Callout, GroupTabs, PageHead, Panel, Switch, Tabs, groupFor, type AreaGroup } from './ui'
-import { getRolePolicy, saveRolePolicy, type RolePolicy } from './liveApi'
+import { GroupTabs, PageHead, Tabs, groupFor, type AreaGroup } from './ui'
+import { ADMIN_GROUPS, ADMIN_LEDE } from './adminRules'
+import { AdminRoles } from './AdminRoles'
+import { AdminDecisions } from './AdminDecisions'
 import { SearchFields } from './SearchFields'
 import { LegalHolds } from './LegalHolds'
 import { Restrictions } from './Restrictions'
@@ -28,113 +28,28 @@ export function AreaFrame({ crumbs, title, lede, actions, children, attention = 
   )
 }
 
-const LEDE: Record<string, string> = {
-  access: 'The roles Vero knows, and what each one is for. People get a role in your company’s sign-in system.',
-  roles: 'Choose what each business role may do with documents.',
-  retention: 'How long Vero keeps documents before deleting them for good.',
-  holds: 'Documents on hold are never deleted by the daily cleanup, whatever the keeping rule says.',
-  // Task 0055.
-  restrictions: 'Everything restricted, in one place. Read only: each part links to the page where it is changed.',
-  metadata: 'Which fields people can search, how they match, and what a record is called.',
-  // Task 0032, board Reports-Intake.
-  reports: 'Counts only. No document contents, titles or names.',
-  licence: 'What your licence allows and how much of it this entity uses.',
-  notifications: 'Which of this entity’s events send a message, how often, by e-mail and to which Teams or Slack channels.',
-  // Task 0050: the sealed audit report.
-  'audit-report': 'A sealed copy of the audit for a period, to hand to an auditor. Nobody can change what Vero recorded.',
-}
-
+/**
+ * Task 0116 (SPEC §9, boards AdminRules, AdminOversight, IpadV2): the Business admin's area Admin. Group tabs Access ·
+ * Records rules · Oversight above each group's page tabs (adminRules.ts ADMIN_GROUPS). Approvals are in For you (task
+ * 0114); People & roles is part of Roles and permissions (the old address opens it, store.tsx toRoute).
+ */
 export function Governance() {
   const { route } = useStore()
-  const tab = AREA_TABS.governance.find((t) => t.id === route.tab)!
-  // Task 0114 (SPEC §9): Approvals and their count moved to For you.
+  const tab = AREA_TABS.governance.find((t) => t.id === route.tab) ?? AREA_TABS.governance[0]
   return (
-    <AreaFrame crumbs={['Business administration', tab.label]} title={tab.label} lede={LEDE[route.tab]}>
-      {route.tab === 'access' && <PeopleTab />}
-      {route.tab === 'roles' && <RolesTab />}
-      {route.tab === 'retention' && <KeepingDocuments />}
-      {route.tab === 'holds' && <LegalHolds />}
-      {route.tab === 'restrictions' && <Restrictions />}
-      {route.tab === 'licence' && <Licence role="businessAdmin" />}
-      {route.tab === 'metadata' && <SearchFields />}
-      {route.tab === 'notifications' && <NotificationsBusiness />}
-      {route.tab === 'reports' && <Reports />}
-      {route.tab === 'audit-report' && <AuditReports />}
+    <AreaFrame crumbs={['Admin', tab.label]} title={tab.label} lede={ADMIN_LEDE[tab.id]} groups={ADMIN_GROUPS}>
+      <div className="adm">
+        {tab.id === 'roles' && <AdminRoles />}
+        {tab.id === 'notifications' && <NotificationsBusiness />}
+        {tab.id === 'metadata' && <SearchFields />}
+        {tab.id === 'retention' && <KeepingDocuments />}
+        {tab.id === 'holds' && <LegalHolds />}
+        {tab.id === 'restrictions' && <Restrictions />}
+        {tab.id === 'decisions' && <AdminDecisions />}
+        {tab.id === 'reports' && <Reports />}
+        {tab.id === 'audit-report' && <AuditReports />}
+        {tab.id === 'licence' && <Licence role="businessAdmin" />}
+      </div>
     </AreaFrame>
   )
-}
-
-/** The roles a customer manages. Platform operations is the service provider's role and is not listed. */
-const PEOPLE_ROLES: { name: string; purpose: string; claim: string; changeable: boolean }[] = [
-  { name: 'Business user', purpose: 'Find records and read their documents', claim: 'BUSINESS_USER', changeable: true },
-  { name: 'Document steward', purpose: 'Everything a business user does, plus download and permanent redaction', claim: 'DOCUMENT_STEWARD', changeable: true },
-  { name: 'Restricted steward', purpose: 'Everything a document steward does, plus highly confidential documents. Never also an admin', claim: 'RESTRICTED_STEWARD', changeable: false },
-  { name: 'Business admin', purpose: 'Rules for roles, keeping documents and search fields', claim: 'BUSINESS_ADMIN', changeable: false },
-  { name: 'IT', purpose: 'Storage, sign-in and the systems that send documents', claim: 'IT_ADMIN', changeable: false },
-]
-
-function PeopleTab() {
-  return <>
-    <Panel flush>
-      <table className="v-table"><thead><tr><th>Role</th><th>What it is for</th><th>Name in your sign-in system</th><th>Can change in Vero</th></tr></thead>
-        <tbody>{PEOPLE_ROLES.map((r) => <tr key={r.claim}>
-          <td className="lead" data-label="Role"><strong style={{ fontWeight: 500 }}>{r.name}</strong></td>
-          <td data-label="What it is for">{r.purpose}</td>
-          <td data-label="Name in your sign-in system"><span className="mono">{r.claim}</span></td>
-          <td data-label="Can change in Vero" className={r.changeable ? undefined : 'faint'}>{r.changeable ? 'Yes, in Roles & permissions' : 'Fixed'}</td>
-        </tr>)}</tbody>
-      </table>
-    </Panel>
-    <Banner tone="info" lead="To give someone a role,">add them to the group with that name in your sign-in system (for example Okta). Vero never stores passwords and does not keep its own list of people, so there is nothing to add here.</Banner>
-    <p className="faint" style={{ fontSize: 13 }}>Platform operations is your service provider’s role and is not listed here.</p>
-  </>
-}
-
-/** Document actions in words. "Search records and open documents" is always on (search and view). */
-const ROLE_ACTIONS: { label: string; capability?: Capability; permanent?: boolean }[] = [
-  { label: 'Search records and open documents' },
-  { label: 'Download the PDF', capability: 'DOWNLOAD_CURRENT_PDF' },
-  { label: 'Print', capability: 'PRINT_DOCUMENT' },
-  { label: 'Add tags', capability: 'ADD_DOCUMENT_TAG' },
-  { label: 'Add comments', capability: 'ADD_DOCUMENT_COMMENT' },
-  { label: 'Permanently redact', capability: 'PERMANENT_REDACTION', permanent: true },
-]
-
-function RolesTab() {
-  const { can, toast } = useStore()
-  const [policy,setPolicy] = useState<RolePolicy|null>(null)
-  const [draft,setDraft] = useState<RolePolicy['roles']>({})
-  const [loading,setLoading] = useState(true)
-  const [saving,setSaving] = useState(false)
-  const [loadFailure,setLoadFailure] = useState<Failure|null>(null)
-  const [saveFailure,setSaveFailure] = useState<Failure|null>(null)
-  const [reload,setReload] = useState(0)
-  useEffect(()=>{let active=true;setLoading(true);setLoadFailure(null);getRolePolicy().then(p=>{if(active){setPolicy(p);setDraft(p.roles)}}).catch(e=>{if(active)setLoadFailure(toFailure('Roles & permissions did not load',e))}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[reload])
-  const cols = [{code:'BUSINESS_USER',name:'Business user'},{code:'DOCUMENT_STEWARD',name:'Document steward'}]
-  const dirty=policy!==null && JSON.stringify(draft)!==JSON.stringify(policy.roles)
-  const toggle=(code:string,c:Capability,on:boolean)=>setDraft(d=>({...d,[code]:{...d[code],[c]:on}}))
-  const save=async()=>{
-    if(saving||!can('CONFIGURE_ROLE_PERMISSIONS'))return
-    setSaving(true);setSaveFailure(null)
-    try{const result=await saveRolePolicy(draft);setPolicy(result);setDraft(result.roles);toast({tone:'ok',title:'Permissions saved'})}
-    catch(e){setSaveFailure(toFailure('Saving roles & permissions failed',e))}
-    finally{setSaving(false)}
-  }
-  return <>
-    {loading && !policy && <Callout title="Loading roles & permissions" />}
-    {loadFailure && <LoadErrorCard title="Roles & permissions didn't load" failure={loadFailure} onRetry={()=>setReload(n=>n+1)} />}
-    {saveFailure && <ActionError title="The changes weren't saved" failure={saveFailure} />}
-    {policy && <section className="v-panel flush">
-      <div className="v-panel-body">
-        <table className="v-table"><thead><tr><th>Action</th>{cols.map(c=><th key={c.code}>{c.name}</th>)}</tr></thead>
-        <tbody>{ROLE_ACTIONS.map(a=><tr key={a.label}><td className="lead" data-label="Action"><span style={{fontWeight:400}}>{a.label}</span>{a.permanent&&<> <Badge tone="bad">Cannot be undone</Badge></>}</td>
-        {cols.map(col=><td key={col.code} data-label={col.name}>{!a.capability?<span className="faint" style={{fontSize:13}}>Always on</span>:<Switch label={a.label+' for '+col.name} checked={!!draft[col.code]?.[a.capability]} onChange={on=>toggle(col.code,a.capability!,on)} disabled={!can('CONFIGURE_ROLE_PERMISSIONS') || saving || !policy.configurableCapabilities.includes(a.capability)}/>}</td>)}</tr>)}</tbody></table>
-      </div>
-      <footer className="roles-foot row wrap">
-        <span className="faint grow" style={{fontSize:13}}>Changes apply the next time each person does something. Every change is recorded in the audit.</span>
-        <button type="button" className="v-btn" onClick={()=>setDraft(policy.roles)} disabled={!dirty||saving}>Undo changes</button>
-        <button type="button" className="v-btn primary" disabled={!dirty||saving||!can('CONFIGURE_ROLE_PERMISSIONS')} onClick={()=>void save()}>{saving?'Saving…':'Save'}</button>
-      </footer>
-    </section>}
-  </>
 }

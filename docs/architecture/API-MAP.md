@@ -257,7 +257,7 @@ All answers carry `no-store` and a strict content security policy.
 
 ## ItLookController (`WEB/grants`)
 
-Task 0110b, "Let IT look" (`docs/product/ROLES-AND-ACCESS.md` section 6). No screen yet (0112/0113/0116).
+Task 0110b, "Let IT look" (`docs/product/ROLES-AND-ACCESS.md` section 6). Screens: the Business side grants (task 0112/0113, `UI/ItLook.tsx`); IT opens its looks read-only from IT › Status, "Access granted to you and to support" (task 0116, `UI/ItAccess.tsx`).
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
@@ -271,7 +271,7 @@ Task 0110b, "Let IT look" (`docs/product/ROLES-AND-ACCESS.md` section 6). No scr
 
 ## SupportSessionController (`WEB/grants`)
 
-Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). No screen yet.
+Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Screens (task 0116): IT › Status, "Access granted to you and to support" (`UI/ItAccess.tsx`: list, grant, End now), and the Operations session bar (`UI/OpsSession.tsx`, from the status call). The status call carries no reason, so the bar shows none; Platform operations cannot end a session (only the IT Admin can).
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|

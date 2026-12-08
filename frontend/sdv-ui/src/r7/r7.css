@@ -422,9 +422,6 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .ws-kv dt { color: var(--ink-3); }
 .ws-kv dd { margin: 0; overflow-wrap: anywhere; }
 
-/* ---------- Shared error card (task 0008) ---------- */
-.roles-foot { gap: 10px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
-
 /* ---------- Records (task 0112, SPEC §4, boards RecordsC, RecordsCDark, RecordsResults, IpadV2) ----------
    One page: greeting (or "Records" and the count line), one search box with Filters and Search inside it, the filter
    row, then Recently viewed and Needs attention side by side, or the results. Full width from the 24 px gutter. */
@@ -694,10 +691,6 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .vw-itclock { flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .vw-itsheet { background: var(--surface); border-top: 1px solid var(--line); padding: 8px 16px 12px; }
 .vw-itsheet summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.it-looks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.it-look { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); }
-.it-look:first-child { border-top: 0; }
-.it-look .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* Reading view: the sides are hidden; the page keeps its reading width. */
 .vw.reading .vw-bar:first-child { border-bottom-color: transparent; }
@@ -749,13 +742,8 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .op-audit-filters{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr)) auto;gap:12px;align-items:end}.op-audit-toolbar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px}.op-audit-advanced{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.op-audit-details{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);border-radius:8px;padding:14px;max-height:340px;overflow:auto}@media(max-width:1150px){.op-audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.op-audit-advanced{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.op-audit-filters,.op-audit-advanced{grid-template-columns:minmax(0,1fr)}}
 
 /* Keeping documents (task 0009) */
-.keep-now { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; padding: 20px 22px; }
-.keep-rule { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
-.keep-fact { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-body); line-height: 1.5; }
-.keep-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.keep-facts p { margin: 0; }
-.keep-period, .sf-match { border: 0; padding: 0; margin: 0; min-width: 0; }
-.keep-period legend, .sf-match legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+.adm-period, .sf-match { border: 0; padding: 0; margin: 0; min-width: 0; }
+.adm-period legend, .sf-match legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
 small.bad { color: var(--danger); }
 
 /* Search fields (task 0009) */
@@ -763,12 +751,6 @@ small.bad { color: var(--danger); }
 .sf-source > span { font-size: var(--fs-small); font-weight: 400; color: var(--ink-3); white-space: nowrap; }
 /* As wide as the longest name, up to the panel width (task 0020, item 5). */
 .sf-source .v-select { width: auto; min-width: 190px; max-width: 100%; }
-.sf-title .v-panel-body { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
-.sf-title-h { font-size: var(--fs-body); font-weight: 600; margin: 0; }
-.sf-title .muted { font-size: var(--fs-meta); }
-.sf-title .v-select { width: auto; min-width: 170px; }
-.sf-title .grow { flex: 1 1 280px; }
-.sf-title-note { flex-basis: 100%; margin: 0; font-size: 13px; }
 .sf-table .sf-grip { width: 1%; padding-right: 0; }
 .sf-handle { cursor: grab; touch-action: none; }
 .sf-dragging td { background: var(--primary-soft); }
@@ -776,7 +758,6 @@ small.bad { color: var(--danger); }
 .sf-sub { display: block; font-size: 12px; margin-top: 2px; }
 .sf-hint { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line-soft); font-size: var(--fs-meta); }
 .sf-table tbody tr.sf-editing td { background: var(--primary-soft); }
-.sf-limits-card { display: flex; align-items: center; gap: 22px; padding: 12px 12px; flex-wrap: wrap; }
 .sf-limits { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: var(--fs-small); }
 .sf-limits b { font-weight: 500; }
 .sf-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); margin-bottom: 6px; cursor: pointer; }
@@ -884,7 +865,7 @@ small.bad { color: var(--danger); }
 .ov-tile .k { font-size: var(--fs-small); color: var(--ink-3); }
 .ov-tile .v { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .ov-tile.bad .v { color: var(--danger); }
-.ov-tile.warn .v { color: #a66f00; }
+.ov-tile.warn .v { color: var(--attention-text); }
 .ov-tile.ok .v { color: var(--primary); }
 .ov-tile .d { font-size: var(--fs-meta); color: var(--ink-2); }
 .ov-tile .ov-open { margin-top: auto; padding-top: 6px; font-size: var(--fs-meta); font-weight: 500; color: var(--primary); }
@@ -1054,9 +1035,6 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .v-link:hover { color: var(--ink); text-decoration: underline; }
 
 
-.hold-form { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
-.hold-fields { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
-.hold-fields .v-field { display: flex; flex-direction: column; gap: 6px; }
 /* Task 0115 (SPEC §7, boards QuarantineV2, IpadV2): the Quarantine page and its incident panel. Every colour from the
    tokens (light and dark); rows of two lines, the panel a sheet and tables as rows below 900 px; targets 44 px. */
 .qa { gap: 18px; }
@@ -1145,14 +1123,6 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
   .qa-levels { grid-template-columns: 1fr; }
   .qa-count-note { margin-left: 0; }
 }
-.hold-fields .v-field > span { font-size: var(--fs-small); font-weight: 500; }
-.hold-fields .v-input { height: 40px; }
-.hold-found { display: flex; align-items: center; gap: 12px; background: color-mix(in oklab, var(--primary-soft) 45%, var(--surface)); border: 1px solid color-mix(in oklab, var(--primary) 22%, var(--line)); border-radius: 9px; padding: 9px 12px; font-size: 14px; flex-wrap: wrap; }
-.hold-found svg { color: var(--primary-soft-ink); }
-.hold-found.warn { background: var(--attention-box); border-color: var(--attention-line); }
-.hold-found.warn svg { color: var(--attention); }
-.hold-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.hold-head h2 { font-size: 15px; font-weight: 600; }
 
 .v-notice { position: fixed; z-index: 60; right: 20px; bottom: 20px; width: 380px; max-width: calc(100vw - 32px); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.16); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .v-notice header { display: flex; align-items: center; gap: 8px; }
@@ -1160,8 +1130,6 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .v-notice li b { font-weight: 500; }
 @media (max-width: 900px) { .v-notice { left: 16px; right: 16px; bottom: 76px; width: auto; } }
 .v-req-whole { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--attention); background: var(--attention-soft); border-radius: var(--radius-pill); padding: 1px 7px; text-transform: none; }
-.keep-held { margin-top: 6px; }
-.keep-held .v-link { color: var(--primary-soft-ink); font-weight: 500; }
 .au-level { min-width: 170px; }
 
 /* Task 0032, board Reports-Intake: the Business admin's Reports tab (Daily intake). */
@@ -1244,7 +1212,6 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .ntf-empty { margin: 0; padding: 8px 0; }
 .ntf-add { padding: 12px 16px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .ntf-lists { padding: 12px 16px; }
-.ntf-foot { margin: 0; padding: 4px 16px 12px; font-size: 13px; }
 
 /* ---------- Motion (task 0111, SPEC §2) ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -1420,4 +1387,122 @@ button.v-tile:active { transform: scale(.97); }
   .fy-bulk { left: 12px; right: 12px; bottom: 76px; }
   .fy-bulk .v-btn, .fy-select, .fy-tools .v-btn { min-height: 44px; }
   .fy-rel-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* 0116 IT and Operations (part B) */
+/* SPEC §9, §10; boards ItAdmin, PlatformOps, IpadV2. Tokens only, so the dark theme follows. */
+/* IT › Status: four plain-words tiles, a dot by how each is. */
+.it-tiles { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 640px) { .it-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .it-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.it-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; }
+.it-tile-head { display: flex; align-items: center; gap: 8px; }
+.it-tile-text { font-size: var(--fs-small); color: var(--ink-2); }
+.it-tile .v-link { margin-top: auto; }
+.it-dot { width: 10px; height: 10px; border-radius: 2px; flex: none; background: var(--kind-grey); }
+.it-dot.ok { background: var(--ok-ink); }
+.it-dot.warn { background: var(--attention); }
+.it-dot.bad { background: var(--danger); }
+/* Access granted to you and to support: one row per grant, the action on the right. */
+.it-access { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.it-access-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 56px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-small); }
+.it-access-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.it-access-row b { font-weight: 500; }
+.it-access-note { margin: 0; font-size: var(--fs-meta); }
+/* Problems by kind: the title, the chips, a note and Check again in one card. */
+.ops-kinds { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; }
+.ops-kinds-note { flex: 1 1 260px; font-size: var(--fs-meta); }
+.ops-empty { padding: 16px; margin: 0; }
+.ops-card-head { padding: 12px 16px 4px; }
+.ops-card-head p { margin: 4px 0 0; font-size: var(--fs-meta); }
+.ops-foot { padding: 0 16px 12px; margin: 0; font-size: var(--fs-meta); }
+.ops-area, .it-area { display: flex; flex-direction: column; gap: 16px; }
+/* Operations: the quiet support-session bar under the header. */
+.ops-session { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px var(--gutter); background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: var(--fs-small); color: var(--ink); }
+.ops-session.ended { background: var(--attention-box); color: var(--attention-text); border-bottom-color: var(--attention-line); }
+.ops-session-pill { flex: none; padding: 2px 10px; border-radius: var(--radius-pill); background: var(--ink); color: var(--on-ink); font-size: 12px; font-weight: 600; }
+.ops-session-left { flex: none; font-variant-numeric: tabular-nums; }
+.ops-session-end { flex: none; font-size: var(--fs-meta); }
+/* iPad portrait and below (SPEC §10): these tables become rows; buttons, chips and rows are at least 44 px to touch. */
+@media (max-width: 899px) {
+  .ops-rows thead { display: none; }
+  .ops-rows, .ops-rows tbody, .ops-rows tr, .ops-rows td { display: block; width: 100%; }
+  .ops-rows tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .ops-rows tr:last-child { border-bottom: 0; }
+  .ops-rows td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; }
+  .ops-rows td::before { content: attr(data-label); color: var(--ink-3); font-size: 13px; text-align: left; flex: none; }
+  .ops-rows td.lead { display: block; text-align: left; padding-bottom: 6px; font-weight: 500; }
+  .ops-rows td.lead::before, .ops-rows td.act::before, .ops-rows td:not([data-label])::before { display: none; }
+  .ops-rows .act { display: none; }
+  .ops-rows tbody tr[aria-selected='true'] td { background: none; }
+  .ops-rows tbody tr[aria-selected='true'] { background: var(--primary-soft); }
+}
+@media (pointer: coarse) {
+  .ops-kinds .pr-chip, .it-tile .v-link { min-height: 44px; }
+  .ops-rows tbody tr.clickable { min-height: 56px; }
+  .ops-session .v-btn { min-height: 44px; }
+}
+
+/* 0116 Admin (part A) — SPEC §9, §10; boards AdminRules, AdminOversight, IpadV2. The Business admin's Admin area: every
+   colour from the tokens (light and dark); tables become rows and grids one column below 900 px; targets ≥ 44 px on touch. */
+.adm { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.adm-head { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.adm-head h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; }
+.adm-head .faint { font-size: var(--fs-meta); }
+.adm-foot, .adm-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.adm-foot { padding: 12px 16px; border-top: 1px solid var(--line); }
+.adm-foot .grow, .adm-actions .grow { flex: 1 1 220px; font-size: var(--fs-meta); }
+.adm-pad { padding: 14px 16px; margin: 0; }
+.adm-note { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); font-size: var(--fs-small); color: var(--muted); }
+.adm-note b { color: var(--ink); font-weight: 600; }
+.adm-strong { font-weight: 500; }
+.adm-mark { color: var(--muted); font-size: var(--fs-meta); }
+.adm .v-table tr.adm-changed td { background: var(--surface-2); }
+.adm-small { margin: 0; font-size: var(--fs-meta); }
+.adm-sub { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
+.adm-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; }
+.adm-card p { margin: 0; }
+.adm-card-h { margin: 0; font-size: 15px; font-weight: 600; }
+.adm-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.adm-form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
+.adm-form .v-textarea { max-width: 72ch; }
+.adm-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+.adm-fields .v-field { display: flex; flex-direction: column; gap: 6px; }
+.adm-fields .v-field > span { font-size: var(--fs-small); font-weight: 500; }
+.adm-fields .grow { flex: 1 1 240px; }
+.adm-w-number { width: 300px; max-width: 100%; }
+.adm .v-select.adm-auto { width: auto; }
+.adm-two, .adm-three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 900px) { .adm-two { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .adm-three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.adm-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 24px; padding: 16px 18px; }
+.adm-facts > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.adm-facts .faint { font-size: var(--fs-meta); }
+.adm-big { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.adm-found { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--ok-bg); color: var(--ok-ink); }
+.adm-found.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.adm-choice { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.adm-choice-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: var(--fs-small); }
+.adm-choice-row { align-items: center; min-height: 32px; }
+.sf-order { gap: 4px; flex-wrap: nowrap; }
+.adm .v-select.sf-mode { width: auto; min-width: 140px; }
+/* Reports: the four reports as pills, the chosen one filled (board AdminOversight). */
+.adm .rpt-subtabs { flex-wrap: wrap; }
+.adm .rpt-subtabs button { min-height: 36px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.adm .rpt-subtabs button.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
+@media (max-width: 899px) {
+  .adm .v-table thead { display: none; }
+  .adm .v-table, .adm .v-table tbody, .adm .v-table tr, .adm .v-table td { display: block; width: 100%; }
+  .adm .v-table tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .adm .v-table tr:last-child { border-bottom: 0; }
+  .adm .v-table td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border: 0; text-align: right; }
+  .adm .v-table td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 13px; text-align: left; }
+  .adm .v-table td.lead { display: block; padding-bottom: 6px; text-align: left; }
+  .adm .v-table td.lead::before, .adm .v-table td.act::before { display: none; }
+  .adm .v-table td.act { justify-content: flex-end; }
+  .adm .v-table td.sf-grip { justify-content: flex-start; }
+  .adm-w-number { width: 100%; }
+}
+@media (pointer: coarse) {
+  .adm .v-select, .adm .v-input, .adm .v-check, .adm-choice-row, .adm .rpt-subtabs button { min-height: 44px; }
+  .adm .v-switch::before { content: ''; position: absolute; inset: -10px -2px; }
 }

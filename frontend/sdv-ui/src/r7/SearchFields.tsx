@@ -1,27 +1,19 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { GripVertical } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
 import { useStore } from './store'
 import { BUSINESS_LIMITS, type SearchMode } from './model'
 import { FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
 import { FieldList } from './FieldList'
-import { Callout, Drawer, Switch, TechDetails } from './ui'
+import { Callout, Drawer, SkeletonRows, Switch, TechDetails } from './ui'
 import {
   adminMetadataFields, adminMetadataSources, caseFields, setFieldSensitive, type CaseField, getMetadataDisplayOrder, getRecordTitleFields, saveMetadataDisplayOrder, saveRecordTitleFields,
   updateBusinessMetadata, type AdminMetadataField, type AdminMetadataSource,
 } from './liveApi'
+import { MATCH_CHOICES, MAX_PAGE_SIZE, SENSITIVE_MATCH, matchWords, moveKey, sameList } from './adminRules'
 
 // Task 0009 Part B (finding 22) and Part C: search fields in words, drag to reorder, and the Record title setting.
-
-/** How a field matches, in words. Starts with and Contains ignore case on the server; Exact follows the stored form. */
-export const MATCH_WORDS: Record<SearchMode, string> = { EXACT: 'Exact, any case', PREFIX: 'Starts with, any case', PARTIAL: 'Contains, any case' }
-const MATCH_CHOICES: { mode: SearchMode; label: string; example: string }[] = [
-  { mode: 'EXACT', label: 'Exact', example: 'Must match all of it' },
-  { mode: 'PREFIX', label: 'Starts with', example: '“Pat” finds Patel' },
-  { mode: 'PARTIAL', label: 'Contains', example: '“tel” finds Patel' },
-]
-/** The server's largest page of search results. */
-const MAX_PAGE_SIZE = 50
-const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+// Task 0116 (SPEC §9, board AdminRules "Search fields"): ↑ ↓ beside the drag handle, how it matches and Sensitive in the
+// table, then Record title, Limits and Field list as three cards. The Edit panel keeps the label and every rule.
 
 /** Task 0078: values are compared without capitals and with single spaces. */
 const CASE_NOTE = 'Upper and lower case never matter.'
@@ -128,13 +120,18 @@ export function SearchFields() {
     const keys = fields.map((f) => f.fieldKey)
     if (!sameList(keys, dragStart.current)) void saveOrder(keys)
   }
-  const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const to = e.key === 'ArrowUp' ? index - 1 : e.key === 'ArrowDown' ? index + 1 : -1
-    if (to < 0 || to >= fields.length || busy) return
-    e.preventDefault()
-    const keys = fields.map((f) => f.fieldKey); [keys[index], keys[to]] = [keys[to], keys[index]]
+  /** ↑ ↓ (buttons, or the arrow keys on the handle): one place up or down, saved at once. */
+  const move = (index: number, by: -1 | 1, focus: string) => {
+    if (busy || !allowed) return false
+    const keys = moveKey(fields.map((f) => f.fieldKey), index, by)
+    if (!keys) return false
     reorder(keys); void saveOrder(keys)
-    requestAnimationFrame(() => rows.current.get(keys[to])?.querySelector<HTMLButtonElement>('.sf-handle')?.focus())
+    requestAnimationFrame(() => rows.current.get(keys[index + by])?.querySelector<HTMLButtonElement>(focus)?.focus())
+    return true
+  }
+  const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+    if (by && move(index, by, '.sf-handle')) e.preventDefault()
   }
 
   const saveTitle = async () => {
@@ -153,17 +150,49 @@ export function SearchFields() {
     return next.filter(Boolean)
   })
 
+  const sensitive = (key: string) => !!rules.get(key)?.sensitive
   return <>
     {error && <FailureNotice failure={error} loadTitle="Search fields didn't load" onRetry={() => setReload((x) => x + 1)} />}
     {sources.length > 1 && <label className="v-field sf-source"><span>Sending system</span>
       <select className="v-select" value={sourceId} onChange={(e) => setSourceId(e.target.value)}>{sources.map((s) => <option key={s.sourceId} value={s.sourceId}>{s.displayName}</option>)}</select>
     </label>}
-    {loading ? <Callout title="Loading">Reading the search fields…</Callout> : !error && fields.length === 0 ? <Callout title="No fields yet">IT adds the fields a sending system sends. They appear here once it has.</Callout> : fields.length > 0 && <>
-      <section className="v-panel sf-title" aria-labelledby="sf-title-h"><div className="v-panel-body">
-        <div className="stack grow" style={{ gap: 3 }}>
-          <h2 id="sf-title-h" className="sf-title-h">Record title</h2>
-          <span className="muted">What each record is called in results, the record panel and the viewer.</span>
-        </div>
+    {loading ? <section className="v-panel flush"><SkeletonRows rows={5} columns={5} label="Loading the search fields" /></section>
+      : !error && fields.length === 0 ? <Callout title="No fields yet">IT adds the fields a sending system sends. They appear here once it has.</Callout> : fields.length > 0 &&
+      <section className="v-panel flush" aria-label="Fields">
+        <table className="v-table sf-table" aria-label="Search fields">
+          <thead><tr><th className="sf-grip">Order</th><th>Field</th><th>Searchable</th><th>How it matches</th><th>Sensitive</th><th className="act"><span className="sr-only">Edit</span></th></tr></thead>
+          <tbody>{fields.map((f, i) => (
+            <tr key={f.fieldKey} ref={(el) => { if (el) rows.current.set(f.fieldKey, el); else rows.current.delete(f.fieldKey) }} className={dragKey === f.fieldKey ? 'sf-dragging' : draft?.fieldKey === f.fieldKey ? 'sf-editing' : undefined}>
+              <td className="sf-grip" data-label="Order"><span className="row sf-order">
+                <button type="button" className="v-btn quiet icon sm sf-handle" aria-label={`Move ${f.displayLabel}. Use the arrow keys or drag.`} disabled={!allowed || busy}
+                  onPointerDown={(e) => onDragStart(e, f.fieldKey)} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
+                  onKeyDown={(e) => onHandleKey(e, i)}><GripVertical size={16} aria-hidden /></button>
+                <button type="button" className="v-btn sm icon sf-up" aria-label={`Move ${f.displayLabel} up`} disabled={!allowed || busy || i === 0} onClick={() => move(i, -1, '.sf-up')}><ArrowUp size={14} aria-hidden /></button>
+                <button type="button" className="v-btn sm icon sf-down" aria-label={`Move ${f.displayLabel} down`} disabled={!allowed || busy || i === fields.length - 1} onClick={() => move(i, 1, '.sf-down')}><ArrowDown size={14} aria-hidden /></button>
+              </span></td>
+              <td className="lead" data-label="Field"><strong>{f.displayLabel}</strong>{f.businessIdentifier && <small className="faint sf-sub">Identifier · always searchable</small>}{sensitive(f.fieldKey) && <small className="faint sf-sub">Sensitive</small>}</td>
+              <td data-label="Searchable">{f.businessIdentifier ? <span className="muted">Always</span>
+                : <Switch label={`People can search by ${f.displayLabel}`} checked={f.searchable} disabled={!allowed || busy} onChange={(v) => void saveField({ ...f, searchable: v })} />}</td>
+              <td data-label="How it matches">{f.searchable && !sensitive(f.fieldKey)
+                ? <select className="v-select sf-mode" aria-label={`How ${f.displayLabel} matches`} value={f.searchMode} disabled={!allowed || busy} onChange={(e) => void saveField({ ...f, searchMode: e.target.value as SearchMode })}>
+                  {MATCH_CHOICES.map((c) => <option key={c.mode} value={c.mode}>{c.label}</option>)}</select>
+                : <span className={f.searchable ? 'muted' : 'faint'}>{matchWords(f, sensitive(f.fieldKey))}</span>}</td>
+              <td data-label="Sensitive">{rules.has(f.fieldKey)
+                ? <Switch label={`${f.displayLabel} is sensitive`} checked={sensitive(f.fieldKey)} disabled={!allowed || busy || rules.get(f.fieldKey)!.locked} onChange={(v) => void saveSensitive(f.fieldKey, v)} />
+                : <span className="faint">—</span>}</td>
+              <td className="act"><button type="button" className="v-btn sm" aria-label={`Edit ${f.displayLabel}`} disabled={!allowed || busy} onClick={() => setDraft({ ...f })}>Edit</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <p className="faint sf-hint">Drag <GripVertical size={13} aria-hidden style={{ verticalAlign: '-2px' }} /> or use ↑ ↓ to set the order fields appear in Filters and in results.</p>
+        {/* Task 0056: the one primary-identifier rule, where the order is set. */}
+        <p className="faint sf-hint">The first identifier field in the order shown is the record's identifier on admin pages. Put your contract (or member, loan, patient) number first.</p>
+      </section>}
+
+    <div className="adm-three">
+      {!loading && fields.length > 0 && <section className="v-panel adm-card" aria-labelledby="sf-title-h">
+        <h2 id="sf-title-h" className="adm-card-h">Record title</h2>
+        <p className="muted">What each record is called in results, the record panel and the viewer.</p>
         <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
           <select className="v-select" aria-label="Record title, first field" disabled={!allowed || busy} value={titleDraft[0] ?? ''} onChange={(e) => setTitlePart(0, e.target.value)}>
             <option value="">Not set (default)</option>
@@ -174,45 +203,22 @@ export function SearchFields() {
             <option value="">Nothing more</option>
             {titleChoices.filter((f) => f.fieldKey !== titleDraft[0]).map((f) => <option key={f.fieldKey} value={f.fieldKey}>{f.displayLabel}</option>)}
           </select>
-          <button type="button" className="v-btn primary sm" disabled={!allowed || busy || sameList(titleDraft, titleSaved)} onClick={() => void saveTitle()}>Save</button>
+          <button type="button" className="v-btn sm" disabled={!allowed || busy || sameList(titleDraft, titleSaved)} onClick={() => void saveTitle()}>Save</button>
         </div>
-        <p className="faint sf-title-note">{titleDraft.length
+        <p className="faint adm-small">{titleDraft.length
           ? `Shown as ${titleDraft.map(label).join(' ')}. A record missing one of these uses the default.`
           : 'Default: the first field after the identifiers, A to Z. An identifier is never the title; it shows beside it.'}</p>
-      </div></section>
+      </section>}
 
-      <section className="v-panel" aria-label="Fields">
-        <table className="v-table sf-table" aria-label="Search fields">
-          <thead><tr><th className="sf-grip"><span className="sr-only">Order</span></th><th>Field</th><th>Searchable</th><th>How it matches</th><th className="act"><span className="sr-only">Edit</span></th></tr></thead>
-          <tbody>{fields.map((f, i) => (
-            <tr key={f.fieldKey} ref={(el) => { if (el) rows.current.set(f.fieldKey, el); else rows.current.delete(f.fieldKey) }} className={dragKey === f.fieldKey ? 'sf-dragging' : draft?.fieldKey === f.fieldKey ? 'sf-editing' : undefined}>
-              <td className="sf-grip">
-                <button type="button" className="v-btn quiet icon sm sf-handle" aria-label={`Move ${f.displayLabel}. Use the arrow keys or drag.`} disabled={!allowed || busy}
-                  onPointerDown={(e) => onDragStart(e, f.fieldKey)} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
-                  onKeyDown={(e) => onHandleKey(e, i)}><GripVertical size={16} aria-hidden /></button>
-              </td>
-              <td className="lead" data-label="Field"><strong>{f.displayLabel}</strong>{f.businessIdentifier && <small className="faint sf-sub">Identifier · always searchable</small>}{rules.get(f.fieldKey)?.sensitive && <small className="faint sf-sub">Sensitive</small>}</td>
-              <td data-label="Searchable">{f.businessIdentifier ? <span className="muted">Always</span>
-                : <Switch label={`${f.displayLabel} searchable`} checked={f.searchable} disabled={!allowed || busy} onChange={(v) => void saveField({ ...f, searchable: v })} />}</td>
-              <td data-label="How it matches">{f.searchable ? (rules.get(f.fieldKey)?.sensitive ? 'Whole value only, any case' : MATCH_WORDS[f.searchMode]) : <span className="faint">—</span>}</td>
-              <td className="act"><button type="button" className="v-btn sm" aria-label={`Edit ${f.displayLabel}`} disabled={!allowed || busy} onClick={() => setDraft({ ...f })}>Edit</button></td>
-            </tr>
-          ))}</tbody>
-        </table>
-        <p className="faint sf-hint">Drag <GripVertical size={13} aria-hidden style={{ verticalAlign: '-2px' }} /> to set the order fields appear in Filters and in results.</p>
-        {/* Task 0056: the one primary-identifier rule, where the order is set. */}
-        <p className="faint sf-hint">The first identifier field in the order shown is the record's identifier on admin pages. Put your contract (or member, loan, patient) number first.</p>
-      </section>
-    </>}
+      {/* Canvas: the limits in a small card. */}
+      <section className="v-panel adm-card" aria-labelledby="sf-limits-h"><h2 id="sf-limits-h" className="adm-card-h">Limits</h2><ul className="sf-limits">
+        <li>Records per page: <b>{BUSINESS_LIMITS.pageSize} (most {MAX_PAGE_SIZE})</b></li>
+        <li>Comment length: <b>{BUSINESS_LIMITS.maxCommentLength.toLocaleString('en-GB')} characters</b></li>
+        <li>Tag length: <b>{BUSINESS_LIMITS.maxTagLength} characters</b></li>
+      </ul></section>
 
-    {!loading && !error && <FieldList allowed={allowed} onImported={() => setReload((x) => x + 1)} />}
-
-    {/* Canvas: the limits on one line in a small card. */}
-    <section className="v-panel sf-limits-card" aria-label="Limits"><span className="v-sec">Limits</span><ul className="sf-limits">
-      <li>Records per page: <b>{BUSINESS_LIMITS.pageSize} (most {MAX_PAGE_SIZE})</b></li>
-      <li>Comment length: <b>{BUSINESS_LIMITS.maxCommentLength.toLocaleString()} characters</b></li>
-      <li>Tag length: <b>{BUSINESS_LIMITS.maxTagLength} characters</b></li>
-    </ul></section>
+      {!loading && !error && <FieldList allowed={allowed} onImported={() => setReload((x) => x + 1)} />}
+    </div>
 
     {draft && <Drawer eyebrow="Search field" title={fields.find((f) => f.fieldKey === draft.fieldKey)?.displayLabel ?? draft.displayLabel} onClose={() => { if (!busy) setDraft(null) }}
       footer={<><button type="button" className="v-btn" disabled={busy} onClick={() => setDraft(null)}>Cancel</button>
@@ -228,7 +234,7 @@ export function SearchFields() {
           ? 'Documents have values for this field, so its type, whether it identifies a record and whether it is sensitive are locked.'
           : 'Type, identifier and sensitivity lock once the first document with a value arrives. The switch saves at once, for every sending system.'}</small>
       </>}
-      {rules.get(draft.fieldKey)?.sensitive ? <div className="v-field sf-match"><strong>How it matches</strong><span>Whole value only, any case. A sensitive field can’t be searched by a part of its value.</span></div> : <fieldset className="v-field sf-match" disabled={!draft.searchable}>
+      {rules.get(draft.fieldKey)?.sensitive ? <div className="v-field sf-match"><strong>How it matches</strong><span>{SENSITIVE_MATCH}. A sensitive field can’t be searched by a part of its value.</span></div> : <fieldset className="v-field sf-match" disabled={!draft.searchable}>
         <legend>How it matches</legend>
         {MATCH_CHOICES.map((c) => (
           <label key={c.mode} className="sf-choice">

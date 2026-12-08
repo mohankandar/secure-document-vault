@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { signInSummary } from '../auth'
 import { identityOverview, testSignIn, type IdentityOverview } from './liveApi'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
-import { Banner } from './ui'
+import { Banner, SkeletonRows } from './ui'
 import { checkedWords, codeHint, codeWords, outcomeWords, type SignInTestAnswer } from './signInTestWords'
 
 // Task 0012 Part F (finding 16, owner 2026-11-18): sign-in is set by a script the installer runs, never on screens.
@@ -32,7 +32,7 @@ export function SignIn() {
   }
 
   if (error) return <FailureNotice failure={error} loadTitle="Sign-in didn't load" onRetry={() => setReload((n) => n + 1)} />
-  if (!data) return <p className="muted">Loading…</p>
+  if (!data) return <SkeletonRows rows={2} columns={3} label="Loading sign-in" />
   const a = data.active
   const local = signInSummary().kind === 'local'
   // Task 0019: no board for Sign-in; it uses About's card (small capital labels in columns) and the banner.

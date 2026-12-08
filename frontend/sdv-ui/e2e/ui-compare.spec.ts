@@ -282,7 +282,8 @@ export const SENSITIVITY_BOARDS: (Board & { setUp: (page: Page) => Promise<void>
     await page.evaluate(() => { window.location.hash = '#/governance/holds' })
     await page.getByLabel('Contract number').fill(RECORD)
     await page.getByLabel('Reason').fill('Litigation: Ellis v. Acme Lending, case 26-CV-0412')
-    await expect(page.getByText(/documents? on contract .* will be held/)).toBeVisible({ timeout: 15000 })
+    // Task 0116: the contract's documents by date and level, each one ticked.
+    await expect(page.getByRole('group', { name: `Documents of ${RECORD}` })).toBeVisible({ timeout: 15000 })
     await page.waitForLoadState('networkidle')
   } },
   // Task 0032: the Daily intake report for today, in the tenant's time zone. The first sending system is open, the

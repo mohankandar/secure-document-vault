@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addItRecipient, connectChannels, itNotificationEvents, itNotifications, itRecipients, removeItRecipient, saveCustomerZone, saveItNotificationEvent } from './liveApi'
 import { ActionError, FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
-import { Callout, Panel, fmtDateTime } from './ui'
+import { Callout, Panel, SkeletonRows, fmtDateTime } from './ui'
 import { AddRecipient, EventsTable, RecipientTable, SwitchedOff, ZoneForm, isSwitchedOff } from './NotificationParts'
 import { channelWords, chatDestinations, mailAuthWords, stateTone, appAddressNote, type Channels, type EventRow, type ItNotifications, type Recipient } from './notificationWords'
 
@@ -24,7 +24,7 @@ export function NotificationsIt() {
   }, [reload])
   if (off) return <SwitchedOff who="it" />
   if (error) return <FailureNotice failure={error} loadTitle="Notifications didn’t load" onRetry={() => setReload((n) => n + 1)} />
-  if (!data) return <p className="muted">Loading…</p>
+  if (!data) return <SkeletonRows rows={4} columns={3} label="Loading notifications" />
   const setView = (view: ItNotifications) => setData((d) => (d ? { ...d, view } : d))
   return <section aria-label="Notifications" className="stack">
     <ChannelsPanel channels={data.view.channels} onSaved={setView} />
@@ -69,7 +69,7 @@ function ChannelsPanel({ channels, onSaved }: { channels: Channels; onSaved: (v:
         {channels.mailConfigured && <div><dt>Where the mail secret is kept</dt><dd className="mono">{channels.mailSecretPath ?? '—'}</dd></div>}
       </dl>
       {channels.destinations.length === 0 ? <p className="muted">No destinations are set up.</p> :
-        <table className="v-table" aria-label="Destinations"><thead><tr><th>Destination</th><th>Channel</th><th>Where the secret is kept</th><th>State</th><th>Last attempt</th></tr></thead>
+        <table className="v-table ops-rows" aria-label="Destinations"><thead><tr><th>Destination</th><th>Channel</th><th>Where the secret is kept</th><th>State</th><th>Last attempt</th></tr></thead>
           <tbody>{channels.destinations.map((d) => <tr key={d.id}>
             <td className="lead mono" data-label="Destination">{d.id}</td>
             <td data-label="Channel">{channelWords(d.channel)}</td>

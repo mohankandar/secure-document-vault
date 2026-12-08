@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Download } from 'lucide-react'
 import { FailureNotice, describeFailure, exportFailureText, type Failure } from './CardError'
+import { SkeletonRows } from './ui'
 import { intakeReport, intakeReportCsv, sensitivityReport, sensitivityReportCsv, storageReport, storageReportCsv, activityReport, activityReportCsv, type ActivityReport, type IntakeDeliveryLine, type IntakeFilter, type IntakeReport, type IntakeSystemBlock, type SensitivityReport, type SensitivityRequestKind, type StorageReport } from './liveApi'
 import type { SensitivityLevel } from '../api'
 import { bytesWords, countedWords, monthWords, ruleWords } from './storageWords'
 import { zoneSourceWords } from './notificationWords'
 
 /**
- * Task 0032, board Reports-Intake: the Business admin's Reports tab, Daily intake. Task 0033, board
+ * Task 0032, board Reports-Intake: the Business admin's Reports tab, Daily intake. Task 0116 (SPEC §9): Admin › Oversight ›
+ * Reports, the four reports as filled pills (board AdminOversight), loading as grey rows. Task 0033, board
  * Reports-Sensitivity: the Sensitivity sub-tab (counts only; who and when stays in the audit trail).
  *
  * Counts only: a line shows at most a delivery's request ID (as its sending system sent it), its time, its record's
@@ -150,7 +152,7 @@ function DailyIntake({ tabs }: { tabs: ReactNode }) {
     {exportNote && <p role="status" className={exportNote.ok ? 'faint' : 'rpt-bad'} style={{ fontSize: 13, margin: 0 }}>{exportNote.text}</p>}
     {refusal && <p role="alert" className="rpt-bad" style={{ fontSize: 13, margin: 0 }}>{refusal}</p>}
     {failure && <FailureNotice failure={failure} loadTitle="The Daily intake report didn't load" onRetry={() => setReload((x) => x + 1)} />}
-    {loading && !report && !failure && <p className="faint">Loading the Daily intake report…</p>}
+    {loading && !report && !failure && <section className="v-panel flush"><SkeletonRows rows={5} columns={5} label="Loading the Daily intake report" /></section>}
 
     {report && t && <>
       <div className="rpt-kpis" aria-busy={loading}>
@@ -329,7 +331,7 @@ function SensitivityReportView({ tabs }: { tabs: ReactNode }) {
     {exportNote && <p role="status" className={exportNote.ok ? 'faint' : 'rpt-bad'} style={{ fontSize: 13, margin: 0 }}>{exportNote.text}</p>}
     {refusal && <p role="alert" className="rpt-bad" style={{ fontSize: 13, margin: 0 }}>{refusal}</p>}
     {failure && <FailureNotice failure={failure} loadTitle="The Sensitivity report didn't load" onRetry={() => setReload((x) => x + 1)} />}
-    {loading && !report && !failure && <p className="faint">Loading the Sensitivity report…</p>}
+    {loading && !report && !failure && <section className="v-panel flush"><SkeletonRows rows={5} columns={5} label="Loading the Sensitivity report" /></section>}
 
     {report && d && <>
       <div className="rpt-grid" aria-busy={loading}>
@@ -481,7 +483,7 @@ function StorageReportView({ tabs }: { tabs: ReactNode }) {
     {note && <p role="status" className={note.ok ? 'faint' : 'rpt-bad'} style={{ fontSize: 13, margin: 0 }}>{note.text}</p>}
     {refusal && <p role="alert" className="rpt-bad" style={{ fontSize: 13, margin: 0 }}>{refusal}</p>}
     {failure && <FailureNotice failure={failure} loadTitle="The Storage and retention report didn't load" onRetry={() => setReload((x) => x + 1)} />}
-    {loading && !report && !failure && <p className="faint">Loading the Storage and retention report…</p>}
+    {loading && !report && !failure && <section className="v-panel flush"><SkeletonRows rows={5} columns={5} label="Loading the Storage and retention report" /></section>}
 
     {report && h && <>
       <section className="v-panel flush rpt-card" aria-label="Storage now" aria-busy={loading}>
@@ -603,7 +605,7 @@ function ActivityReportView({ tabs }: { tabs: ReactNode }) {
     {note && <p role="status" className={note.ok ? 'faint' : 'rpt-bad'} style={{ fontSize: 13, margin: 0 }}>{note.text}</p>}
     {refusal && <p role="alert" className="rpt-bad" style={{ fontSize: 13, margin: 0 }}>{refusal}</p>}
     {failure && <FailureNotice failure={failure} loadTitle="The Activity report didn't load" onRetry={() => setReload((x) => x + 1)} />}
-    {loading && !report && !failure && <p className="faint">Loading the Activity report…</p>}
+    {loading && !report && !failure && <section className="v-panel flush"><SkeletonRows rows={5} columns={5} label="Loading the Activity report" /></section>}
 
     {report && a && <>
       <section className="v-panel flush rpt-card" aria-label="Opened, printed and downloaded" aria-busy={loading}>

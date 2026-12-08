@@ -2,30 +2,31 @@ import { useEffect, useState } from 'react'
 import { Integrations } from './Integrations'
 import { NotificationsIt } from './NotificationsIt'
 import { Storage } from './Storage'
-import { Problems } from './Problems'
 import { SignIn } from './SignIn'
 import { About } from './About'
 import { AuditReports } from './AuditReports'
-import { ItLooks } from './ItLook'
+import { ItStatus } from './ItStatus'
 import { liveStorage } from './liveApi'
 import { AREA_TABS, useStore } from './store'
 import { AreaFrame } from './Governance'
 import { volumeNeedsAttention } from './opsWords'
 
+// Task 0116 item 3 (SPEC §9, boards ItAdmin, IpadV2 "IT admin"): the IT area. Tabs Status, Sending systems, Storage,
+// Sign-in, Notifications, Audit reports, About. Status holds the old tabs Problems and Access granted.
+
 const LEDE: Record<string, string> = {
+  status: 'How Vero is doing for your entity, what needs a look, and who has access for a short time.',
   storage: 'Where Vero keeps your encrypted documents.',
   authentication: 'The sign-in your people use. It is set during installation.',
   integrations: 'The systems that send documents to Vero, and what they send.',
   notifications: 'Where Vero sends its messages, which technical events go, and who gets them.',
-  problems: 'Documents that could not be stored, and deliveries still missing documents. Read only.',
-  'it-look': 'Documents someone let you read for a short time to fix a problem. View only.',
   'audit-report': 'A sealed copy of the audit for a period, to hand to an auditor. Nobody can change what Vero recorded.',
   about: 'The facts support will ask for.',
 }
 
 export function TenantAdmin() {
   const { route } = useStore()
-  const tab = AREA_TABS.tenant.find((t) => t.id === route.tab)!
+  const tab = AREA_TABS.tenant.find((t) => t.id === route.tab) ?? AREA_TABS.tenant[0]
   // The Storage tab is marked only for unexpected states; a volume set offline or read only on purpose doesn't count.
   const [storageAttention, setStorageAttention] = useState(false)
   useEffect(() => {
@@ -34,15 +35,16 @@ export function TenantAdmin() {
     return () => { live = false }
   }, [route.tab])
   return (
-    <AreaFrame crumbs={['IT', tab.label]} title={route.tab === 'about' ? 'About this installation' : tab.label} lede={LEDE[route.tab]} attention={storageAttention ? ['storage'] : []}>
-      {route.tab === 'storage' && <Storage />}
-      {route.tab === 'authentication' && <SignIn />}
-      {route.tab === 'integrations' && <Integrations />}
-      {route.tab === 'notifications' && <NotificationsIt />}
-      {route.tab === 'problems' && <Problems role="tenantIt" />}
-      {route.tab === 'it-look' && <ItLooks />}
-      {route.tab === 'audit-report' && <AuditReports />}
-      {route.tab === 'about' && <About role="tenantIt" />}
+    <AreaFrame crumbs={['IT', tab.label]} title={tab.id === 'about' ? 'About this installation' : tab.label} lede={LEDE[tab.id]} attention={storageAttention ? ['storage'] : []}>
+      <div className="it-area">
+        {tab.id === 'status' && <ItStatus />}
+        {tab.id === 'integrations' && <Integrations />}
+        {tab.id === 'storage' && <Storage />}
+        {tab.id === 'authentication' && <SignIn />}
+        {tab.id === 'notifications' && <NotificationsIt />}
+        {tab.id === 'audit-report' && <AuditReports />}
+        {tab.id === 'about' && <About role="tenantIt" />}
+      </div>
     </AreaFrame>
   )
 }

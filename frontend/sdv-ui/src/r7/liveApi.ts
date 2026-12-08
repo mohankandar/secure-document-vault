@@ -4,6 +4,7 @@ import { ApiRequestError, roleApi, contentBinary, contentDownload, contentExport
 import type { Field, Source, RecordItem, Doc } from './model'
 import type { SignInTestAnswer } from './signInTestWords'
 import type { ItLook } from './itLookRules'
+import type { SupportSession, SupportSessionStatus } from './opsSessionRules'
 
 export const session = () => roleApi<SessionInfo>('/api/v1/session', 'business')
 export const schema = () => roleApi<SearchSchema>('/api/v1/business/search-schema', 'business')
@@ -150,6 +151,15 @@ export const itLookPage = (grantId: string, page: number, scale: number, viewing
 /** The technical facts of a document (never its content), for IT's technical panel; audited DOCUMENT_TECHNICAL_VIEWED. */
 export type TechnicalDocument = { documentId: string; status: string; sourceId: string | null; sourceName: string | null; mediaType: string | null; sizeBytes: number | null; pageCount: number | null; receivedAt: string | null; availableAt: string | null; keepUntil: string | null; deletedAt: string | null; processingAttempts: number; processingErrorCode: string | null; volumeId: string | null; volumeName: string | null; volumeState: string | null; encryptedSizeBytes: number | null; quarantined: boolean }
 export const technicalDocument = (documentId: string) => roleApi<TechnicalDocument>('/api/v1/operations/documents/' + encodeURIComponent(documentId), 'tenantIt')
+/**
+ * Task 0116 item 5: the support session (server task 0110b). IT lists (newest 50), grants (reason 3–500, 1–240 minutes;
+ * SDV-SUP-001, one open per entity SDV-SUP-002) and ends one (SDV-SUP-003); Platform operations reads only the status.
+ */
+const supportPath = '/api/v1/admin/support-sessions'
+export const supportSessions = () => roleApi<SupportSession[]>(supportPath, 'tenantIt')
+export const grantSupportSession = (minutes: number, reason: string) => roleApi<SupportSession>(supportPath, 'tenantIt', { method: 'POST', body: JSON.stringify({ minutes, reason }) })
+export const endSupportSession = (sessionId: string) => roleApi<SupportSession>(supportPath + '/' + encodeURIComponent(sessionId) + '/end', 'tenantIt', { method: 'POST' })
+export const supportSessionStatus = () => roleApi<SupportSessionStatus>('/api/v1/support-session', 'platform')
 
 /** status APPROVAL_REQUESTED: the document is on legal hold; a Business admin approves first (task 0066). */
 export const permanentRedaction = (id:string,reason:string,regions:CorrectionRegion[]) =>
