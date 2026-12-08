@@ -172,6 +172,7 @@ In the tables, "Sending system" means a sign-in that is an `IngestionSourcePrinc
 |---|---|---|---|---|---|
 | GET | `/api/v1/business/search-schema` | `SEARCH_RECORDS` | The sending systems and their searchable fields. | `BusinessExperienceService.searchSchema` | none |
 | POST | `/api/v1/business/search` | `SEARCH_RECORDS` | Searches records of one sending system (`sourceId` required, `SDV-SCH-001`), by fields, "anywhere" text, dates, incomplete only, paged; only levels the person can open. | `BusinessExperienceService.search` | `BUSINESS_SEARCH` |
+| POST | `/api/v1/business/live-matches` | `SEARCH_RECORDS` | Task 0112: up to 5 records for typed `text` in one `sourceId`, as a search everywhere: same 2–100 characters (`SDV-SCH-001`), same fields (a sensitive field is never tried, so never matched partly), same records and `restrictedLevel` for the person's clearance. POST so the text is never in an address. No limit of its own, like search (busy answer `SDV-SYS-018` only). Unknown fields in the body are refused (400). | `BusinessExperienceService.liveMatches` | `BUSINESS_SEARCH` (`live: true`) |
 | GET | `/api/v1/business/me/recent-records?limit=` | `SEARCH_RECORDS` | The person's own recently opened records. | `BusinessExperienceService.recentRecords` | `BUSINESS_RECENT_RECORDS_LISTED` |
 | GET | `/api/v1/business/records/{recordRef}` | `SEARCH_RECORDS` | One record with its fields and documents. | `BusinessExperienceService.record` | `BUSINESS_RECORD_OPENED` |
 

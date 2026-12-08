@@ -283,6 +283,45 @@ public class BusinessExperienceService {
             String actorId,
             String correlationId,
             Clearance clearance) {
+        return search(tenantId, sourceId, requestedCriteria, anywhere, createdFrom, createdTo, updatedFrom, updatedTo,
+                incompleteOnly, requestedPage, requestedPageSize, actorId, correlationId, clearance, false);
+    }
+
+    /** Task 0112: how many records live matches returns. */
+    static final int LIVE_MATCHES_LIMIT = 5;
+
+    /**
+     * Task 0112 (SPEC §4): live matches while a person types. Exactly a search everywhere in one source, first page of
+     * {@value #LIVE_MATCHES_LIMIT}: the same 2 to 100 characters, the same fields (a sensitive field is never tried, so it
+     * is never matched partly), the same records for this clearance, and the same audit event (marked live). The
+     * screen calls it once the typing settles, so each call is a search and is audited as one.
+     */
+    public BusinessExperienceView.SearchResponse liveMatches(UUID tenantId, UUID sourceId, String text, String actorId,
+                                                             String correlationId, Clearance clearance) {
+        if (text == null || text.isBlank()) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.SCH_001, "Search text must be " + ANYWHERE_MIN_LENGTH + " to "
+                    + ANYWHERE_MAX_LENGTH + " characters.");
+        }
+        return search(tenantId, sourceId, Map.of(), text, null, null, null, null, false, 1, LIVE_MATCHES_LIMIT,
+                actorId, correlationId, clearance, true);
+    }
+
+    private BusinessExperienceView.SearchResponse search(
+            UUID tenantId,
+            UUID sourceId,
+            Map<String, String> requestedCriteria,
+            String anywhere,
+            Instant createdFrom,
+            Instant createdTo,
+            Instant updatedFrom,
+            Instant updatedTo,
+            boolean incompleteOnly,
+            Integer requestedPage,
+            Integer requestedPageSize,
+            String actorId,
+            String correlationId,
+            Clearance clearance,
+            boolean live) {
         Objects.requireNonNull(clearance, "clearance");
         requireActiveTenant(tenantId);
         IngestionSource source = requireSource(tenantId, sourceId);
@@ -329,7 +368,7 @@ public class BusinessExperienceService {
         AnywhereCriterion anywhereCriterion = isAnywhere ? anywhereCriterion(tenantId, sourceId, anywhereText, sensitive, partial) : null;
         if (isAnywhere && anywhereCriterion == null) {
             // No field of this source can match the text (e.g. letters and only digits-only fields): nothing found.
-            appendSearchAudit(tenantId, actorId, sourceId, criteria.size(), 0, true, correlationId);
+            appendSearchAudit(tenantId, actorId, sourceId, criteria.size(), 0, true, live, correlationId);
             return new BusinessExperienceView.SearchResponse(sourceId, List.of(), page, pageSize, false, false);
         }
 
@@ -369,7 +408,7 @@ public class BusinessExperienceService {
 
         List<BusinessRecordRefCodec.RecordIdentity> ordered = new ArrayList<>(candidates.values());
         if (firstIndex >= ordered.size()) {
-            appendSearchAudit(tenantId, actorId, sourceId, criteria.size(), 0, isAnywhere, correlationId);
+            appendSearchAudit(tenantId, actorId, sourceId, criteria.size(), 0, isAnywhere, live, correlationId);
             return new BusinessExperienceView.SearchResponse(
                     sourceId, List.of(), page, pageSize, false, false);
         }
@@ -395,7 +434,7 @@ public class BusinessExperienceService {
         }
 
         boolean hasMore = ordered.size() > firstIndex + pageSize || !exhausted;
-        appendSearchAudit(tenantId, actorId, sourceId, criteria.size(), results.size(), isAnywhere, correlationId);
+        appendSearchAudit(tenantId, actorId, sourceId, criteria.size(), results.size(), isAnywhere, live, correlationId);
         return new BusinessExperienceView.SearchResponse(
                 sourceId, results, page, pageSize, hasMore, hasMore);
     }
@@ -940,14 +979,15 @@ public class BusinessExperienceService {
             int criteriaCount,
             int resultCount,
             boolean anywhere,
+            boolean live,
             String correlationId) {
-        // An "anywhere" search says so; the text itself is never stored (it may be a name).
+        // An "anywhere" search says so, and a live match (task 0112) too; the text itself is never stored (it may be a name).
         audit.append(new AuditEvent(
                 UUID.randomUUID(), tenantId, "USER", actorId,
                 "BUSINESS_SEARCH", "INGESTION_SOURCE", sourceId.toString(),
                 clock.instant(), correlationId, AuditOutcome.SUCCESS,
                 "{\"criteriaCount\":" + criteriaCount + ",\"resultCount\":" + resultCount
-                        + (anywhere ? ",\"anywhere\":true" : "") + "}"));
+                        + (anywhere ? ",\"anywhere\":true" : "") + (live ? ",\"live\":true" : "") + "}"));
     }
 
     private static String sha256(String value) {

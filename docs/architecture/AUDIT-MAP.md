@@ -68,7 +68,7 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `AUTHORIZATION_DENIED` | `AuthorizationService` (SEC/auth) | yes | yes |
 | `BUSINESS_RECENT_RECORDS_LISTED` | `BusinessExperienceService` (APP/business) | yes | yes |
 | `BUSINESS_RECORD_OPENED` | `BusinessExperienceService` | yes | yes |
-| `BUSINESS_SEARCH` | `BusinessExperienceService` | yes | yes |
+| `BUSINESS_SEARCH` (details: `criteriaCount`, `resultCount`, `anywhere`; task 0112 `live` for a live match, sentence "… while typing") | `BusinessExperienceService` | yes | yes |
 | `DIAGNOSTIC_BUNDLE_DOWNLOADED` | `ChecksController` (WEB/operations) | yes | no |
 | `DOCUMENT_ACCESS_REFUSED` | `DocumentAccessGuard` (APP/access) | yes | no |
 | `DOCUMENT_AVAILABLE` | `DocumentFinalizationService` (APP/document) | yes | yes |

@@ -87,7 +87,9 @@ public final class AuditSentences {
             case "RECORD_VALUES_ERASED" -> "Vero erased the search field values of a record whose last document was erased";
             case "DOCUMENT_RETENTION_DELETE_FAILED" -> "Vero couldn't delete " + f + " when its time was up";
             case "BUSINESS_RECORD_OPENED" -> w + " opened a record";
-            case "BUSINESS_SEARCH" -> number(d, "resultCount") != null ? w + " searched records and found " + number(d, "resultCount") : w + " searched records";
+            // Task 0112: a live match (while typing) says so.
+            case "BUSINESS_SEARCH" -> (number(d, "resultCount") != null ? w + " searched records and found " + number(d, "resultCount") : w + " searched records")
+                    + (d.path("live").asBoolean(false) ? " while typing" : "");
             case "BUSINESS_RECENT_RECORDS_LISTED" -> w + " looked at Recently viewed";
             // Task 0077.
             case "FIELD_SENSITIVITY_CHANGED" -> w + (d.path("sensitive").asBoolean(false) ? " made a search field sensitive" : " made a search field not sensitive");
