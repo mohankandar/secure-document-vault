@@ -97,6 +97,21 @@ cd frontend/sdv-ui && npx playwright install chromium && cd ../..
 | Frontend type check / build | `cd frontend/sdv-ui; npm run typecheck` / `npm run build` |
 | Screen tour (app running) | `cd frontend/sdv-ui; npm run ui:capture` (smoke: `npm run ui:smoke`) |
 
+**Screen tour: machine safety** (task 0121; on 2026-12-08 at 14:09 a full tour run, with load near 47, made macOS's window server exit and logged the owner out, closing Docker and the session). For every tour run:
+- (a) the desktop project starts Chromium with `--disable-gpu --disable-gpu-compositing` (`playwright.config.ts`);
+- (b) one browser per run: one worker, a new context per test, never a browser per state;
+- (c) run it under `nice -n 10`;
+- (d) one project and one theme per run, 60 seconds apart:
+  ```
+  cd frontend/sdv-ui
+  SDV_TOUR_THEME=light SDV_TOUR_SHOTS=<folder> nice -n 10 npx playwright test e2e/sdv-screen-tour.spec.ts --project=desktop-chromium --grep-invert "dark theme"
+  SDV_TOUR_THEME=dark  SDV_TOUR_SHOTS=<folder> nice -n 10 npx playwright test e2e/sdv-screen-tour.spec.ts --project=desktop-chromium -g "dark theme"
+  SDV_TOUR_THEME=light SDV_TOUR_SHOTS=<folder> nice -n 10 npx playwright test e2e/sdv-screen-tour.spec.ts --project=ipad
+  SDV_TOUR_THEME=dark  SDV_TOUR_SHOTS=<folder> nice -n 10 npx playwright test e2e/sdv-screen-tour.spec.ts --project=ipad -g "Every v2 state on iPad"
+  ```
+  `SDV_TOUR_THEME` keeps only that theme's v2 shots; `SDV_TOUR_SHOTS` names the folder under `.runtime/ui-checks/` (default `0117`);
+- (e) never while a Docker image build or the Maven build (`Build-SDV-All.ps1`) runs.
+
 `'-WithVault:$false'` (in single quotes, so zsh leaves `$false` alone): the Mac's Vault has only Vero's keys mount
 (step 4). Without it, `Start-SDV-Local.ps1` also looks for the older `transit/` mount and `secrets/sdv-app.token`, which
 only the Windows laptop has. Vero itself uses the login file of step 4 either way.
