@@ -19,8 +19,9 @@ class RoleSeparationGuardTest {
 
     @Test
     void conflictingRolesAreWithheldAndReported() {
+        // Task 0110: a Business Admin never holds the Business User role either, so Platform Ops is the admin here.
         EnumSet<SdvRole> roles = guard.apply(TENANT, "u1", "Una", RoleConflictReporter.Source.LOGIN_GROUPS,
-                EnumSet.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN, SdvRole.BUSINESS_USER));
+                EnumSet.of(SdvRole.RESTRICTED_STEWARD, SdvRole.PLATFORM_OPERATIONS_ADMIN, SdvRole.BUSINESS_USER));
         assertEquals(EnumSet.of(SdvRole.BUSINESS_USER), roles);
         assertEquals(1, reported.size());
         var conflict = reported.get(0);
@@ -28,8 +29,8 @@ class RoleSeparationGuardTest {
         assertEquals("u1", conflict.subject());
         assertEquals("Una", conflict.displayName());
         assertEquals(RoleConflictReporter.Source.LOGIN_GROUPS, conflict.source());
-        assertEquals(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN, SdvRole.BUSINESS_USER), conflict.held());
-        assertEquals(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN), conflict.withheld());
+        assertEquals(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.PLATFORM_OPERATIONS_ADMIN, SdvRole.BUSINESS_USER), conflict.held());
+        assertEquals(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.PLATFORM_OPERATIONS_ADMIN), conflict.withheld());
         assertEquals(List.of("RESTRICTED_STEWARD_NOT_ADMIN"), conflict.brokenRules());
     }
 
@@ -84,7 +85,7 @@ class RoleSeparationGuardTest {
         Recorder recorder = new Recorder();
         RoleSeparationGuard withRecorder = new RoleSeparationGuard(recorder);
         withRecorder.apply(TENANT, "u1", "Una", RoleConflictReporter.Source.LOGIN_GROUPS,
-                EnumSet.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN, SdvRole.BUSINESS_USER));
+                EnumSet.of(SdvRole.RESTRICTED_STEWARD, SdvRole.PLATFORM_OPERATIONS_ADMIN, SdvRole.BUSINESS_USER));
         assertEquals(1, recorder.conflicts.size());
         assertTrue(recorder.clear.isEmpty(), "a conflicted sign-in doesn't end anything");
 

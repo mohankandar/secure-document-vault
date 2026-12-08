@@ -1,6 +1,6 @@
 # Sensitivity, redaction and restrictions map
 
-Checked against `c9ce280`.
+Checked against `c9ce280`; roles updated for task 0110a (`release/vero-v2`).
 
 Read this map before changing this area; update it in the same change.
 
@@ -20,8 +20,8 @@ restricted on one read-only page, **Restrictions**.
 |---|---|
 | Document Steward | Opens Standard and Confidential documents; raises levels; asks to lower from Confidential only; redacts (`PERMANENT_REDACTION`, `CHANGE_SENSITIVITY_LEVEL`). |
 | Restricted Steward | Everything a Document Steward does, plus Highly Confidential documents; asks to lower from any level; the only role that reads a sealed original. |
-| Business User | Opens Standard documents only; redacts only when a Business Admin switches `PERMANENT_REDACTION` on for the role (Roles & permissions). |
-| Business Admin | Never opens Confidential or Highly Confidential documents. Reads the level history and the **Restrictions** page (`VIEW_RESTRICTIONS`); approves lowerings and held redactions (`APPROVALS-MAP.md`). |
+| Business User | Opens Standard and Confidential documents (task 0110: `VIEW_CONFIDENTIAL` built in, no request); never Highly Confidential; redacts only when a Business Admin switches `PERMANENT_REDACTION` on for the role (Roles & permissions). |
+| Business Admin | Task 0110: opens Standard and Confidential documents read-only (`SEARCH_RECORDS`, `VIEW_PDF`, `VIEW_CONFIDENTIAL`, tags and notes); never Highly Confidential; never prints, downloads, redacts, changes a level or quarantines (forbidden grants). Reads the level history and the **Restrictions** page (`VIEW_RESTRICTIONS`); approves lowerings and held redactions (`APPROVALS-MAP.md`). |
 | IT Admin, Platform Operations Admin | Never open sensitive documents (separation rules); see only refusal events in the audit. |
 | Vero (background) | Applies approved held redactions, destroys sealed originals, finishes interrupted redactions (`RedactionRecoveryScheduler`). |
 
@@ -93,8 +93,8 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 | Restrictions page needs `VIEW_RESTRICTIONS` | `SDV-RST-001` (403) | `RestrictionsController.admin` |
 | A page position Vero did not hand out | `SDV-RST-002` (400) | `RestrictionsService.cursor` |
 | Restrictions never shows a document ID, title, file name, content or reason; records only by primary identifier | none | `JdbcRestrictionsRepository`, `RestrictionsService` |
-| Separation: Restricted Steward never with Business Admin, IT Admin or Platform Operations Admin; Business Admin never with Document Steward; IT Admin never with Business User / Document Steward / Restricted Steward. A broken rule withholds every role it names | none (audited by caller) | `RoleSeparationPolicy.resolve` with `SdvAccessRules.SEPARATION` |
-| Overrides may never give admins `VIEW_CONFIDENTIAL`, `VIEW_HIGHLY_CONFIDENTIAL`, `REQUEST_SENSITIVE_ACCESS`, nor Stewards `APPROVE_SENSITIVE_ACCESS` | (security map) | `ForbiddenGrant.find` with `SdvAccessRules.FORBIDDEN_GRANTS` |
+| Separation: Restricted Steward never with Business Admin, IT Admin or Platform Operations Admin; Business Admin never with Document Steward or (task 0110) Business User; IT Admin never with Business User / Document Steward / Restricted Steward. A broken rule withholds every role it names | none (audited by caller) | `RoleSeparationPolicy.resolve` with `SdvAccessRules.SEPARATION` |
+| Overrides may never give (task 0110): Business User, Business Admin, IT Admin, Platform Ops `VIEW_HIGHLY_CONFIDENTIAL` or `REQUEST_SENSITIVE_ACCESS`; IT Admin and Platform Ops `VIEW_CONFIDENTIAL`, download, print or redaction; Business Admin download, print, redaction, level change or quarantine; Stewards `APPROVE_SENSITIVE_ACCESS` | `SDV-ROL-001` (security map) | `ForbiddenGrant.find` with `SdvAccessRules.FORBIDDEN_GRANTS` |
 | A rule needs an ID and roles on both sides that don't overlap; rule IDs are unique | `InternalCheckFailed` | `RoleSeparationRule`, `RoleSeparationPolicy` |
 | Tenant must exist and be active | `SDV-AUT-009` (403) | `ActiveTenant.require`, `ActiveTenantCache.requireActive` |
 | UI: reason 3 to 500 characters before the button works; levels the person can't lower are shown blocked; "Now" unknown blocks every choice | none | `Sensitivity.tsx` › `LevelDialog` |

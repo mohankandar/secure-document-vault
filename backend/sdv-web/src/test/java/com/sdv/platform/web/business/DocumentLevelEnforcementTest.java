@@ -101,7 +101,10 @@ class DocumentLevelEnforcementTest {
     private static final Map<Function, String[]> MATRIX = new EnumMap<>(Function.class);
 
     static {
-        String[] open = {"✓LL", "✓✓L", "✓✓✓", "✗✗✗", "✗✗✗", "✗✗✗"};
+        // Task 0110 (docs/product/ROLES-AND-ACCESS.md section 4, which replaces ROLE-MATRIX.md 3.1 here): the
+        // Business User opens Confidential; the Business Admin reads Standard and Confidential and adds tags and notes,
+        // but never prints, downloads or redacts.
+        String[] open = {"✓✓L", "✓✓L", "✓✓✓", "✓✓L", "✗✗✗", "✗✗✗"};
         MATRIX.put(Function.OPEN, open);
         MATRIX.put(Function.PAGE_IMAGE, open);
         MATRIX.put(Function.THUMBNAILS, open);
@@ -113,7 +116,7 @@ class DocumentLevelEnforcementTest {
         String[] printOrDownload = {"✗✗✗", "✓✓L", "✓✓A", "✗✗✗", "✗✗✗", "✗✗✗"};
         MATRIX.put(Function.PRINT, printOrDownload);
         MATRIX.put(Function.DOWNLOAD, printOrDownload);
-        String[] tagAndComment = {"✗✗✗", "✓✓L", "✓✓✓", "✗✗✗", "✗✗✗", "✗✗✗"};
+        String[] tagAndComment = {"✗✗✗", "✓✓L", "✓✓✓", "✓✓L", "✗✗✗", "✗✗✗"};
         MATRIX.put(Function.ADD_TAG, tagAndComment);
         MATRIX.put(Function.ADD_COMMENT, tagAndComment);
     }
@@ -353,7 +356,7 @@ class DocumentLevelEnforcementTest {
                     signIn(role);
                     String cell = role + " / " + level + (fromRecord ? " (record level)" : "");
                     boolean searches = role == SdvRole.BUSINESS_USER || role == SdvRole.DOCUMENT_STEWARD
-                            || role == SdvRole.RESTRICTED_STEWARD;
+                            || role == SdvRole.RESTRICTED_STEWARD || role == SdvRole.BUSINESS_ADMIN;
                     try {
                         var found = world.business.search(new BusinessExperienceController.SearchRequest(SOURCE, Map.of(),
                                 null, NOW.minusSeconds(3600), null, null, null, null, 1, 25, null));
@@ -381,7 +384,8 @@ class DocumentLevelEnforcementTest {
     @Test
     void aLockedDocumentCarriesOnlyItsReferenceAndLevelInTheJson() throws Exception {
         ObjectMapper json = com.sdv.platform.application.json.VeroJson.mapper();
-        for (SensitivityLevel level : List.of(SensitivityLevel.CONFIDENTIAL, SensitivityLevel.HIGHLY_CONFIDENTIAL)) {
+        // Task 0110: a Business User opens Confidential, so only Highly Confidential is locked for them.
+        for (SensitivityLevel level : List.of(SensitivityLevel.HIGHLY_CONFIDENTIAL)) {
             World world = new World(level, null);
             signIn(SdvRole.BUSINESS_USER);
             var found = world.business.search(new BusinessExperienceController.SearchRequest(SOURCE, Map.of(),
@@ -443,7 +447,7 @@ class DocumentLevelEnforcementTest {
 
     @Test
     void aRefusalStandsWhenTheAuditStoreIsDown() {
-        World world = new World(SensitivityLevel.CONFIDENTIAL, null);
+        World world = new World(SensitivityLevel.HIGHLY_CONFIDENTIAL, null);
         doThrow(new IllegalStateException("audit down")).when(world.audit).append(any());
         signIn(SdvRole.BUSINESS_USER);
         var refused = assertThrows(CodedRefusal.Forbidden.class, () -> world.viewer.metadata(DOC));

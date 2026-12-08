@@ -42,7 +42,8 @@ class LocalSignInRoleSeparationTest {
     @Test
     void conflictingLocalRolesAreWithheldAndReported() throws Exception {
         var filter = new LocalHeaderAuthenticationFilter(reported::add);
-        Outcome outcome = signIn(filter, "RESTRICTED_STEWARD,BUSINESS_ADMIN,BUSINESS_USER");
+        // Task 0110: a Business Admin never holds the Business User role, so Platform Ops is the admin here.
+        Outcome outcome = signIn(filter, "RESTRICTED_STEWARD,PLATFORM_OPERATIONS_ADMIN,BUSINESS_USER");
         assertEquals(Set.of(SdvRole.BUSINESS_USER), outcome.principal().roles());
         assertEquals(1, reported.size());
         assertEquals(RoleConflictReporter.Source.LOCAL_SIGN_IN, reported.get(0).source());

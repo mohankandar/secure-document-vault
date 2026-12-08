@@ -9,7 +9,9 @@ public final class RoleCapabilities {
     private static final Map<SdvRole, Set<Capability>> MAPPING = new EnumMap<>(SdvRole.class);
 
     static {
-        MAPPING.put(SdvRole.BUSINESS_USER, EnumSet.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF));
+        // Task 0110 (ROLES-AND-ACCESS.md 7.1): Business users open Confidential documents without a request.
+        MAPPING.put(SdvRole.BUSINESS_USER, EnumSet.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF,
+                Capability.VIEW_CONFIDENTIAL));
         EnumSet<Capability> steward = EnumSet.of(
                 Capability.SEARCH_RECORDS, Capability.VIEW_PDF,
                 Capability.PERMANENT_REDACTION, Capability.DOWNLOAD_CURRENT_PDF,
@@ -30,10 +32,15 @@ public final class RoleCapabilities {
                 Capability.CONFIGURE_METADATA_SEARCH, Capability.CONFIGURE_RETENTION,
                 Capability.CONFIGURE_BUSINESS_LIMITS, Capability.CONFIGURE_ROLE_PERMISSIONS,
                 Capability.APPROVE_SENSITIVE_ACCESS, Capability.MANAGE_LEGAL_HOLD, Capability.VIEW_INTAKE_REPORTS,
-                // Task 0050: the sealed audit report (no auditor role: an admin generates it and hands it over).
+                // Task 0050: the sealed audit report (no auditor role, confirmed by the owner in task 0110: an admin
+                // generates it and hands it over).
                 Capability.GENERATE_AUDIT_REPORT,
                 // Task 0055: the Restrictions page.
-                Capability.VIEW_RESTRICTIONS));
+                Capability.VIEW_RESTRICTIONS,
+                // Task 0110 (ROLES-AND-ACCESS.md 7.2): search and read Standard and Confidential documents, read-only,
+                // with tags and notes. Download, print, redaction, level change and quarantine are forbidden grants.
+                Capability.SEARCH_RECORDS, Capability.VIEW_PDF, Capability.VIEW_CONFIDENTIAL,
+                Capability.ADD_DOCUMENT_TAG, Capability.ADD_DOCUMENT_COMMENT));
         MAPPING.put(SdvRole.IT_ADMIN, EnumSet.of(
                 Capability.CONFIGURE_INGESTION_SOURCES, Capability.CONFIGURE_TENANT_AUTH,
                 Capability.CONFIGURE_STORAGE_KEY_PROVIDER, Capability.VIEW_TECHNICAL_FAILURES,
