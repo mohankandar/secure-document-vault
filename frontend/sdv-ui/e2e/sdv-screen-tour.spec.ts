@@ -171,7 +171,8 @@ async function businessAdminChecks(page: Page, testInfo: TestInfo) {
   await expect(people.locator('tbody')).not.toContainText(/Platform operations/i)
   await expect(page.getByText(/Claim value/)).toHaveCount(0)
   await expect(page.getByText(/To give someone a role,/)).toBeVisible()
-  await expect(page.getByText(/Okta/)).toHaveCount(0)
+  // Task 0120 item 8: the guidance names no sign-in product (no outside product name in this test either).
+  await expect(page.getByText(/sign-in system \(|sign-in system such as/i)).toHaveCount(0)
 
   const print = page.getByRole('switch', { name: 'Business user: Print' })
   await expect(print).toBeVisible({ timeout: 15000 })
@@ -1761,6 +1762,190 @@ async function v2States(page: Page, testInfo: TestInfo, shots: Shot[]) {
   }
 }
 
+/**
+ * Task 0120 item 7: the Highly Confidential settlement agreement on 300000000003 and Dana Ruiz's (Restricted steward)
+ * requests on it that step 0029 shows: an approved print in force and a waiting lowering to Confidential. Whatever is
+ * missing is made through the API (Dana asks; the Business admin approves the print). undo() ends the print grant and
+ * declines the lowering this call made, and nothing else: the seed's own requests are left as they are.
+ */
+async function ensureSettlementRequests(page: Page, sourceId: string, record: string): Promise<{ undo: () => Promise<void> }> {
+  const admin = { ...ADMIN_HEADERS, 'Content-Type': 'application/json' }
+  const found = await (await page.request.post('/api/v1/business/search', { headers: DANA_HEADERS, data: { sourceId, criteria: { contractNumber: record }, page: 1, pageSize: 5 } })).json() as { records: { recordRef: string }[] }
+  expect(found.records.length, `${record} from Seed-SDV-Canvas-Demo.ps1`).toBeGreaterThan(0)
+  const rec = await (await page.request.get('/api/v1/business/records/' + encodeURIComponent(found.records[0].recordRef), { headers: DANA_HEADERS })).json() as { documents: { documentId: string; originalFilename: string; effectiveSensitivityLevel?: string; sensitivityLevel?: string }[] }
+  const doc = rec.documents.find((d) => /settlement/i.test(d.originalFilename) && (d.effectiveSensitivityLevel ?? d.sensitivityLevel) === 'HIGHLY_CONFIDENTIAL')
+  expect(doc, `the Highly Confidential settlement agreement on ${record}`).toBeTruthy()
+  const documentId = doc!.documentId
+  type Mine = { requestId: string; kind: string; status: string; documentId: string | null; requestedLevel: string | null; expiresAt: string; usedAt: string | null }
+  const mine = await (await page.request.get('/api/v1/business/access-requests', { headers: DANA_HEADERS })).json() as Mine[]
+  const onDoc = mine.filter((r) => r.documentId === documentId)
+  // In force for the whole step: approved, unused, and still valid for at least ten more minutes.
+  const inForce = (r: Mine) => r.kind === 'PRINT' && r.status === 'APPROVED' && !r.usedAt && new Date(r.expiresAt).getTime() > Date.now() + 10 * 60_000
+  let printMade: string | null = null
+  if (!onDoc.some(inForce)) {
+    // One waiting print per person and document (SDV-APR-004): one left waiting (an earlier run that stopped) is decided instead.
+    let id = onDoc.find((r) => r.kind === 'PRINT' && r.status === 'PENDING')?.requestId
+    if (!id) {
+      const asked = await page.request.post(`/api/v1/business/documents/${documentId}/access-requests`, { headers: DANA_HEADERS, data: { kind: 'PRINT', reason: 'Tour check (task 0029)' } })
+      expect(asked.status(), `Dana asks to print the settlement agreement: ${await asked.text()}`).toBe(201)
+      id = (await asked.json() as { requestId: string }).requestId
+    }
+    const approved = await page.request.post(`/api/v1/admin/access-requests/${id}/approve`, { headers: admin })
+    expect(approved.ok(), `the Business admin approves Dana's print: ${await approved.text()}`).toBeTruthy()
+    printMade = id
+  }
+  let loweringMade: string | null = null
+  if (!onDoc.some((r) => r.kind === 'LOWER_LEVEL' && r.status === 'PENDING' && r.requestedLevel === 'CONFIDENTIAL')) {
+    const asked = await page.request.post(`/api/v1/business/documents/${documentId}/sensitivity/lower-request`, { headers: DANA_HEADERS, data: { level: 'CONFIDENTIAL', reason: 'Tour check (task 0029)' } })
+    expect(asked.status(), `Dana asks to lower the settlement agreement: ${await asked.text()}`).toBe(201)
+    loweringMade = (await asked.json() as { requestId: string | null }).requestId
+    expect(loweringMade, 'the lowering waits for a Business admin').toBeTruthy()
+  }
+  return {
+    undo: async () => {
+      // Soft checks: a failure here is reported without hiding the step's own failure.
+      if (printMade) {
+        const ended = await page.request.post(`/api/v1/admin/access-requests/${printMade}/end-grant`, { headers: admin })
+        expect.soft(ended.ok(), `ending the print grant the step made: ${ended.status()} ${await ended.text()}`).toBeTruthy()
+      }
+      if (loweringMade) {
+        const declined = await page.request.post(`/api/v1/admin/access-requests/${loweringMade}/decline`, { headers: admin, data: { reason: 'Ended by the screen tour (task 0029)' } })
+        expect.soft(declined.ok(), `declining the lowering the step asked for: ${declined.status()} ${await declined.text()}`).toBeTruthy()
+      }
+    },
+  }
+}
+
+/** Step 0029's screens (task 0029), with Dana's approved print and waiting lowering in place (ensureSettlementRequests). */
+async function sensitivitySteps(page: Page, testInfo: TestInfo, RECORD: string) {
+  const inspector = () => recordPanel(page)
+  const lockedItem = () => inspector().getByRole('button', { name: /^Restricted document, Highly Confidential/ })
+  const viewerBar = () => viewer(page).locator('.vw-bar').first()
+  const openRecord = async () => {
+    await areaTab(page, 'Records').click()
+    await waitForBusinessSearchReady(page)
+    // Task 0040 (second round): the record's system is chosen in Records, not left to the newest delivery.
+    await searchInSource(page, 'Loan Origination System', /^Contract number/, RECORD)
+    const row = resultRows(page).filter({ hasText: RECORD }).first()
+    await expect(row).toBeVisible({ timeout: 15000 })
+    await row.getByRole('button', { name: 'Record details' }).click()
+    await expect(inspector()).toBeVisible({ timeout: 15000 })
+    await expect(inspector().getByText('Contract level')).toBeVisible()
+    return row
+  }
+  const openDocuments = async () => {
+    await inspector().getByRole('button', { name: /Open documents/ }).click()
+    await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
+  }
+  const closeViewer = () => viewer(page).getByRole('button', { name: /^Back to/ }).click()
+
+  // 1. Business user: a lock on the row, a locked item that reveals nothing, no Level, no requests.
+  await selectRole(page, 'Business User')
+  const row = await openRecord()
+  await expect(row.getByRole('img', { name: /Highly Confidential/ })).toBeVisible()
+  await expect(lockedItem()).toBeVisible()
+  await expect(inspector()).not.toContainText(/settlement/i)
+  await expect(inspector().getByRole('button', { name: 'Level', exact: true })).toHaveCount(0)
+  await lockedItem().click()
+  await expect(page.getByText("You can't open this document", { exact: true }).last()).toBeVisible()
+  await capture(page, testInfo, 'sensitivity-business-user-record')
+  await openDocuments()
+  await expect(viewerBar().getByRole('button', { name: /^Level/ })).toHaveCount(0)
+  await expect(viewerBar().getByRole('button', { name: /^Request (download|print)/ })).toHaveCount(0)
+  await expect(viewer(page).getByRole('tab', { name: /^Requests/ })).toHaveCount(0)
+  await closeViewer()
+
+  // 2. Document steward: the Highly Confidential document stays locked; Level in the panel and the viewer.
+  await selectRole(page, 'Document Steward')
+  await openRecord()
+  await expect(lockedItem()).toBeVisible()
+  await inspector().getByRole('button', { name: 'Level', exact: true }).click()
+  let dialog = page.getByRole('dialog', { name: 'Change sensitivity level' })
+  await expect(dialog.getByRole('radio', { name: /^Whole contract/ })).toBeChecked()
+  await expect(dialog.getByRole('radio', { name: 'This document' })).toBeDisabled()
+  await dialog.getByRole('radio', { name: /Highly Confidential/ }).check()
+  await expect(dialog).toContainText("You won't be able to open the documents on this contract after this change.")
+  await expect(dialog.getByRole('button', { name: 'Raise contract to Highly Confidential' })).toBeDisabled() // no reason yet
+  await capture(page, testInfo, 'sensitivity-steward-level-dialog')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await openDocuments()
+  await expect(viewerBar().getByRole('button', { name: /^Request (download|print)/ })).toHaveCount(0)
+  await viewerBar().getByRole('button', { name: /^Level/ }).click()
+  dialog = page.getByRole('dialog', { name: 'Change sensitivity level' })
+  await expect(dialog.getByRole('radio', { name: 'This document' })).toBeChecked()
+  await expect(dialog.getByText('Now')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(viewer(page).getByRole('tab', { name: /^Requests/ })).toBeVisible()
+  await closeViewer()
+
+  // 3. Restricted steward: every document opens; for the Highly Confidential one, requests instead of Download and Print.
+  await selectRole(page, 'Restricted Steward')
+  await openRecord()
+  await expect(inspector().getByRole('button', { name: /^Restricted document/ })).toHaveCount(0)
+  await expect(inspector().getByRole('button', { name: 'Level', exact: true })).toBeVisible()
+  await openDocuments()
+  await page.getByRole('navigation', { name: 'Record documents' }).getByRole('button', { name: /Settlement agreement/ }).click()
+  await expect(viewerBar()).toContainText('Highly Confidential', { timeout: 15000 })
+  await expect(viewerBar().getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+  await expect(viewerBar().getByRole('button', { name: 'Print', exact: true })).toHaveCount(0)
+  await expect(viewerBar().getByRole('button', { name: 'Request download' })).toBeVisible()
+  await expect(viewerBar().getByRole('button', { name: /^Print \(approved, use by / })).toBeVisible({ timeout: 15000 })
+  await viewer(page).getByRole('tab', { name: /^Requests/ }).click()
+  const requests = viewer(page).getByRole('complementary', { name: 'Document information' })
+  // Task 0035: the history may also hold earlier requests (used, declined, expired), so look for the two in force
+  // (the seed's, or the ones ensureSettlementRequests made, task 0120 item 7).
+  const seedHelp = 'from Seed-SDV-Canvas-Demo.ps1 or made by this step (ensureSettlementRequests)'
+  await expect(requests.getByRole('listitem').filter({ hasText: /^Print/ }).filter({ hasText: 'Approved · use by' }).first(), `Dana's approved print ${seedHelp}`).toBeVisible()
+  await expect(requests.getByRole('listitem').filter({ hasText: 'Lower to Confidential' }).filter({ hasText: 'Waiting for approval' }).first(), `Dana's waiting lowering ${seedHelp}`).toBeVisible()
+  await viewerBar().getByRole('button', { name: 'Request download' }).click()
+  const pop = page.getByRole('dialog', { name: 'Request a download' })
+  await expect(pop).toContainText('A Business admin approves it. Once approved, you can download this document once, within 24 hours.')
+  await expect(pop.getByRole('button', { name: 'Send request' })).toBeDisabled() // no reason yet
+  await capture(page, testInfo, 'sensitivity-restricted-steward-viewer')
+  await pop.getByRole('button', { name: 'Cancel' }).click()
+  await expect(pop).toHaveCount(0)
+  await closeViewer()
+}
+
+/**
+ * Task 0120 item 9: the tour's quarantine incidents ("Tour check …", step 0049) are taken away again through the API.
+ * Vero has no way to delete an incident: it is part of the record of who held and released what (QUARANTINE-MAP), so
+ * "taken away" is the most the API allows: each one still open has its documents in force released, one by one, which
+ * closes it (an empty incident closes, and a waiting whole-release request with it expires). Closed incidents stay as
+ * history under Released. Incidents that someone else named otherwise are never touched; one still being prepared in
+ * the background is left (it can't be released until its rows are written) and reported.
+ */
+async function closeTourIncidents(page: Page, headers: Record<string, string>) {
+  type Summary = { incidentId: string; name: string; status: string; preparing: boolean }
+  type Incident = { documents: { documentId: string; inForce: boolean }[]; next: string | null }
+  const open: Summary[] = []
+  for (let next: string | null = null, n = 0; n < 40; n++) {
+    const res = await page.request.get('/api/v1/quarantine/incidents' + (next ? '?after=' + encodeURIComponent(next) : ''), { headers })
+    if (!res.ok()) return // the list didn't load: nothing is released blindly
+    const p = await res.json() as { items: Summary[]; next: string | null }
+    open.push(...p.items.filter((i) => i.status === 'OPEN' && /^Tour check /.test(i.name)))
+    if (!p.next) break
+    next = p.next
+  }
+  for (const i of open) {
+    if (i.preparing) { console.warn(`closeTourIncidents: "${i.name}" is still being prepared; left open`); continue }
+    const inForce: string[] = []
+    for (let after: string | null = null, n = 0; n < 40; n++) {
+      const res = await page.request.get(`/api/v1/quarantine/incidents/${i.incidentId}` + (after ? '?after=' + encodeURIComponent(after) : ''), { headers })
+      if (!res.ok()) break
+      const one = await res.json() as Incident
+      inForce.push(...one.documents.filter((d) => d.inForce).map((d) => d.documentId))
+      if (!one.next) break
+      after = one.next
+    }
+    for (const documentId of inForce) {
+      const released = await page.request.post(`/api/v1/quarantine/documents/${documentId}/release`, { headers, data: { reason: 'Tour clean-up (task 0120)' } })
+      if (!released.ok()) console.warn(`closeTourIncidents: "${i.name}": releasing a document was refused (${released.status()})`)
+    }
+  }
+}
+
 test.describe('SDV role-based screen capture', () => {
   test.beforeAll(async ({ request }) => {
     test.setTimeout(READY_WAIT_MS + 15_000) // the wait for readiness only; every step keeps its own limits
@@ -1899,100 +2084,23 @@ test.describe('SDV role-based screen capture', () => {
 
   // Task 0029: one record seen by the three business roles. Seed-SDV-Canvas-Demo.ps1 gives 300000000003 (Marcus Lee)
   // a Highly Confidential settlement agreement, and Dana Ruiz an approved print of it and a waiting lowering. The
-  // tour opens dialogs and cancels them: it changes no level and sends no request.
+  // tour opens dialogs and cancels them: it changes no level and sends no request from the screens.
+  // Task 0120 item 7 (Q-20.1): the seed's approved print lasts 24 hours and its waiting lowering 7 days, so the step
+  // makes its own through the API when they are gone (Dana asks, the Business admin approves) and, in a finally, ends
+  // the print it approved (end-grant) and declines the lowering it asked for. No reseed. They are made before Dana
+  // first opens the app in this browser, so they count as seen and no requester notice pops up over the step.
   test('Sensitivity: business user, document steward and restricted steward on one record (task 0029)', async ({ page }, testInfo) => {
     test.skip(!isDesktop(testInfo), 'Runs once per tour (desktop only).')
     test.setTimeout(240_000)
     const RECORD = '300000000003'
     const los = (await searchSources(page)).find((s) => s.displayName === 'Loan Origination System')
     expect(los, 'the Loan Origination System from Seed-SDV-Canvas-Demo.ps1').toBeTruthy()
-    const inspector = () => recordPanel(page)
-    const lockedItem = () => inspector().getByRole('button', { name: /^Restricted document, Highly Confidential/ })
-    const viewerBar = () => viewer(page).locator('.vw-bar').first()
-    const openRecord = async () => {
-      await areaTab(page, 'Records').click()
-      await waitForBusinessSearchReady(page)
-      // Task 0040 (second round): the record's system is chosen in Records, not left to the newest delivery.
-      await searchInSource(page, 'Loan Origination System', /^Contract number/, RECORD)
-      const row = resultRows(page).filter({ hasText: RECORD }).first()
-      await expect(row).toBeVisible({ timeout: 15000 })
-      await row.getByRole('button', { name: 'Record details' }).click()
-      await expect(inspector()).toBeVisible({ timeout: 15000 })
-      await expect(inspector().getByText('Contract level')).toBeVisible()
-      return row
+    const made = await ensureSettlementRequests(page, los!.sourceId, RECORD)
+    try {
+      await sensitivitySteps(page, testInfo, RECORD)
+    } finally {
+      await made.undo()
     }
-    const openDocuments = async () => {
-      await inspector().getByRole('button', { name: /Open documents/ }).click()
-      await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
-    }
-    const closeViewer = () => viewer(page).getByRole('button', { name: /^Back to/ }).click()
-
-    // 1. Business user: a lock on the row, a locked item that reveals nothing, no Level, no requests.
-    await selectRole(page, 'Business User')
-    const row = await openRecord()
-    await expect(row.getByRole('img', { name: /Highly Confidential/ })).toBeVisible()
-    await expect(lockedItem()).toBeVisible()
-    await expect(inspector()).not.toContainText(/settlement/i)
-    await expect(inspector().getByRole('button', { name: 'Level', exact: true })).toHaveCount(0)
-    await lockedItem().click()
-    await expect(page.getByText("You can't open this document", { exact: true }).last()).toBeVisible()
-    await capture(page, testInfo, 'sensitivity-business-user-record')
-    await openDocuments()
-    await expect(viewerBar().getByRole('button', { name: /^Level/ })).toHaveCount(0)
-    await expect(viewerBar().getByRole('button', { name: /^Request (download|print)/ })).toHaveCount(0)
-    await expect(viewer(page).getByRole('tab', { name: /^Requests/ })).toHaveCount(0)
-    await closeViewer()
-
-    // 2. Document steward: the Highly Confidential document stays locked; Level in the panel and the viewer.
-    await selectRole(page, 'Document Steward')
-    await openRecord()
-    await expect(lockedItem()).toBeVisible()
-    await inspector().getByRole('button', { name: 'Level', exact: true }).click()
-    let dialog = page.getByRole('dialog', { name: 'Change sensitivity level' })
-    await expect(dialog.getByRole('radio', { name: /^Whole contract/ })).toBeChecked()
-    await expect(dialog.getByRole('radio', { name: 'This document' })).toBeDisabled()
-    await dialog.getByRole('radio', { name: /Highly Confidential/ }).check()
-    await expect(dialog).toContainText("You won't be able to open the documents on this contract after this change.")
-    await expect(dialog.getByRole('button', { name: 'Raise contract to Highly Confidential' })).toBeDisabled() // no reason yet
-    await capture(page, testInfo, 'sensitivity-steward-level-dialog')
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(dialog).toHaveCount(0)
-    await openDocuments()
-    await expect(viewerBar().getByRole('button', { name: /^Request (download|print)/ })).toHaveCount(0)
-    await viewerBar().getByRole('button', { name: /^Level/ }).click()
-    dialog = page.getByRole('dialog', { name: 'Change sensitivity level' })
-    await expect(dialog.getByRole('radio', { name: 'This document' })).toBeChecked()
-    await expect(dialog.getByText('Now')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(viewer(page).getByRole('tab', { name: /^Requests/ })).toBeVisible()
-    await closeViewer()
-
-    // 3. Restricted steward: every document opens; for the Highly Confidential one, requests instead of Download and Print.
-    await selectRole(page, 'Restricted Steward')
-    await openRecord()
-    await expect(inspector().getByRole('button', { name: /^Restricted document/ })).toHaveCount(0)
-    await expect(inspector().getByRole('button', { name: 'Level', exact: true })).toBeVisible()
-    await openDocuments()
-    await page.getByRole('navigation', { name: 'Record documents' }).getByRole('button', { name: /Settlement agreement/ }).click()
-    await expect(viewerBar()).toContainText('Highly Confidential', { timeout: 15000 })
-    await expect(viewerBar().getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
-    await expect(viewerBar().getByRole('button', { name: 'Print', exact: true })).toHaveCount(0)
-    await expect(viewerBar().getByRole('button', { name: 'Request download' })).toBeVisible()
-    await expect(viewerBar().getByRole('button', { name: /^Print \(approved, use by / })).toBeVisible({ timeout: 15000 })
-    await viewer(page).getByRole('tab', { name: /^Requests/ }).click()
-    const requests = viewer(page).getByRole('complementary', { name: 'Document information' })
-    // Task 0035: the history may also hold earlier requests (used, declined, expired), so look for the seed's two.
-    const seedHelp = 'from Seed-SDV-Canvas-Demo.ps1; if the demo data has moved on, run .\\Seed-SDV-Canvas-Demo.ps1 -Reset'
-    await expect(requests.getByRole('listitem').filter({ hasText: /^Print/ }).filter({ hasText: 'Approved · use by' }).first(), `Dana's approved print ${seedHelp}`).toBeVisible()
-    await expect(requests.getByRole('listitem').filter({ hasText: 'Lower to Confidential' }).filter({ hasText: 'Waiting for approval' }).first(), `Dana's waiting lowering ${seedHelp}`).toBeVisible()
-    await viewerBar().getByRole('button', { name: 'Request download' }).click()
-    const pop = page.getByRole('dialog', { name: 'Request a download' })
-    await expect(pop).toContainText('A Business admin approves it. Once approved, you can download this document once, within 24 hours.')
-    await expect(pop.getByRole('button', { name: 'Send request' })).toBeDisabled() // no reason yet
-    await capture(page, testInfo, 'sensitivity-restricted-steward-viewer')
-    await pop.getByRole('button', { name: 'Cancel' }).click()
-    await expect(pop).toHaveCount(0)
-    await closeViewer()
   })
 
   // Task 0030. Needs Seed-SDV-Canvas-Demo.ps1 (50 waiting print and download requests, a whole-contract request on
@@ -2056,7 +2164,11 @@ test.describe('SDV role-based screen capture', () => {
     // the rule itself is tested on the server (AccessRequestApprovalsTest).
     await page.route('**/api/v1/admin/access-requests/*/approve', (route) => route.fulfill({ status: 403, contentType: 'application/json',
       body: JSON.stringify({ code: 'SDV-APR-006', message: "Server text: you can't approve or decline your own request." }) }))
-    await first.getByRole('button', { name: /wants to (print|download)/ }).first().click()
+    // Task 0120 item 7: this clicked a row inside `first`, the group found by its enabled "Select all" tick. After
+    // "Done selecting" the ticks are hidden again (visibility: hidden, task 0117), so no group has that tick any more
+    // and the locator found nothing (0119 run 5, line 2059). The screen is right; any waiting print or download row
+    // does here, since the approval is answered by the route above.
+    await list.getByRole('button', { name: /wants to (print|download)/ }).first().click()
     await page.getByRole('dialog').last().getByRole('button', { name: 'Approve', exact: true }).click()
     const selfApproval = page.getByRole('alert').filter({ hasText: 'Not approved' })
     await expect(selfApproval).toContainText('You don’t have access to this. Nobody decides their own request. Ask another Business admin to decide it. (SDV-APR-006)')
@@ -2616,6 +2728,8 @@ test.describe('SDV role-based screen capture', () => {
     const releaseLeftover = async () => {
       // Not quarantined: refused with SDV-QUA-011, which is fine here.
       await page.request.post(`/api/v1/quarantine/documents/${tourDoc}/release`, { headers: dana, data: { reason: 'Tour clean-up (task 0049)' } })
+      // Task 0120 item 9: and every "Tour check …" incident this or an earlier run left open is closed.
+      await closeTourIncidents(page, dana)
     }
     await releaseLeftover()
     const name = `Tour check ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`

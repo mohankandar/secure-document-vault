@@ -10,17 +10,18 @@ import { liveStorage } from './liveApi'
 import { AREA_TABS, useStore } from './store'
 import { AreaFrame } from './Governance'
 import { volumeNeedsAttention } from './opsWords'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0116 item 3 (SPEC §9, boards ItAdmin, IpadV2 "IT admin"): the IT area. Tabs Status, Sending systems, Storage,
 // Sign-in, Notifications, Audit reports, About. Status holds the old tabs Problems and Access granted.
 
 const LEDE: Record<string, string> = {
-  status: 'How Vero is doing for your entity, what needs a look, and who has access for a short time.',
-  storage: 'Where Vero keeps your encrypted documents.',
+  status: `How ${PRODUCT_NAME} is doing for your entity, what needs a look, and who has access for a short time.`,
+  storage: `Where ${PRODUCT_NAME} keeps your encrypted documents.`,
   authentication: 'The sign-in your people use. It is set during installation.',
-  integrations: 'The systems that send documents to Vero, and what they send.',
-  notifications: 'Where Vero sends its messages, which technical events go, and who gets them.',
-  'audit-report': 'A sealed copy of the audit for a period, to hand to an auditor. Nobody can change what Vero recorded.',
+  integrations: `The systems that send documents to ${PRODUCT_NAME}, and what they send.`,
+  notifications: `Where ${PRODUCT_NAME} sends its messages, which technical events go, and who gets them.`,
+  'audit-report': `A sealed copy of the audit for a period, to hand to an auditor. Nobody can change what ${PRODUCT_NAME} recorded.`,
   about: 'The facts support will ask for.',
 }
 

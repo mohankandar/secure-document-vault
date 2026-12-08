@@ -1,5 +1,6 @@
 import type { IdentityOverview, ItSource, ItSourceSummary, LiveStorageVolume } from './liveApi'
 import { ago, volumeNeedsAttention } from './opsWords'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0116 item 3 (SPEC §9, board ItAdmin "Status"): IT's four tiles in plain words. Storage, Sending systems,
 // Sign-in and Problems, each from what the server says now; a part that didn't load says so (nothing is guessed).
@@ -14,14 +15,14 @@ export function storageTile(items: Part<LiveStorageVolume[]>): ItTile {
   const base = { id: 'storage' as const, label: 'Storage' }
   if (items === undefined) return { ...base, tone: 'neutral', text: 'Checking…' }
   if (items === null) return { ...base, tone: 'neutral', text: 'Storage didn’t load. Open Storage to try again.', link: { tab: 'storage', label: 'Open Storage →' } }
-  if (items.length === 0) return { ...base, tone: 'bad', text: 'No volume yet, so Vero can’t store documents.', link: { tab: 'storage', label: 'Add a volume →' } }
+  if (items.length === 0) return { ...base, tone: 'bad', text: `No volume yet, so ${PRODUCT_NAME} can’t store documents.`, link: { tab: 'storage', label: 'Add a volume →' } }
   const trouble = items.filter(volumeNeedsAttention)
   const worst = trouble.find((v) => v.observationError || v.stopWriteThresholdReached || !v.capacity?.writable) ?? trouble[0]
   if (worst) {
     const name = worst.volume.displayName
-    if (worst.observationError) return { ...base, tone: 'bad', text: `Vero can’t reach the folder of ${name}.`, link: { tab: 'storage', label: 'Open Storage →' } }
+    if (worst.observationError) return { ...base, tone: 'bad', text: `${PRODUCT_NAME} can’t reach the folder of ${name}.`, link: { tab: 'storage', label: 'Open Storage →' } }
     if (worst.stopWriteThresholdReached) return { ...base, tone: 'bad', text: `${name} is full. It stops taking documents at ${worst.volume.stopWritePercent}%.`, link: { tab: 'storage', label: 'Add a volume →' } }
-    if (!worst.capacity?.writable) return { ...base, tone: 'bad', text: `Vero can’t write to the folder of ${name}.`, link: { tab: 'storage', label: 'Open Storage →' } }
+    if (!worst.capacity?.writable) return { ...base, tone: 'bad', text: `${PRODUCT_NAME} can’t write to the folder of ${name}.`, link: { tab: 'storage', label: 'Open Storage →' } }
     return { ...base, tone: 'warn', text: `${name} is ${worst.capacity?.usedPercent ?? '?'}% full. It warns at ${worst.volume.warningPercent}%.`, link: { tab: 'storage', label: 'Add a volume →' } }
   }
   const active = items.filter((v) => v.volume.state === 'ACTIVE')

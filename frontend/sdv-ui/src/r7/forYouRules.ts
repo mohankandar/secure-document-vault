@@ -1,5 +1,6 @@
 import type { SensitivityLevel } from '../api'
 import type { AccessRequestKind, BulkItem, DecidedRequest, IncidentReleaseRequest, IncidentReleaseRequestPage, MyRequest, PendingList, PendingRequest, RequesterHistory } from './liveApi'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0114 (SPEC §6, boards ForYouV2, ForYouDark, IpadV2 "For you · decision sheet"): the rules and words of For you,
 // kept apart from the screen so they can be tested. They replace the old Approvals screen's (task 0030 and later) and
@@ -60,15 +61,19 @@ export function waitedFor(iso: string, now = Date.now()): string {
 // ---- The tiles: kinds with counts ----
 
 export type TileId = 'DOWNLOAD' | 'PRINT' | 'LOWER' | 'HOLD' | 'RELEASE'
-export type TileColour = 'blue' | 'green' | 'grey' | 'red' | 'orange'
-/** SPEC §6: Downloads, Prints, Lower level, Legal holds, Quarantine releases, each with its kind colour (SPEC §2). */
-export const TILES: { id: TileId; label: string; colour: TileColour }[] = [
-  { id: 'DOWNLOAD', label: 'Downloads', colour: 'blue' },
-  { id: 'PRINT', label: 'Prints', colour: 'green' },
-  { id: 'LOWER', label: 'Lower level', colour: 'grey' },
-  { id: 'HOLD', label: 'Legal holds', colour: 'red' },
-  { id: 'RELEASE', label: 'Quarantine releases', colour: 'orange' },
+/** SPEC §6: Downloads, Prints, Lower level, Legal holds, Quarantine releases. Task 0120 item 1: neutral tiles, no kind colour. */
+export const TILES: { id: TileId; label: string }[] = [
+  { id: 'DOWNLOAD', label: 'Downloads' },
+  { id: 'PRINT', label: 'Prints' },
+  { id: 'LOWER', label: 'Lower level' },
+  { id: 'HOLD', label: 'Legal holds' },
+  { id: 'RELEASE', label: 'Quarantine releases' },
 ]
+/**
+ * Task 0120 item 1 (SPEC rule: yellow only for "needs you"): every request on these tiles waits for this approver's
+ * decision, so a tile with one or more carries the mark; a zero never does.
+ */
+export const tileNeedsYou = (count: number) => Number.isInteger(count) && count > 0
 /** Lowering a document or a whole contract is "Lower level"; a redaction on hold and a hold release are "Legal holds". */
 export function tileOf(kind: AccessRequestKind): TileId {
   switch (kind) {
@@ -206,16 +211,29 @@ export function requestWhat(r: PendingRequest, withContract: boolean, now = Date
 export const releaseWhat = (q: IncidentReleaseRequest) => `asks to release ${plural(q.documentCount, 'document')} from quarantine`
 
 /** The level cell: the level, "Confidential → Standard" for a lowering, "Held · …" on legal hold. hc: Highly Confidential is involved. */
-export function levelCell(w: Waiting): { text: string; hc: boolean } {
-  if (w.type === 'release') return { text: levelsShort(w.q.standard, w.q.confidential, w.q.highlyConfidential), hc: w.q.highlyConfidential > 0 }
+/**
+ * The level as the row and the panel show it. tone (task 0120 item 3) picks the chip's quiet tint: the level's own
+ * (Standard s, Confidential c, Highly Confidential hc, one step stronger), or none when the level isn't known. A change
+ * of level takes the tint of the level it starts from; an incident takes its highest level.
+ */
+export type LevelTone = 's' | 'c' | 'hc' | ''
+const TONE: Record<SensitivityLevel, LevelTone> = { STANDARD: 's', CONFIDENTIAL: 'c', HIGHLY_CONFIDENTIAL: 'hc' }
+export function levelCell(w: Waiting): { text: string; hc: boolean; tone: LevelTone } {
+  if (w.type === 'release') {
+    const q = w.q
+    const tone: LevelTone = q.highlyConfidential > 0 ? 'hc' : q.confidential > 0 ? 'c' : q.standard > 0 ? 's' : ''
+    return { text: levelsShort(q.standard, q.confidential, q.highlyConfidential), hc: tone === 'hc', tone }
+  }
   const r = w.r
   if (r.kind === 'LOWER_LEVEL' || r.kind === 'LOWER_RECORD_LEVEL') {
     const from = r.kind === 'LOWER_LEVEL' ? r.ownLevel ?? r.level : r.recordLevel ?? r.level
-    return { text: `${from ? LEVEL[from] : '—'} → ${r.requestedLevel ? LEVEL[r.requestedLevel] : '—'}`, hc: from === 'HIGHLY_CONFIDENTIAL' }
+    return { text: `${from ? LEVEL[from] : '—'} → ${r.requestedLevel ? LEVEL[r.requestedLevel] : '—'}`, hc: from === 'HIGHLY_CONFIDENTIAL', tone: from ? TONE[from] : '' }
   }
   const level = r.level ? LEVEL[r.level] : '—'
-  return { text: r.kind === 'REDACT_HELD' || r.kind === 'RELEASE_HOLD' ? `Held · ${level}` : level, hc: r.level === 'HIGHLY_CONFIDENTIAL' }
+  return { text: r.kind === 'REDACT_HELD' || r.kind === 'RELEASE_HOLD' ? `Held · ${level}` : level, hc: r.level === 'HIGHLY_CONFIDENTIAL', tone: r.level ? TONE[r.level] : '' }
 }
+/** The chip's class: fy-lv and the tone. */
+export const levelChipClass = (tone: LevelTone) => `fy-lv${tone ? ` ${tone}` : ''}`
 /** "Standard 9 · Confidential 5" (levels with none are left out). */
 export function levelsShort(standard: number, confidential: number, highlyConfidential: number): string {
   const parts: [number, string][] = [[standard, 'Standard'], [confidential, 'Confidential'], [highlyConfidential, 'Highly Confidential']]
@@ -321,7 +339,7 @@ export function approveEffect(w: Waiting, grantHours: number | null | undefined,
   const who = firstName(r.requester)
   const within = grantHours != null && grantHours > 0
     ? `once, within ${plural(grantHours, 'hour')} of your approval (until ${whenAt(now + grantHours * 3_600_000, now)} if you approve now)`
-    : 'once, within the time Vero allows after your approval'
+    : `once, within the time ${PRODUCT_NAME} allows after your approval`
   switch (r.kind) {
     case 'PRINT': return `${who} can print this document ${within}. The print is recorded in the audit.`
     case 'DOWNLOAD': return `${who} can download this document ${within}. The download is recorded in the audit.`
@@ -494,8 +512,8 @@ const LINK_REFUSALS: Record<string, string> = {
   REQUEST_EXPIRED: 'Nobody decided this request in time, so it expired.',
   REASON_REQUIRED: 'This decision needs a reason. Decide the request in the list.',
   REASON_INVALID: 'This decision needs a reason. Decide the request in the list.',
-  KEY_UNAVAILABLE: 'Vero can’t check links just now. Decide the request in the list, or try the link again later.',
-  APPROVER_CHECK_UNAVAILABLE: 'Vero can’t check who may decide just now. Try the link again later.',
+  KEY_UNAVAILABLE: `${PRODUCT_NAME} can’t check links just now. Decide the request in the list, or try the link again later.`,
+  APPROVER_CHECK_UNAVAILABLE: `${PRODUCT_NAME} can’t check who may decide just now. Try the link again later.`,
 }
 export const linkRefusalWords = (code: string | null) => (code && LINK_REFUSALS[code]) || 'Decide the request in the list, if it is still waiting.'
 

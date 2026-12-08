@@ -4,6 +4,7 @@ import { ActionError, FailureNotice, actionFailed, loadFailed, type Failure } fr
 import { Callout, Panel, SkeletonRows, fmtDateTime } from './ui'
 import { AddRecipient, EventsTable, RecipientTable, SwitchedOff, ZoneForm, isSwitchedOff } from './NotificationParts'
 import { channelWords, chatDestinations, mailAuthWords, stateTone, appAddressNote, type Channels, type EventRow, type ItNotifications, type Recipient } from './notificationWords'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0081: IT › Notifications. The channels (mail, Teams, Slack: set in the install configuration, shown by the path of
 // their secret, never a secret), the customer's time zone, the technical events and the IT Admins who get e-mail.
@@ -60,7 +61,7 @@ function ChannelsPanel({ channels, onSaved }: { channels: Channels; onSaved: (v:
       <div className="row wrap ntf-form">
         <div className="v-field grow"><span>App address</span>
           <span className="mono">{channels.appAddress ?? 'Not set'}</span>
-          <small className="faint">The address people open Vero on, from the install configuration (sdv.public-url). Links in messages are made under it.</small></div>
+          <small className="faint">The address people open {PRODUCT_NAME} on, from the install configuration (sdv.public-url). Links in messages are made under it.</small></div>
         {channels.appAddress && !channels.connected && <button type="button" className="v-btn sm" disabled={busy} onClick={connect}>{busy ? 'Connecting…' : 'Connect'}</button>}
       </div>
       <dl className="v-kv">

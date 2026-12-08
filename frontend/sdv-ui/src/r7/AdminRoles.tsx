@@ -5,6 +5,7 @@ import { ActionError, LoadErrorCard, toFailure, type Failure } from './CardError
 import { Badge, SkeletonRows, Switch } from './ui'
 import { getRolePolicy, saveRolePolicy, type RolePolicy } from './liveApi'
 import { PEOPLE_ROLES, ROLE_ACTIONS, ROLE_COLUMNS, policyChanged, type RoleMatrix } from './adminRules'
+import { PRODUCT_NAME } from './brand'
 
 /**
  * Task 0116 (SPEC §9, board AdminRules "Roles and permissions"): the roles Vero knows (task 0008's People & roles, now
@@ -51,15 +52,15 @@ export function AdminRoles() {
 /** The roles, what each is for, its name in the sign-in system, and how a person gets one. */
 export function RoleTable() {
   return <section className="v-panel flush" aria-label="Roles">
-    <table className="v-table" aria-label="Roles"><thead><tr><th>Role</th><th>What it is for</th><th>Name in your sign-in system</th><th>Can change in Vero</th></tr></thead>
+    <table className="v-table" aria-label="Roles"><thead><tr><th>Role</th><th>What it is for</th><th>Name in your sign-in system</th><th>Can change in {PRODUCT_NAME}</th></tr></thead>
       <tbody>{PEOPLE_ROLES.map((r) => <tr key={r.claim}>
         <td className="lead" data-label="Role"><b className="adm-strong">{r.name}</b></td>
         <td data-label="What it is for">{r.purpose}</td>
         <td data-label="Name in your sign-in system"><span className="mono">{r.claim}</span></td>
-        <td data-label="Can change in Vero" className={r.changeable ? undefined : 'faint'}>{r.changeable ? 'Yes' : 'No'}</td>
+        <td data-label={`Can change in ${PRODUCT_NAME}`} className={r.changeable ? undefined : 'faint'}>{r.changeable ? 'Yes' : 'No'}</td>
       </tr>)}</tbody>
     </table>
-    <p className="adm-note"><b>To give someone a role,</b> add them to the group with that name in your sign-in system. Vero never stores passwords and keeps no list of people, so there is nothing to add here. Platform operations is your service provider’s role and is not listed.</p>
+    <p className="adm-note"><b>To give someone a role,</b> add them to the group with that name in your sign-in system. {PRODUCT_NAME} never stores passwords and keeps no list of people, so there is nothing to add here. Platform operations is your service provider’s role and is not listed.</p>
   </section>
 }
 

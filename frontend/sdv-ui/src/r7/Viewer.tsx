@@ -17,7 +17,7 @@ import { ViewerRail } from './ViewerRail'
 import { PageStage, type PageControls } from './ViewerPages'
 import { ItLookDialog, ItLooksHere } from './ItLook'
 import { NEVER_HIGHLY_CONFIDENTIAL, lookOffer } from './itLookRules'
-import { docKind, keepZoom, readZoom, typingIn, type Zoom } from './viewerRules'
+import { DETAILS_INLINE_QUERY, docKind, keepZoom, readZoom, typingIn, type Zoom } from './viewerRules'
 
 // Task 0113 (SPEC §5, boards ViewerV2, ViewerDark, IpadV2): the document viewer. The app's top bar stays; under it the
 // document toolbar (by role, as before), then three panels, all open each time the viewer opens: the left rail
@@ -62,10 +62,11 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
   const drawRef = useRef<{ page: number; x0: number; y0: number; el: HTMLDivElement } | null>(null)
   const [drawing, setDrawing] = useState<Redaction | null>(null)
 
-  // Panels (task 0113): three panels from 1200 px; from 900 px the details open over the pages; below, both are sheets.
-  const wide = useMediaQuery('(min-width: 1200px)')
+  // Panels (task 0113): three panels from 1024 px (task 0120 item 5; was 1200 px); from 900 px the details open over
+  // the pages from their Details button; below, both are sheets.
+  const wide = useMediaQuery(DETAILS_INLINE_QUERY)
   const mid = useMediaQuery('(min-width: 900px)')
-  const compact = !useMediaQuery('(min-width: 1024px)')
+  const compact = !wide
   // Task 0119: on iPad landscape (1180 px) a steward's eight actions squeezed the document's name to one letter.
   const roomy = useMediaQuery('(min-width: 1400px)')
   const [railFolded, setRailFolded] = useState(false)
@@ -382,7 +383,7 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
               {moreOpen && <div className="v-menu vw-more-menu" role="group" aria-label="More actions">{rest}</div>}
             </div>}
           </>}
-          {!infoInline && <button type="button" className="v-btn quiet icon vw-panel-toggle" aria-pressed={infoOpen} onClick={() => setInfoOpen(true)} aria-label="Document information"><PanelRight size={18} /></button>}
+          {!infoInline && <button type="button" className="v-btn sm quiet vw-panel-toggle" aria-pressed={infoOpen} onClick={() => setInfoOpen(true)} aria-label="Details (document information)"><PanelRight size={18} aria-hidden /><span className="vw-label">Details</span></button>}
         </div>
       </div>
       {findOpen && (

@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from './brand'
 // Task 0057 (LV-16 item 2): the words of the IT Admin's read-only "Test sign-in" on the Sign-in tab.
 // The checks are platform-core's (identity module); the codes it answers are shown as they are, never reworded.
 
@@ -16,7 +17,7 @@ export type SignInTestAnswer = {
 /** What the test looked at. The audience needs a token, which only a company sign-in has. */
 export function checkedWords(tokenChecked: boolean): string {
   return tokenChecked
-    ? 'Checked: the login system’s discovery document, its signing keys and issuer, and your own sign-in (signature, issuer, Vero’s API audience, expiry and groups).'
+    ? `Checked: the login system’s discovery document, its signing keys and issuer, and your own sign-in (signature, issuer, ${PRODUCT_NAME}’s API audience, expiry and groups).`
     : 'Checked: the login system’s discovery document, its signing keys and issuer. The API audience is checked only with a company sign-in, so it wasn’t checked here.'
 }
 
@@ -39,7 +40,7 @@ export function codeWords(a: Pick<SignInTestAnswer, 'code' | 'reason'>): string 
  */
 export function codeHint(code: string | null): string | null {
   if (code === 'IDN_TEST_SIGN_IN_REQUIRED') {
-    return 'A new sign-in replaces the one in use only after a test sign-in with a token of the new one. Vero’s screen changes nothing: your installer changes the sign-in with the setup command, and people go on signing in as before meanwhile. To go back to the previous sign-in, the installer runs “setup identity rollback-login-connection”.'
+    return `A new sign-in replaces the one in use only after a test sign-in with a token of the new one. ${PRODUCT_NAME}’s screen changes nothing: your installer changes the sign-in with the setup command, and people go on signing in as before meanwhile. To go back to the previous sign-in, the installer runs “setup identity rollback-login-connection”.`
   }
   return null
 }

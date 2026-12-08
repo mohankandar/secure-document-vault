@@ -68,7 +68,7 @@ export function SignInGate({ children }: { children: (epoch: number) => ReactNod
       <div className="v-dialog" role="alertdialog" aria-modal="true" aria-label="Your sign-in has ended">
         <header className="v-drawer-head"><h2 className="grow">{ended.fresh ? 'Your sign-in was not accepted' : 'Your sign-in has ended'}</h2></header>
         <div className="v-drawer-body"><p>{ended.fresh
-          ? 'Your company sign-in worked, but Vero did not accept it. If it happens again, tell your IT team. (SDV-AUT-003)'
+          ? `Your company sign-in worked, but ${PRODUCT_NAME} did not accept it. If it happens again, tell your IT team. (SDV-AUT-003)`
           : 'Sign in again to go on. You come back to this page; what you typed and did not save is lost then.'}</p></div>
         <footer className="v-drawer-foot"><button type="button" className="v-btn primary" onClick={again}>Sign in again</button></footer>
       </div>

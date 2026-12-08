@@ -3,6 +3,7 @@ import { CheckCircle2, Plus, XCircle } from 'lucide-react'
 import { FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
 import { Callout, Drawer, SkeletonRows, TechDetails } from './ui'
 import { checkStorageFolder, createStorageVolume, liveStorage, updateStorageVolume, type FolderCheck, type LiveStorageVolume } from './liveApi'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0010 Part B (finding 15): volumes by role in words, how full they are, and a three-step add with a write check.
 // Vero puts new documents on the usable ACTIVE volume with the lowest priority number ("in use"); the other usable
@@ -46,9 +47,9 @@ function banners(items: LiveStorageVolume[]): string[] {
   const { next } = storageRoles(items)
   return items.filter((v) => v.volume.state === 'ACTIVE').flatMap((v) => {
     const name = v.volume.displayName, pct = v.capacity?.usedPercent, stop = v.volume.stopWritePercent, then = next(v)?.volume.displayName
-    if (v.observationError) return [`Vero can't read ${name} right now, so it takes no new documents.${then ? ` Vero uses ${then} instead.` : ''}`]
-    if (v.stopWriteThresholdReached) return [`${name} is ${pct ?? 100}% full and takes no new documents.${then ? ` Vero now uses ${then}.` : ' Vero can’t store new documents until you add space or a new volume.'}`]
-    if (v.warningThresholdReached) return [`${name} is ${pct}% full. ${then ? `At ${stop}% it stops accepting documents and Vero switches to ${then}.` : `At ${stop}% Vero stops accepting new documents.`} Add space or a new volume before then.`]
+    if (v.observationError) return [`${PRODUCT_NAME} can't read ${name} right now, so it takes no new documents.${then ? ` ${PRODUCT_NAME} uses ${then} instead.` : ''}`]
+    if (v.stopWriteThresholdReached) return [`${name} is ${pct ?? 100}% full and takes no new documents.${then ? ` ${PRODUCT_NAME} now uses ${then}.` : ` ${PRODUCT_NAME} can’t store new documents until you add space or a new volume.`}`]
+    if (v.warningThresholdReached) return [`${name} is ${pct}% full. ${then ? `At ${stop}% it stops accepting documents and ${PRODUCT_NAME} switches to ${then}.` : `At ${stop}% ${PRODUCT_NAME} stops accepting new documents.`} Add space or a new volume before then.`]
     return []
   })
 }
@@ -75,7 +76,7 @@ export function Storage() {
     <section className="v-panel" aria-labelledby="st-h">
       <header className="v-panel-head st-head"><h2 id="st-h">Storage volumes{items ? ` · ${items.length}` : ''}</h2>
         <button type="button" className="v-btn sm primary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden />Add volume</button></header>
-      {!items ? (error ? null : <SkeletonRows rows={2} columns={5} label="Loading storage volumes" />) : items.length === 0 ? <p className="muted" style={{ padding: 16 }}>No volumes yet. Add one so Vero can store documents.</p> :
+      {!items ? (error ? null : <SkeletonRows rows={2} columns={5} label="Loading storage volumes" />) : items.length === 0 ? <p className="muted" style={{ padding: 16 }}>No volumes yet. Add one so {PRODUCT_NAME} can store documents.</p> :
       <table className="v-table st-table ops-rows" aria-label="Storage volumes">
         <thead><tr><th>Volume</th><th>Role</th><th>How full</th><th className="act"><span className="sr-only">Change</span></th></tr></thead>
         <tbody>{items.map((v) => {
@@ -95,7 +96,7 @@ export function Storage() {
         })}</tbody>
       </table>}
     </section>
-    <p className="faint st-note">Adding a volume: name and folder, then Vero checks it can write there, then you choose In use or Standby. The folder cannot change later.</p>
+    <p className="faint st-note">Adding a volume: name and folder, then {PRODUCT_NAME} checks it can write there, then you choose In use or Standby. The folder cannot change later.</p>
     {items && items.length > 0 && <TechDetails hint="size, free space, order and state of each volume">
       <dl className="v-kv">{items.map((v) => <div key={v.volume.volumeId}><dt>{v.volume.displayName}</dt><dd>{fmtBytes(v.capacity?.totalBytes)} · {v.capacity?.usableBytes != null ? `${fmtBytes(v.capacity.usableBytes)} free` : 'free space not known'} · order {v.volume.priority} · <span className="mono">{v.volume.state}</span></dd></div>)}</dl>
     </TechDetails>}
@@ -104,7 +105,7 @@ export function Storage() {
   </>
 }
 
-const ADD_STEPS = ['Name and folder', 'Vero checks it can write there', 'Its role'] as const
+const ADD_STEPS = ['Name and folder', `${PRODUCT_NAME} checks it can write there`, 'Its role'] as const
 
 function AddVolume({ items, onClose, onSaved }: { items: LiveStorageVolume[]; onClose: () => void; onSaved: () => void }) {
   const [step, setStep] = useState(0)
@@ -151,10 +152,10 @@ function AddVolume({ items, onClose, onSaved }: { items: LiveStorageVolume[]; on
         <small className="faint">The folder cannot change later.</small></label>
     </>}
     {step === 1 && <>
-      <p className="muted">Vero writes a small test file in <span className="mono">{folder.trim()}</span> and removes it again.</p>
-      {checking ? <Callout title="Checking…">Vero is trying to write in this folder.</Callout>
-        : result?.writable ? <div className="v-callout ok" role="status"><CheckCircle2 size={18} aria-hidden /><div><strong>Vero can write here</strong><p>{fmtBytes(result.usableBytes)} free{result.totalBytes ? ` of ${fmtBytes(result.totalBytes)}` : ''}.</p></div></div>
-        : result ? <div className="v-callout bad" role="alert"><XCircle size={18} aria-hidden /><div><strong>Vero can’t use this folder</strong><p>{result.problem ?? 'Vero cannot write in this folder.'} Choose another folder, or ask for write access, then check again.</p></div></div>
+      <p className="muted">{PRODUCT_NAME} writes a small test file in <span className="mono">{folder.trim()}</span> and removes it again.</p>
+      {checking ? <Callout title="Checking…">{PRODUCT_NAME} is trying to write in this folder.</Callout>
+        : result?.writable ? <div className="v-callout ok" role="status"><CheckCircle2 size={18} aria-hidden /><div><strong>{PRODUCT_NAME} can write here</strong><p>{fmtBytes(result.usableBytes)} free{result.totalBytes ? ` of ${fmtBytes(result.totalBytes)}` : ''}.</p></div></div>
+        : result ? <div className="v-callout bad" role="alert"><XCircle size={18} aria-hidden /><div><strong>{PRODUCT_NAME} can’t use this folder</strong><p>{result.problem ?? `${PRODUCT_NAME} cannot write in this folder.`} Choose another folder, or ask for write access, then check again.</p></div></div>
         : null}
       <button type="button" className="v-btn" disabled={checking} onClick={() => void runCheck()}>Check again</button>
     </>}

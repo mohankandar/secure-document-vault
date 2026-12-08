@@ -54,6 +54,15 @@ export function stepZoom(width: number, dir: 1 | -1): number {
  */
 export const renderScale = (width: number) => clampZoom(Math.ceil((width / PAGE_BASE_WIDTH) * 4 - 1e-9) / 4)
 
+/**
+ * Task 0120 item 5 (owner review: all three panels open by default): the details panel sits open beside the pages from
+ * DETAILS_INLINE_FROM px wide (it was 1200 px, so at iPad landscape, 1180 px, it started closed). Narrower, it starts
+ * closed and its labelled Details button opens it as a panel over the pages (a sheet below 900 px). The person's own
+ * fold (⇥ Hide details) is kept while they stay in the record, as before.
+ */
+export const DETAILS_INLINE_FROM = 1024
+export const DETAILS_INLINE_QUERY = `(min-width: ${DETAILS_INLINE_FROM}px)`
+
 /** Where the person's last zoom is kept in this browser. */
 export const ZOOM_KEY = 'vero.viewer.zoom'
 type KeyStore = Pick<Storage, 'getItem' | 'setItem'>

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { QuarantineIncident, QuarantineIncidentSummary } from './liveApi'
 import {
   QUARANTINE_TILES, SINGLE_RELEASES_A_DAY, TILE_FAILED, TILE_FAILED_NOTE, TILE_LOADING, TILE_LOADING_NOTE, declinedWords, hiddenLead, hiddenWords, howShort,
-  inQuarantineWords, incidentChips, incidentLine, mayAskRelease, oneByOneLine, pendingWords, quarantineTileCounts, releasedRecently, startHint, tileMatches,
+  inQuarantineWords, incidentChips, incidentLine, mayAskRelease, oneByOneLine, pendingWords, quarantineTileCounts, quarantineTileNeedsYou, releasedRecently, startHint, tileMatches,
 } from './quarantineRules'
 
 const NOW = new Date('2026-12-08T12:00:00Z').getTime()
@@ -22,9 +22,19 @@ const incident = (o: Partial<QuarantineIncident> = {}): QuarantineIncident => ({
 })
 
 describe('the tiles (SPEC §7)', () => {
-  it('are the board’s four, in order, with their kind colours', () => {
+  it('are the board’s four, in order, neutral (task 0120 item 1: no kind colour)', () => {
     expect(QUARANTINE_TILES.map((t) => t.label)).toEqual(['Documents held now', 'Open incidents', 'Release requested', 'Released, last 30 days'])
-    expect(QUARANTINE_TILES.map((t) => t.colour)).toEqual(['red', 'orange', 'blue', 'green'])
+    expect(QUARANTINE_TILES.every((t) => !('colour' in t))).toBe(true)
+  })
+
+  it('only Open incidents above zero carries the yellow "needs you" mark; never while loading or failed (task 0120 item 1)', () => {
+    const s = { documentsHeld: 14, openIncidents: 3, releaseRequested: 1, releasedLast30Days: 5 }
+    expect(QUARANTINE_TILES.filter((t) => quarantineTileNeedsYou(t.id, s)).map((t) => t.id)).toEqual(['open'])
+    expect(QUARANTINE_TILES.some((t) => quarantineTileNeedsYou(t.id, { ...s, openIncidents: 0 }))).toBe(false)
+    expect(quarantineTileNeedsYou('open', 'loading')).toBe(false)
+    expect(quarantineTileNeedsYou('open', 'failed')).toBe(false)
+    expect(quarantineTileNeedsYou('open', { ...s, openIncidents: -1 })).toBe(false)
+    expect(quarantineTileNeedsYou('open', { ...s, openIncidents: 1.5 })).toBe(false)
   })
 
   it('show the server summary’s four counts, exactly (task 0118, Q-13)', () => {

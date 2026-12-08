@@ -117,7 +117,7 @@ export function RecordsFilterRow({ sources, source, defaultId, applied, disabled
   const isOpen = (o: NonNullable<Open>) => JSON.stringify(open) === JSON.stringify(o)
   const toggle = (o: NonNullable<Open>) => setOpen(isOpen(o) ? null : o)
   return (
-    <FilterRow label="Filters">
+    <FilterRow label="Filters" className="rc-fb-row">
       <span className="rc-fb-anchor">
         <button type="button" className="v-fb rc-fb-source" aria-haspopup="listbox" aria-expanded={isOpen({ kind: 'source' })} disabled={disabled} onClick={() => toggle({ kind: 'source' })}>
           <span className="v-fb-main" style={{ pointerEvents: 'none' }}><i>Source</i> {source.name}<ChevronDown size={14} aria-hidden /></span>
@@ -164,7 +164,7 @@ export function RecordsFilterRow({ sources, source, defaultId, applied, disabled
         <input type="checkbox" checked={!!base.incompleteOnly} disabled={disabled} onChange={(e) => apply({ ...base, incompleteOnly: e.target.checked })} />Missing documents
       </label>
       <button type="button" className="v-fb rc-fb-plain" disabled={disabled} onClick={onOpenAll}><span className="v-fb-main" style={{ pointerEvents: 'none' }}>All filters{n > 0 ? ` · ${n}` : ''}</span></button>
-      {canClear && <button type="button" className="v-fb rc-fb-plain" onClick={onClear}><span className="v-fb-main" style={{ pointerEvents: 'none' }}>Clear</span></button>}
+      {canClear && <button type="button" className="v-fb rc-fb-plain rc-fb-clearall" onClick={onClear}><span className="v-fb-main" style={{ pointerEvents: 'none' }}>Clear</span></button>}
     </FilterRow>
   )
 }

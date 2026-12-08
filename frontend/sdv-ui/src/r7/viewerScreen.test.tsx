@@ -5,7 +5,12 @@ import type { RecordItem } from './model'
 // Task 0113: the whole viewer drawn once without a browser (no session: the fewest actions), to prove the three panels,
 // the toolbar's Reading view and the floating page and zoom bar are there when it opens. A minimal window stands in for
 // the browser (the store reads the address, the theme and the screen width).
-const mm = () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined })
+// Task 0120 item 5: the stand-in screen has a width (1440 unless a test sets it); min-width queries answer from it.
+let width = 1440
+const mm = (q: string) => {
+  const min = /min-width:\s*(\d+)px/.exec(q)
+  return { matches: min ? width >= Number(min[1]) : true, addEventListener: () => undefined, removeEventListener: () => undefined }
+}
 vi.stubGlobal('window', { location: { hash: '#/workspace/search', pathname: '/' }, history: { replaceState: () => undefined }, localStorage: { getItem: () => null, setItem: () => undefined }, matchMedia: mm, addEventListener: () => undefined, removeEventListener: () => undefined })
 
 const record: RecordItem = { ref: 'r1', sourceId: 'src', identifiers: [{ label: 'Contract number', value: '300000000006' }], metadata: [], title: 'Sam Turner', updatedAt: '', incomplete: null,
@@ -27,6 +32,28 @@ describe('the viewer as it opens', () => {
     expect(html).toContain('Hide details')
     expect(html).toContain('aria-label="Page 1 of 12"')
     expect(html).not.toContain('Let IT look') // not opened yet (no viewing): never offered before the document opens
+  })
+
+  it('task 0120 item 5: from 1024 px wide the details panel opens beside the pages (iPad landscape, 1180 px, included)', async () => {
+    const { StoreProvider } = await import('./store')
+    const { Viewer } = await import('./Viewer')
+    const draw = () => renderToStaticMarkup(<StoreProvider><Viewer record={record} results={[record]} docId="d1" onClose={() => undefined} backLabel="Records" /></StoreProvider>)
+    try {
+      for (const w of [1024, 1180]) {
+        width = w
+        const html = draw()
+        expect(html, `${w}`).toContain('class="vw-panel"')
+        expect(html, `${w}`).toContain('Hide details')
+        expect(html, `${w}`).not.toContain('vw-panel-toggle')
+      }
+      // Below 1024 px: closed, with its labelled Details button (named for readers as well).
+      for (const w of [1023, 820]) {
+        width = w
+        const html = draw()
+        expect(html, `${w}`).not.toContain('class="vw-panel"')
+        expect(html, `${w}`).toMatch(/class="v-btn sm quiet vw-panel-toggle" aria-pressed="false" aria-label="Details \(document information\)">[\s\S]*?<span class="vw-label">Details<\/span><\/button>/)
+      }
+    } finally { width = 1440 }
   })
 
   it('IT\'s look shows the banner (who, why, time left, Done) and pages only: no download, print, redact, level, comments or tags', async () => {

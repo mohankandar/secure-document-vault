@@ -4,6 +4,7 @@ import { identityOverview, testSignIn, type IdentityOverview } from './liveApi'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
 import { Banner, SkeletonRows } from './ui'
 import { checkedWords, codeHint, codeWords, outcomeWords, type SignInTestAnswer } from './signInTestWords'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0012 Part F (finding 16, owner 2026-11-18): sign-in is set by a script the installer runs, never on screens.
 // This tab only shows the sign-in in use. Task 0041 (owner answer 6): the installer's setup command loads it into
@@ -11,7 +12,7 @@ import { checkedWords, codeHint, codeWords, outcomeWords, type SignInTestAnswer 
 // Task 0057 (LV-16 item 2): one exception that changes nothing: "Test sign-in" asks platform-core's identity module to
 // check the connection in use (discovery document, keys, issuer and, with a company sign-in, the audience).
 
-const INSTALLER = 'Sign-in is set during installation by your installer. To change it, contact your Vero support team.'
+const INSTALLER = `Sign-in is set during installation by your installer. To change it, contact your ${PRODUCT_NAME} support team.`
 
 export function SignIn() {
   const [data, setData] = useState<IdentityOverview | null>(null)
@@ -42,13 +43,13 @@ export function SignIn() {
         <div><dt className="v-sec">Provider</dt><dd>{a.providerId}{a.providerType ? ` (${a.providerType})` : ''}</dd></div>
         <div><dt className="v-sec">Address</dt><dd className="mono">{a.issuerUri}</dd></div>
         <div><dt className="v-sec">Client ID</dt><dd className="mono">{a.browserClientId}</dd></div>
-        <div><dt className="v-sec">Role groups</dt><dd>Set in the installer’s role mapping file; Vero doesn’t show them on screen yet.</dd></div>
+        <div><dt className="v-sec">Role groups</dt><dd>Set in the installer’s role mapping file; {PRODUCT_NAME} doesn’t show them on screen yet.</dd></div>
         <div><dt className="v-sec">Version</dt><dd>{a.configurationVersion}, set by the installer’s setup</dd></div>
       </dl>
       : <p style={{ padding: '18px 16px', margin: 0 }}>{local ? 'This computer uses the local test sign-in. No company sign-in is set up here.' : 'No company sign-in is in use yet.'}</p>}
     </section>
     {a && <section className="v-panel" aria-label="Test sign-in" style={{ padding: '14px 16px', marginTop: 12 }}>
-      <p style={{ margin: '0 0 10px' }}>Check that Vero can reach this login system and read its keys. The test changes nothing.</p>
+      <p style={{ margin: '0 0 10px' }}>Check that {PRODUCT_NAME} can reach this login system and read its keys. The test changes nothing.</p>
       <button type="button" className="v-btn sm" disabled={testing} onClick={() => void runTest()}>{testing ? 'Testing…' : 'Test sign-in'}</button>
       {testError && <div style={{ marginTop: 10 }}><FailureNotice failure={testError} loadTitle="The test sign-in did not run" onRetry={() => void runTest()} /></div>}
       {result && <TestResult result={result} />}

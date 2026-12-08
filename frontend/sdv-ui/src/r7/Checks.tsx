@@ -3,6 +3,7 @@ import { diagnosticBundle, serviceChecks, type ServiceCheck } from './liveApi'
 import { exportFailureText, FailureNotice, loadFailed, type Failure } from './CardError'
 import { CHECK_STATE, checkName } from './checkWords'
 import { Callout, SkeletonRows, fmtDateTime } from './ui'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0074: what Vero depends on, each with its state, its code and what to do; and the diagnostic bundle for support.
 // Task 0116 (boards ItAdmin "Status", PlatformOps "Checks"): IT › Status and Platform operations › Checks show the same
@@ -33,7 +34,7 @@ export function Checks({ role, at }: { role: 'platform' | 'tenantIt'; /** Change
     <div className="row between wrap" style={{ padding: '12px 16px 4px', gap: 8 }}>
       <div>
         <h3 className="v-sec" style={{ margin: 0 }}>Checks</h3>
-        <p className="faint" style={{ margin: '4px 0 0', fontSize: 13 }}>What Vero depends on. Vero checks these by itself, most of them every minute.</p>
+        <p className="faint" style={{ margin: '4px 0 0', fontSize: 13 }}>What {PRODUCT_NAME} depends on. {PRODUCT_NAME} checks these by itself, most of them every minute.</p>
       </div>
       <div className="row wrap" style={{ gap: 8 }}>
         <button type="button" className="v-btn sm" disabled={checking} onClick={() => void load()}>{checking ? 'Checking…' : 'Check again'}</button>

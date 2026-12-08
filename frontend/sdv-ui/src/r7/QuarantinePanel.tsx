@@ -9,6 +9,7 @@ import type { RecordItem } from './model'
 import { quarantineIncident, releaseQuarantinedDocument, requestIncidentRelease, type QuarantineIncident, type QuarantinedDocument } from './liveApi'
 import { REASON_MAX, countWords, oldestFirst, pageNote, plural, progressWords, reasonReady, releaseWords, scopeWords } from './quarantineWords'
 import { declinedWords, hiddenLead, hiddenWords, inQuarantineWords, mayAskRelease, oneByOneLine, pendingWords } from './quarantineRules'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0115 (SPEC §7, board QuarantineV2 view "Incident detail", IpadV2 "Quarantine"): the incident panel. It opens on
 // top of the list from the right (a sheet from the bottom on iPad and phone; × and Esc close it): the summary with
@@ -68,9 +69,9 @@ export function IncidentBody({ incident, first, canViewPdf, busy, problem, actio
     </section>
 
     {incident.preparing && incident.expectedCount != null && <Banner tone="info" lead="Being prepared:">
-      {progressWords(incident.preparedCount, incident.expectedCount)}. Every matching document is quarantined already; the list below fills as Vero prepares it. You can review and release the documents listed. The whole incident can be released once it is ready.</Banner>}
+      {progressWords(incident.preparedCount, incident.expectedCount)}. Every matching document is quarantined already; the list below fills as {PRODUCT_NAME} prepares it. You can review and release the documents listed. The whole incident can be released once it is ready.</Banner>}
     {incident.releasing && <Banner tone="info" lead="Being released:">
-      {releaseWords(incident.releasedCount, incident.documentCount)}. A Business admin approved the release of the whole incident; Vero releases the documents in batches. Each document is available again once it is released. The incident ends when every one is released.</Banner>}
+      {releaseWords(incident.releasedCount, incident.documentCount)}. A Business admin approved the release of the whole incident; {PRODUCT_NAME} releases the documents in batches. Each document is available again once it is released. The incident ends when every one is released.</Banner>}
     {incident.declinedRelease && <Banner tone="warn" lead="Release declined:">{declinedWords(incident.declinedRelease, (iso) => whenWords(iso))}</Banner>}
     {incident.pendingRequestId && <Banner tone="info" lead="Release requested:">{pendingWords(incident, (iso) => whenWords(iso))}</Banner>}
     {incident.hiddenCount > 0 && <Banner tone="info" lead={hiddenLead(incident.hiddenCount)}>{hiddenWords(incident.hiddenCount)}</Banner>}

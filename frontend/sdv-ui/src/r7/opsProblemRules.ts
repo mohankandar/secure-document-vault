@@ -1,5 +1,6 @@
 import type { OpsDetail } from './liveApi'
 import { PROCESSING_ERROR_WORDS, problemSentences, type ProblemFacts, type ProblemKind } from './problemWords'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0116 (SPEC §9, boards ItAdmin "Status" and PlatformOps "Problems"): the problems by kind, for IT › Status and
 // Operations › Problems. The server lists three kinds of problem (OPERATIONS-MAP "Problems list"); each item carries the
@@ -101,7 +102,7 @@ export function problemCode(p: Problem): string {
 export function problemWordsFor(p: Problem): { what: string; happened: string; means: string; todo: string } {
   if (p.kind !== 'other') return problemSentences({ ...p, kind: p.kind })
   return {
-    what: `Vero reports a state it has no words for (${p.state})`,
+    what: `${PRODUCT_NAME} reports a state it has no words for (${p.state})`,
     happened: `The server listed this ${p.documentId ? 'document' : 'delivery'} as a problem, in a state this screen doesn’t know.`,
     means: 'It may not be stored or complete. Nothing on this page changes it.',
     todo: 'Give the technical details below to support, with the time you saw it.',

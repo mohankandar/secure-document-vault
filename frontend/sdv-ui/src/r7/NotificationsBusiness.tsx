@@ -9,6 +9,7 @@ import {
   type BusinessNotifications, type Destination, type EventChange, type EventRow, type Frequency, type Recipient,
 } from './notificationWords'
 import { afterSave, draftsOf, listProblems, maySave, patchRow, pendingChanges, pendingWords, saveEach, saveWords, type Drafts } from './adminNotificationRules'
+import { PRODUCT_NAME } from './brand'
 
 /**
  * Task 0081, rebuilt by task 0116 (SPEC §9, board AdminRules "Notifications"): Admin › Notifications for the current
@@ -50,7 +51,7 @@ export function NotificationsBusiness() {
         </div>
         <div className="ntf-add">
           <AddRecipient roles={RECIPIENT_ROLES} onAdd={async (role, userId, email) => { const r = await addBusinessRecipient(role ?? '', userId, email); setData((d) => (d ? { ...d, people: [...d.people, r] } : d)) }} />
-          <small className="faint">The user ID is the one Vero shows for the person, for example in For you.</small>
+          <small className="faint">The user ID is the one {PRODUCT_NAME} shows for the person, for example in For you.</small>
         </div>
       </Panel>
     </div>

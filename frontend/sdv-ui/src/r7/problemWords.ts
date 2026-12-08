@@ -3,6 +3,7 @@
 // falls back to "Vero couldn't store this file (code X)."
 
 import { ApiRequestError, type SensitivityLevel } from '../api'
+import { PRODUCT_NAME } from './brand'
 
 export type ProblemKind = 'store' | 'stuck' | 'missing'
 
@@ -15,11 +16,11 @@ export type ProblemKind = 'store' | 'stuck' | 'missing'
 export const DOCUMENT_PROBLEM_WORDS: Record<string, { text: string; fault?: true }> = {
   'SDV-DOC-001': { text: 'This document isn’t there any more, or the link is wrong. Open the record again from search.' },
   'SDV-DOC-002': { text: 'This document can’t be opened yet. It may still be being stored or corrected. Try again in a few minutes.' },
-  'SDV-DOC-003': { text: 'Vero couldn’t read this document from storage. Try again later.', fault: true },
-  'SDV-DOC-004': { text: 'This document’s stored copy didn’t pass Vero’s check, so it isn’t shown.', fault: true },
-  'SDV-DOC-005': { text: 'Vero can’t draw this page. Download it if your role allows, or tell your IT team.', fault: true },
-  'SDV-DOC-006': { text: 'Vero couldn’t show that part of the document. Reload it and try again.' },
-  'SDV-DOC-007': { text: 'Vero couldn’t verify this document, so it wasn’t downloaded.', fault: true },
+  'SDV-DOC-003': { text: `${PRODUCT_NAME} couldn’t read this document from storage. Try again later.`, fault: true },
+  'SDV-DOC-004': { text: `This document’s stored copy didn’t pass ${PRODUCT_NAME}’s check, so it isn’t shown.`, fault: true },
+  'SDV-DOC-005': { text: `${PRODUCT_NAME} can’t draw this page. Download it if your role allows, or tell your IT team.`, fault: true },
+  'SDV-DOC-006': { text: `${PRODUCT_NAME} couldn’t show that part of the document. Reload it and try again.` },
+  'SDV-DOC-007': { text: `${PRODUCT_NAME} couldn’t verify this document, so it wasn’t downloaded.`, fault: true },
   'SDV-DOC-008': { text: 'This document was just changed. Open it again and download the new version.' },
   'SDV-DOC-009': { text: 'The download didn’t finish.', fault: true },
   'SDV-DOC-011': { text: 'Open the document again to go on reading it.' },
@@ -54,21 +55,21 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-ROL-002': 'This role’s permissions are fixed. Only Business User and Document Steward can be changed.',
   'SDV-ROL-003': 'That permission can’t be changed here.',
   'SDV-ROL-004': 'Your sign-in groups give you two roles that can’t be held together. Ask your IT team to take you out of one of them.',
-  'SDV-ROL-005': 'Vero couldn’t record a role conflict at sign-in. Try again in a few minutes. If it keeps happening, ask your IT team.',
+  'SDV-ROL-005': `${PRODUCT_NAME} couldn’t record a role conflict at sign-in. Try again in a few minutes. If it keeps happening, ask your IT team.`,
   'SDV-ROL-006': 'Your role doesn’t include this action. Ask someone who has the role, or ask your IT team whether you should have it.',
   'SDV-AUT-001': 'Sign in again.',
   'SDV-AUT-002': 'This address is for sending systems, not for a person’s sign-in.',
   'SDV-AUT-003': 'Your sign-in wasn’t accepted. Sign in again.',
-  'SDV-AUT-004': 'Vero can’t check sign-ins just now.',
-  'SDV-AUT-005': 'Vero can’t use your sign-in. Tell your IT team.',
-  'SDV-AUT-006': 'Vero doesn’t know this sign-in service. Tell your IT team.',
-  'SDV-AUT-007': 'Your sign-in groups give you no Vero role. Ask your IT team to add you to a Vero group.',
+  'SDV-AUT-004': `${PRODUCT_NAME} can’t check sign-ins just now.`,
+  'SDV-AUT-005': `${PRODUCT_NAME} can’t use your sign-in. Tell your IT team.`,
+  'SDV-AUT-006': `${PRODUCT_NAME} doesn’t know this sign-in service. Tell your IT team.`,
+  'SDV-AUT-007': `Your sign-in groups give you no ${PRODUCT_NAME} role. Ask your IT team to add you to a ${PRODUCT_NAME} group.`,
   'SDV-AUT-008': 'The local test sign-in isn’t valid. Choose a role from the local guide.',
-  'SDV-AUT-009': 'Your organisation isn’t set up or isn’t active in Vero. Contact your IT team.',
+  'SDV-AUT-009': `Your organisation isn’t set up or isn’t active in ${PRODUCT_NAME}. Contact your IT team.`,
   'SDV-AUT-010': 'Choose which entity to work in first.',
-  'SDV-AUT-011': 'This client isn’t set up to send documents to Vero. Your IT team can fix this.',
+  'SDV-AUT-011': `This client isn’t set up to send documents to ${PRODUCT_NAME}. Your IT team can fix this.`,
   'SDV-AUT-012': 'The entity or sending system in this token doesn’t match how this client is set up. Your IT team can fix this.',
-  'SDV-AUT-013': 'The sending system this client is set up for doesn’t exist in Vero. Your IT team can fix this.',
+  'SDV-AUT-013': `The sending system this client is set up for doesn’t exist in ${PRODUCT_NAME}. Your IT team can fix this.`,
   'SDV-ENT-001': 'This entity can’t be activated. Check the licence and the name, then try again.',
   'SDV-ENT-002': 'Only a Business Admin of this entity can activate it.',
   'SDV-HLD-001': 'Only a Business admin places or releases legal holds.',
@@ -121,8 +122,8 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-APR-014': 'This document isn’t available, so nothing can be asked for it yet.',
   'SDV-APR-015': 'Only a Steward has a list of their own requests.',
   'SDV-INT-001': 'Only a Steward gets intake notices.',
-  'SDV-INT-002': 'This notice isn’t there any more. Reload Vero.',
-  'SDV-INT-003': 'Mark the notices from the list in Vero.',
+  'SDV-INT-002': `This notice isn’t there any more. Reload ${PRODUCT_NAME}.`,
+  'SDV-INT-003': `Mark the notices from the list in ${PRODUCT_NAME}.`,
   'SDV-RPT-001': 'Only a Business admin sees reports.',
   'SDV-RPT-002': 'Choose one day, or a range of up to 31 days (Daily intake) or 366 days (Sensitivity).',
   'SDV-RPT-003': 'Choose a sending system from the list, or All.',
@@ -130,24 +131,24 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-RPT-005': 'That is too much for one report. Choose fewer days, or one sending system.',
   'SDV-RST-001': 'Only a Business admin sees the restrictions.',
   'SDV-RST-002': 'This page of the list isn’t known any more. Open the Restrictions page again.',
-  'SDV-SYS-001': 'The database is older than this Vero version.',
-  'SDV-SYS-002': 'The database is newer than this Vero version.',
+  'SDV-SYS-001': `The database is older than this ${PRODUCT_NAME} version.`,
+  'SDV-SYS-002': `The database is newer than this ${PRODUCT_NAME} version.`,
   'SDV-SYS-006': 'Sign-in is switched off for this installation. Tell your IT team.',
-  'SDV-SYS-014': 'Vero can’t reach its database just now.',
-  'SDV-SYS-015': 'Vero couldn’t read this request. Reload the page and try again.',
-  'SDV-SYS-016': 'Something inside Vero didn’t add up, so nothing was changed.',
-  'SDV-SYS-017': 'Vero couldn’t record this action, so it wasn’t done.',
-  'SDV-ERS-001': 'Vero is paused until IT has checked the erase log.',
-  'SDV-SYS-018': 'Vero is too busy to take this request just now.',
-  'SDV-SYS-019': 'This request is larger than Vero takes. Send less at once.',
+  'SDV-SYS-014': `${PRODUCT_NAME} can’t reach its database just now.`,
+  'SDV-SYS-015': `${PRODUCT_NAME} couldn’t read this request. Reload the page and try again.`,
+  'SDV-SYS-016': `Something inside ${PRODUCT_NAME} didn’t add up, so nothing was changed.`,
+  'SDV-SYS-017': `${PRODUCT_NAME} couldn’t record this action, so it wasn’t done.`,
+  'SDV-ERS-001': `${PRODUCT_NAME} is paused until IT has checked the erase log.`,
+  'SDV-SYS-018': `${PRODUCT_NAME} is too busy to take this request just now.`,
+  'SDV-SYS-019': `This request is larger than ${PRODUCT_NAME} takes. Send less at once.`,
   'SDV-STO-008': 'This folder can’t be used for documents. Choose another, or ask your installer which folders are allowed.',
   'SDV-FLD-001': 'A setting of this field isn’t valid for it. Nothing was changed.',
   'SDV-FLD-002': 'The field has values, so this setting is locked. Add a new field instead.',
   'SDV-FLD-003': 'The key is another field’s, or somebody changed the field meanwhile. Load the page again.',
-  'SDV-FLD-004': 'This isn’t a field list Vero can read. Nothing was changed.',
+  'SDV-FLD-004': `This isn’t a field list ${PRODUCT_NAME} can read. Nothing was changed.`,
   'SDV-KEY-002': 'The key service can’t be used now. Nothing was stored. Try again in a few minutes.',
-  'SDV-LIC-001': 'Vero takes no new documents: its licence doesn’t allow it now. Nothing was stored.',
-  'SDV-LIC-002': 'Vero can’t check its licence, so it takes no new documents. Nothing was stored.',
+  'SDV-LIC-001': `${PRODUCT_NAME} takes no new documents: its licence doesn’t allow it now. Nothing was stored.`,
+  'SDV-LIC-002': `${PRODUCT_NAME} can’t check its licence, so it takes no new documents. Nothing was stored.`,
   'SDV-LIC-003': 'The anchor kept for usage files isn’t the last export’s. Nothing was exported. Tell support first.',
   'SDV-LIC-004': 'There is no finished month to export yet. Try again on the first of the next month.',
   // Task 0081: notifications.
@@ -155,15 +156,15 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-NTF-002': 'The role, user ID or e-mail address isn’t valid. Nothing was changed.',
   'SDV-NTF-003': 'This person is on that list already, or the list is full. Nothing was changed.',
   'SDV-NTF-004': 'That entry isn’t on the list any more. Reload the page.',
-  'SDV-NTF-005': 'Vero can’t use this setting. Check the choices and try again. Nothing was changed.',
-  'SDV-NTF-006': 'That isn’t a time zone Vero knows. Use a name such as America/New_York. Nothing was changed.',
+  'SDV-NTF-005': `${PRODUCT_NAME} can’t use this setting. Check the choices and try again. Nothing was changed.`,
+  'SDV-NTF-006': `That isn’t a time zone ${PRODUCT_NAME} knows. Use a name such as America/New_York. Nothing was changed.`,
   'SDV-NTF-007': 'Notifications are switched off in this installation, or this entity isn’t set up for them yet.',
-  'SDV-STO-001': 'Vero has no storage space for new documents right now. Nothing was stored.',
+  'SDV-STO-001': `${PRODUCT_NAME} has no storage space for new documents right now. Nothing was stored.`,
   'SDV-STO-004': 'Storage for this organisation isn’t available, so nothing was stored.',
   'SDV-STO-005': 'A storage value is missing or out of range. Correct it and try again.',
-  'SDV-SCH-001': 'Vero can’t search with these criteria. Change the search and try again.',
+  'SDV-SCH-001': `${PRODUCT_NAME} can’t search with these criteria. Change the search and try again.`,
   'SDV-SCH-002': 'This record isn’t there, or the link is wrong. Search for the record again.',
-  'SDV-SCH-003': 'Vero couldn’t load Recently viewed. Reload the page.',
+  'SDV-SCH-003': `${PRODUCT_NAME} couldn’t load Recently viewed. Reload the page.`,
   // Task 0113: "Let IT look" (docs/api/error-codes.md, ITL).
   'SDV-ITL-001': 'Choose who in IT, write the ticket or reason (3 to 200 characters) and choose 15, 30 or 60 minutes. Nothing was changed.',
   'SDV-ITL-002': '“Let IT look” is never given for a Highly Confidential document. IT can work from the technical view of the document instead.',
@@ -182,12 +183,12 @@ export type ErrorKind = 'refusal' | 'notAllowed' | 'fault' | 'network'
 export type ErrorWords = { kind: ErrorKind; text: string; code?: string; reference?: string }
 
 export const GENERAL_WORDS = {
-  refusal: 'Vero can’t do this as asked. Check what you entered and try again.',
+  refusal: `${PRODUCT_NAME} can’t do this as asked. Check what you entered and try again.`,
   notAllowed: 'You don’t have access to this.',
   signInAgain: 'Sign in again.',
   askIt: 'If you need it for your work, ask your IT team.',
-  fault: 'Something went wrong in Vero.',
-  network: 'Vero can’t be reached. Check your connection.',
+  fault: `Something went wrong in ${PRODUCT_NAME}.`,
+  network: `${PRODUCT_NAME} can’t be reached. Check your connection.`,
 } as const
 
 const randomReference = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -241,10 +242,10 @@ export function errorWords(error: unknown, options: { withReference?: boolean; n
  * the server's message. The same sentences as the start-up log (SchemaVersion).
  */
 export function schemaWords(state: string): string {
-  if (state === 'OLDER') return 'The database is older than this Vero version. Ask your database team to run the schema step (install guide, "Update the database").'
-  if (state === 'NEWER') return 'The database is newer than this Vero version. Start the Vero version the database was updated for, or ask your database team which version that is.'
-  if (state === 'UNREACHABLE') return 'Vero can’t reach its database. It keeps trying and starts serving as soon as the database answers; check that PostgreSQL is running and that Vero can reach it.'
-  return 'Vero couldn’t tell whether the database matches this version. Tell your IT team.'
+  if (state === 'OLDER') return `The database is older than this ${PRODUCT_NAME} version. Ask your database team to run the schema step (install guide, "Update the database").`
+  if (state === 'NEWER') return `The database is newer than this ${PRODUCT_NAME} version. Start the ${PRODUCT_NAME} version the database was updated for, or ask your database team which version that is.`
+  if (state === 'UNREACHABLE') return `${PRODUCT_NAME} can’t reach its database. It keeps trying and starts serving as soon as the database answers; check that PostgreSQL is running and that ${PRODUCT_NAME} can reach it.`
+  return `${PRODUCT_NAME} couldn’t tell whether the database matches this version. Tell your IT team.`
 }
 
 /** The words for one item of a bulk answer (an outcome with a code, no HTTP status): a refusal, or Vero's fault. */
@@ -257,21 +258,21 @@ export function itemWords(outcome: 'REFUSED' | 'FAILED', code: string | null): s
 /** Code → what happened (short, for the list) and the cause (for the detail). */
 export const PROCESSING_ERROR_WORDS: Record<string, { short: string; cause: string }> = {
   DOCUMENT_FINALIZATION_FAILED: {
-    short: 'Vero couldn’t finish storing the file',
-    cause: 'Vero could not finish storing and protecting the file.',
+    short: `${PRODUCT_NAME} couldn’t finish storing the file`,
+    cause: `${PRODUCT_NAME} could not finish storing and protecting the file.`,
   },
   DURABLE_OBJECT_VALIDATION_FAILED: {
     short: 'The stored copy couldn’t be read back',
-    cause: 'Vero wrote the file, but could not read a complete copy back from storage, so it will not show it.',
+    cause: `${PRODUCT_NAME} wrote the file, but could not read a complete copy back from storage, so it will not show it.`,
   },
   STORAGE_SECURITY_VALIDATION_FAILED: {
     short: 'The stored copy failed the security check',
-    cause: 'The stored copy did not pass Vero’s security check, so Vero will not show it.',
+    cause: `The stored copy did not pass ${PRODUCT_NAME}’s security check, so ${PRODUCT_NAME} will not show it.`,
   },
 }
 export function processingWords(code: string | null | undefined): { short: string; cause: string } {
   if (code && PROCESSING_ERROR_WORDS[code]) return PROCESSING_ERROR_WORDS[code]
-  const text = `Vero couldn't store this file (code ${code || 'unknown'}).`
+  const text = `${PRODUCT_NAME} couldn't store this file (code ${code || 'unknown'}).`
   return { short: text, cause: text }
 }
 
@@ -322,8 +323,8 @@ export function problemSentences(p: ProblemFacts): { what: string; happened: str
     const w = processingWords(p.errorCode)
     return {
       what: w.short,
-      happened: `Vero received ${file} from ${from} on ${dayWords(p.at)} and tried ${times(p.attempts ?? 1)}. ${w.cause}`,
-      means: 'This document is not stored, and nobody can open it in Vero. The record’s other documents are not affected.',
+      happened: `${PRODUCT_NAME} received ${file} from ${from} on ${dayWords(p.at)} and tried ${times(p.attempts ?? 1)}. ${w.cause}`,
+      means: `This document is not stored, and nobody can open it in ${PRODUCT_NAME}. The record’s other documents are not affected.`,
       todo: `Ask ${team} to send this document again. It arrives as a new delivery; there is nothing to retry here.`,
     }
   }
@@ -331,8 +332,8 @@ export function problemSentences(p: ProblemFacts): { what: string; happened: str
     const what = stuckWords(p.status ?? 'PROCESSING', p.at)
     return {
       what,
-      happened: `Vero received ${file} from ${from} and has been working on it since ${dayWords(p.at)}. ${what}.`,
-      means: 'Nobody can open this document in Vero until Vero finishes.',
+      happened: `${PRODUCT_NAME} received ${file} from ${from} and has been working on it since ${dayWords(p.at)}. ${what}.`,
+      means: `Nobody can open this document in ${PRODUCT_NAME} until ${PRODUCT_NAME} finishes.`,
       todo: `If it doesn’t finish, ask ${team} to send this document again as a new delivery, and give your IT team the technical details below.`,
     }
   }
@@ -356,7 +357,7 @@ export function problemNote(p: ProblemFacts): string {
     ? `Please send the missing documents for this record (${s.what}).`
     : `Please send this document again for this record.`
   return [
-    'Vero: a document needs to be sent again',
+    `${PRODUCT_NAME}: a document needs to be sent again`,
     `Record: ${record}`,
     ...(p.kind !== 'missing' ? [`Document: ${documentWords(p)}`] : []),
     `What happened: ${s.what}.`,
@@ -367,6 +368,6 @@ export function problemNote(p: ProblemFacts): string {
 /** Task 0027 (0.4): a document without its file name: received date, pages and Vero's document ID. */
 export function documentWords(p: ProblemFacts): string {
   const parts = [p.receivedAt ? `received ${dayWords(p.receivedAt)}` : null, p.pages ? `${p.pages} pages` : null,
-    p.documentId ? `Vero document ID ${p.documentId}` : null].filter(Boolean)
+    p.documentId ? `${PRODUCT_NAME} document ID ${p.documentId}` : null].filter(Boolean)
   return parts.length ? parts.join(', ') : 'not known'
 }

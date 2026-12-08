@@ -5,6 +5,7 @@ import { activateFirstEntity, entitySwitched, firstStart, sessionEntities, type 
 import { firstStartProblem, firstStartRefusal } from './firstStartWords'
 import { Loading } from './Mark'
 import { CenterCard } from './ui'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0041 (owner answer 5): the minimum entity choice. The person lands on the entity used last (kept in this
 // browser); the chooser shows only when there is none, or it is no longer theirs; the account menu switches; every
@@ -100,7 +101,7 @@ function FirstStartForm({ slots }: { slots: string[] }) {
   }
   return <CenterCard label="Activate the first entity">
     <h1 className="v-center-title">Activate the first entity</h1>
-    <p className="muted">Vero is installed. As IT Admin, give the first entity its name and choose this install&apos;s licence file
+    <p className="muted">{PRODUCT_NAME} is installed. As IT Admin, give the first entity its name and choose this install&apos;s licence file
       (the same file setup stored). This screen is shown once: after the first entity is active, it is gone.</p>
     {failure && <div className="v-callout bad" role="alert">{failure.text}{failure.reference ? ` Reference: ${failure.reference}.` : ''}</div>}
     <div className="stack">

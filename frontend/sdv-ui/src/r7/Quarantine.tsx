@@ -13,7 +13,7 @@ import {
 } from './liveApi'
 import { NAME_MAX, REASON_MAX, countWords, filterProblem, inQuarantineCount, nameReady, plural, reasonReady } from './quarantineWords'
 import {
-  QUARANTINE_TILES, RELEASED_HINT, incidentChips, incidentLine, isOpen, quarantineTileCounts, startHint, tileMatches,
+  QUARANTINE_TILES, RELEASED_HINT, incidentChips, incidentLine, isOpen, quarantineTileCounts, quarantineTileNeedsYou, startHint, tileMatches,
   type QuarantineTileId, type SummaryState,
 } from './quarantineRules'
 
@@ -94,7 +94,7 @@ export function IncidentList({ list, summary, pages, tile, byFilter, openId, onT
   const openMore = more && items.every(isOpen)
   return <>
     <Tiles label="Quarantine at a glance">
-      {QUARANTINE_TILES.map((t) => <Tile key={t.id} label={t.label} count={counts[t.id].text} title={counts[t.id].title} kind={t.colour} on={tile === t.id} onClick={() => onTile(t.id)} />)}
+      {QUARANTINE_TILES.map((t) => <Tile key={t.id} label={t.label} count={counts[t.id].text} title={counts[t.id].title} needs={quarantineTileNeedsYou(t.id, summary)} on={tile === t.id} onClick={() => onTile(t.id)} />)}
     </Tiles>
     {tile !== 'released' && <FoldGroup title="Open" count={`${open.length}${openMore ? '+' : ''}`} meta={startHint(byFilter)}>
       <section className="v-panel qa-list" aria-label="Open incidents">

@@ -43,13 +43,13 @@ describe('v2 shared pieces', () => {
   it('tiles are buttons only when they filter, and say which is on', () => {
     const html = renderToStaticMarkup(
       <Tiles label="Queue">
-        <Tile label="Needs you" count={3} kind="orange" on onClick={() => undefined} />
+        <Tile label="Needs you" count={3} needs on onClick={() => undefined} />
         <Tile label="Done" count={9} />
       </Tiles>,
     )
     expect(html).toContain('aria-label="Queue"')
-    expect(html).toContain('class="v-tile k-orange" aria-pressed="true"')
-    expect(html).toContain('<div class="v-tile k-grey">')
+    expect(html).toContain('class="v-tile needs" aria-pressed="true"')
+    expect(html).toContain('<div class="v-tile">')
   })
 
   it('group tabs mark the chosen group', () => {
