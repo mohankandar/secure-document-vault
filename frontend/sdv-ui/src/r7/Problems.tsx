@@ -7,6 +7,7 @@ import { problemNote, type ProblemKind } from './problemWords'
 import {
   KIND_FILTERS, KIND_WORDS, codesWithoutWords, kindCounts, ofKind, problemCode, problemWordsFor, statesWithoutKind, toProblems, type Problem,
 } from './opsProblemRules'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0011 Part A, rebuilt by task 0116 (SPEC §9, boards ItAdmin "Status", PlatformOps "Problems", IpadV2): one
 // read-only list of problems by kind for IT › Status and Operations › Problems. Nothing can be fixed here: recovery is
@@ -104,7 +105,7 @@ export function UnidentifiedAttempts({ count, attempts }: { count: number; attem
   return <section className="v-panel flush" aria-label="Unidentified intake attempts">
     <div className="ops-card-head">
       <h3 className="v-sec" style={{ margin: 0 }}>Unidentified intake attempts · {count}</h3>
-      <p className="faint">Requests to the intake addresses that Vero couldn&apos;t link to a sending system, for example a failed sign-in, in the last 7 days. Nothing was received. Give the reference to support, or check the sending system&apos;s sign-in setup.</p>
+      <p className="faint">Requests to the intake addresses that {PRODUCT_NAME} couldn&apos;t link to a sending system, for example a failed sign-in, in the last 7 days. Nothing was received. Give the reference to support, or check the sending system&apos;s sign-in setup.</p>
     </div>
     {attempts.length === 0 ? <p className="muted ops-empty">None in the last 7 days.</p> :
     <table className="v-table ops-rows" aria-label="Unidentified intake attempts list"><thead><tr><th>When</th><th>Times</th><th>Address</th><th>From</th><th>Code</th><th>Reference</th></tr></thead>
@@ -128,8 +129,8 @@ export function ProblemNotes({ data, problems }: { data: OpsDetail; problems: Pr
   return <>
     {partial && <Callout tone="warn" title="Some problems couldn't be read">Part of this list didn't load. Missing rows don't mean there are no problems.</Callout>}
     {/* Task 0040 part 2 (owner answer 4): sustained busy is visible here. Shown only when Vero was busy in the last hour. */}
-    {data.busyAnswers && data.busyAnswers.lastHour > 0 && <Callout tone="warn" title={`Vero was too busy for ${data.busyAnswers.lastHour.toLocaleString()} ${data.busyAnswers.lastHour === 1 ? 'request' : 'requests'} in the last hour`}>
-      No database connection was free, so Vero answered “busy” (<span className="mono">SDV-SYS-018</span>) and asked the caller to try again in {data.busyAnswers.retryAfterSeconds} seconds. Nothing was lost; sending systems send again by themselves. If this keeps happening, Vero needs more database connections or less load. {data.busyAnswers.sinceStart.toLocaleString()} since Vero started{data.busyAnswers.lastAt ? `; the last one ${fmtRel(data.busyAnswers.lastAt).toLowerCase()}` : ''}.
+    {data.busyAnswers && data.busyAnswers.lastHour > 0 && <Callout tone="warn" title={`${PRODUCT_NAME} was too busy for ${data.busyAnswers.lastHour.toLocaleString()} ${data.busyAnswers.lastHour === 1 ? 'request' : 'requests'} in the last hour`}>
+      No database connection was free, so {PRODUCT_NAME} answered “busy” (<span className="mono">SDV-SYS-018</span>) and asked the caller to try again in {data.busyAnswers.retryAfterSeconds} seconds. Nothing was lost; sending systems send again by themselves. If this keeps happening, {PRODUCT_NAME} needs more database connections or less load. {data.busyAnswers.sinceStart.toLocaleString()} since {PRODUCT_NAME} started{data.busyAnswers.lastAt ? `; the last one ${fmtRel(data.busyAnswers.lastAt).toLowerCase()}` : ''}.
     </Callout>}
     {states.length > 0 && <Callout tone="warn" title="Some problems fit no kind">They show under All as “Other”. States: <span className="mono">{states.join(', ')}</span>. Give these to support.</Callout>}
     {codes.length > 0 && <Callout title="Some codes have no words yet">These read “code …” in the list: <span className="mono">{codes.join(', ')}</span>.</Callout>}

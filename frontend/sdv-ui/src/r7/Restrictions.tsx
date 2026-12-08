@@ -58,7 +58,7 @@ type Paged<T> = { items: T[]; next: string | null; pages: string[] }
 export function RestrictionsView({ o, records, changes, system, onSystem, lowerLink, holdLink, onRecords, onChanges }: { o: RestrictionsOverview; records: Paged<RestrictedRecord>; changes: Paged<RestrictionChange>; system: string; onSystem: (s: string) => void; lowerLink: ReactNode; holdLink: ReactNode; onRecords: (after: string | null, pages: string[]) => void; onChanges: (after: string | null, pages: string[]) => void }) {
   const levels = levelsShown(o, system)
   return <>
-    <Tiles label="Restrictions at a glance">{restrictionTiles(o).map((t) => <Tile key={t.label} label={t.label} count={n(t.count)} kind={t.kind} />)}</Tiles>
+    <Tiles label="Restrictions at a glance">{restrictionTiles(o).map((t) => <Tile key={t.label} label={t.label} count={n(t.count)} needs={t.needs} />)}</Tiles>
 
     <section className="v-panel flush" aria-labelledby="adm-levels">
       <header className="adm-head"><h2 id="adm-levels">Restricted documents by sending system</h2><span className="faint">Counted {fmtDateTime(o.levelsCountedAt)} · Stewards change levels in Records</span>

@@ -5,6 +5,7 @@ import { Badge, Callout, FoldGroup, SkeletonRows, fmtDate } from './ui'
 import { activateRetentionPolicy, activeHolds, getRetentionPolicy, type RetentionPolicyOverview } from './liveApi'
 import { ApiRequestError } from '../api'
 import { KEEP_WHY_MAX, MAX_KEEP_DAYS, byInstallation, fromDays, keepDays, keepPeriodHint, keepPeriodValid, keepReady, ruleWords, setByWords, type PeriodUnit } from './adminRules'
+import { PRODUCT_NAME } from './brand'
 
 /**
  * Task 0009 Part A (finding 21): the keeping rule in words (the rules are in adminRules.ts). Task 0116 (SPEC §9, board
@@ -64,7 +65,7 @@ export function KeepingDocuments() {
     finally { setSaving(false) }
   }
 
-  if (!policy && !error) return <section className="v-panel flush"><SkeletonRows rows={4} columns={4} label="Reading how long Vero keeps documents" /></section>
+  if (!policy && !error) return <section className="v-panel flush"><SkeletonRows rows={4} columns={4} label={`Reading how long ${PRODUCT_NAME} keeps documents`} /></section>
   const earlier = policy?.history.filter((h) => h.effectiveUntil) ?? []
   return <>
     {error && <FailureNotice failure={error} loadTitle="Keeping documents didn't load" actionTitle="The new rule wasn't started" onRetry={() => setReload((x) => x + 1)} />}
@@ -96,7 +97,7 @@ export function KeepingDocuments() {
         <p className="faint adm-small">Applies only to documents received from now on (at most {MAX_KEEP_DAYS.toLocaleString('en-GB')} days). Documents already stored keep the rule they arrived with.</p>
         <h3 className="adm-sub">When time is up</h3>
         {/* The last cleanup run is in Platform operations' retention status, which a Business admin cannot read. */}
-        <p className="faint adm-small">Vero deletes the document for good and records it in the audit. A daily cleanup does this.</p>
+        <p className="faint adm-small">{PRODUCT_NAME} deletes the document for good and records it in the audit. A daily cleanup does this.</p>
         <label className="v-check"><input type="checkbox" checked={approved} disabled={!editable || saving} onChange={(e) => setApproved(e.target.checked)} /><span>This change has been approved</span></label>
         <div className="adm-actions">
           {!editable && <span className="faint grow">Only a Business admin who may configure keeping rules changes it.</span>}

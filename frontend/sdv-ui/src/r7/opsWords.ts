@@ -2,6 +2,7 @@
 // Services, automatic cleanup and storage say what they do, what stops working, and what to check.
 import type { LiveStorageVolume, OpsDetail, OpsRetention, OpSummary } from './liveApi'
 import { onPurposeWord, storageRoles } from './Storage'
+import { PRODUCT_NAME } from './brand'
 
 export type ServiceKey = 'application' | 'database' | 'keyService'
 type ServiceWords = { name: string; does: string; down: string; notConfigured?: string }
@@ -9,14 +10,14 @@ type ServiceWords = { name: string; does: string; down: string; notConfigured?: 
 /** One entry per service: its name, what it does, and what a reader needs when it is not working. */
 export const SERVICE_WORDS: Record<ServiceKey, ServiceWords> = {
   application: {
-    name: 'Vero',
+    name: PRODUCT_NAME,
     does: 'The application itself',
-    down: 'Vero isn’t answering. Nobody can search, open documents or change settings, and new deliveries are refused. Check that the Vero service is running and look at its log.',
+    down: `${PRODUCT_NAME} isn’t answering. Nobody can search, open documents or change settings, and new deliveries are refused. Check that the ${PRODUCT_NAME} service is running and look at its log.`,
   },
   database: {
     name: 'Database',
     does: 'Keeps records, settings and the audit',
-    down: 'The database isn’t answering. Nobody can search or open records, new deliveries are refused, and nothing can be written to the audit. Check that PostgreSQL is running and that Vero can reach it.',
+    down: `The database isn’t answering. Nobody can search or open records, new deliveries are refused, and nothing can be written to the audit. Check that PostgreSQL is running and that ${PRODUCT_NAME} can reach it.`,
   },
   keyService: {
     name: 'Key service',
@@ -39,7 +40,7 @@ export function serviceSentence(key: ServiceKey, status: string | undefined): st
   const s = serviceState(status), w = SERVICE_WORDS[key]
   if (s === 'down') return w.down
   if (s === 'notConfigured') return w.notConfigured ?? `${w.name} isn’t set up.`
-  if (s === 'unknown') return `Vero couldn’t tell whether the ${w.name.toLowerCase()} is working. Check now again; if it stays like this, look at Vero’s log.`
+  if (s === 'unknown') return `${PRODUCT_NAME} couldn’t tell whether the ${w.name.toLowerCase()} is working. Check now again; if it stays like this, look at ${PRODUCT_NAME}’s log.`
   return null
 }
 export const SERVICE_KEYS: ServiceKey[] = ['application', 'database', 'keyService']
@@ -109,24 +110,24 @@ export type Cleanup = { tone: 'ok' | 'bad' | 'neutral'; sentence: string; whatTo
  * (task 0023); then nothing is said about it.
  */
 export function cleanupWords(r: OpsRetention | null, now = new Date()): Cleanup {
-  if (!r) return { tone: 'neutral', sentence: 'Vero couldn’t say how automatic cleanup is doing.' }
+  if (!r) return { tone: 'neutral', sentence: `${PRODUCT_NAME} couldn’t say how automatic cleanup is doing.` }
   const c = lastRunWords(r)
   const next = atWhenNext(r.nextRunAt, now)
   return next ? { ...c, sentence: `${c.sentence} Next run: ${next}.` } : c
 }
 function lastRunWords(r: OpsRetention): Cleanup {
-  if (r.outcome === 'NEVER_RUN' || !r.completedAt) return { tone: 'neutral', sentence: 'Automatic cleanup hasn’t run since Vero last started. It starts by itself shortly after start-up.' }
+  if (r.outcome === 'NEVER_RUN' || !r.completedAt) return { tone: 'neutral', sentence: `Automatic cleanup hasn’t run since ${PRODUCT_NAME} last started. It starts by itself shortly after start-up.` }
   const when = atWhen(r.completedAt)
   if (r.outcome === 'FAILED') return {
     tone: 'bad',
     sentence: `The last cleanup run failed ${when}. Documents past their keep date are not being deleted until a run succeeds.`,
-    whatToDo: 'Vero tries again by itself. If it keeps failing, check that the database is answering and look for RETENTION_SWEEP_FAILED in Vero’s log.',
+    whatToDo: `${PRODUCT_NAME} tries again by itself. If it keeps failing, check that the database is answering and look for RETENTION_SWEEP_FAILED in ${PRODUCT_NAME}’s log.`,
   }
   const deleted = r.deleted === 0 ? 'found nothing that had passed its keep date' : `deleted ${docs(r.deleted)} that had passed their keep date`
   if (r.failed > 0) return {
     tone: 'bad',
     sentence: `Last ran ${when} and ${deleted}, but ${docs(r.failed)} couldn’t be deleted.`,
-    whatToDo: 'They show under Problems as “still being deleted”. Vero tries them again on the next run.',
+    whatToDo: `They show under Problems as “still being deleted”. ${PRODUCT_NAME} tries them again on the next run.`,
   }
   return { tone: 'ok', sentence: `Last ran ${when} and ${deleted}.` }
 }
@@ -173,19 +174,19 @@ export function storageWhatToDo(items: LiveStorageVolume[]): string[] {
   const { next } = storageRoles(items)
   return items.filter(volumeNeedsAttention).map((v) => {
     const name = v.volume.displayName, then = next(v)?.volume.displayName, stop = v.volume.stopWritePercent
-    if (v.observationError) return `Vero can’t reach the folder of ${name}. Ask the customer’s IT to check the folder and its disk.${then ? ` Meanwhile Vero stores new documents on ${then}.` : ' Until then Vero can’t store new documents.'}`
-    if (v.stopWriteThresholdReached) return `${name} is full. Ask the customer’s IT to add space or add a volume.${then ? ` Vero now stores new documents on ${then}.` : ' Until then Vero can’t store new documents.'}`
-    if (!v.capacity?.writable) return `Vero can’t write to the folder of ${name}. Ask the customer’s IT to check its permissions.${then ? ` Meanwhile Vero stores new documents on ${then}.` : ''}`
-    return `Ask the customer’s IT to add space to ${name} or add a volume.${then ? ` At ${stop}% Vero switches new documents to ${then} by itself.` : ` At ${stop}% Vero stops storing new documents.`}`
+    if (v.observationError) return `${PRODUCT_NAME} can’t reach the folder of ${name}. Ask the customer’s IT to check the folder and its disk.${then ? ` Meanwhile ${PRODUCT_NAME} stores new documents on ${then}.` : ` Until then ${PRODUCT_NAME} can’t store new documents.`}`
+    if (v.stopWriteThresholdReached) return `${name} is full. Ask the customer’s IT to add space or add a volume.${then ? ` ${PRODUCT_NAME} now stores new documents on ${then}.` : ` Until then ${PRODUCT_NAME} can’t store new documents.`}`
+    if (!v.capacity?.writable) return `${PRODUCT_NAME} can’t write to the folder of ${name}. Ask the customer’s IT to check its permissions.${then ? ` Meanwhile ${PRODUCT_NAME} stores new documents on ${then}.` : ''}`
+    return `Ask the customer’s IT to add space to ${name} or add a volume.${then ? ` At ${stop}% ${PRODUCT_NAME} switches new documents to ${then} by itself.` : ` At ${stop}% ${PRODUCT_NAME} stops storing new documents.`}`
   })
 }
 
 /** "storage primary-a is 82% full" and the like, for the Overview's opening sentence. */
 export function storageAttentionPhrase(v: LiveStorageVolume): string {
   const name = v.volume.displayName
-  if (v.observationError) return `Vero can’t reach storage ${name}`
+  if (v.observationError) return `${PRODUCT_NAME} can’t reach storage ${name}`
   if (v.stopWriteThresholdReached) return `storage ${name} is full`
-  if (!v.capacity?.writable) return `Vero can’t write to storage ${name}`
+  if (!v.capacity?.writable) return `${PRODUCT_NAME} can’t write to storage ${name}`
   return `storage ${name} is ${v.capacity?.usedPercent ?? '?'}% full`
 }
 
@@ -215,7 +216,7 @@ export function overviewSentence(s: OpSummary, volumes: LiveStorageVolume[], cle
   if (total == null) things.push('some problems couldn’t be counted')
   else if (total > 0) things.push(`${total.toLocaleString()} document${total === 1 ? '' : 's'} did not arrive properly`)
   for (const v of volumes.filter(volumeNeedsAttention)) things.push(storageAttentionPhrase(v))
-  for (const k of servicesDown(s)) things.push(serviceState(s[k]?.status) === 'down' ? `the ${k === 'application' ? 'application' : SERVICE_WORDS[k].name.toLowerCase()} isn’t answering` : `Vero couldn’t check the ${SERVICE_WORDS[k].name.toLowerCase()}`)
+  for (const k of servicesDown(s)) things.push(serviceState(s[k]?.status) === 'down' ? `the ${k === 'application' ? 'application' : SERVICE_WORDS[k].name.toLowerCase()} isn’t answering` : `${PRODUCT_NAME} couldn’t check the ${SERVICE_WORDS[k].name.toLowerCase()}`)
   if (cleanup?.outcome === 'FAILED' || (cleanup?.failed ?? 0) > 0) things.push('the last automatic cleanup didn’t finish')
   if (things.length === 0) return { attention: 0, text: 'Everything is working.' }
   return { attention: things.length, text: `${things.length === 1 ? '1 thing needs' : `${things.length} things need`} attention. ${capital(joinAnd(things))}.` }

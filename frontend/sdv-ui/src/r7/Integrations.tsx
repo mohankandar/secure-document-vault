@@ -6,6 +6,7 @@ import {
   caseFields, identityOverview, itCreateSource, itFields, itSourceSummary, itSources, itStandardLimits, itUpdateSource, itUpsertField,
   type ItField, type ItSource, type ItSourceSummary,
 } from './liveApi'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0010 Part A and A2 (finding 14): sending systems in words, and a three-step editor.
 
@@ -51,7 +52,7 @@ const AUTH: Record<ItSource['authType'], { title: string; sentence: (idp?: strin
   JWT_BEARER: { title: 'Signed token', sentence: () => 'A signed token issued by your sign-in system.' },
   MTLS: { title: 'Certificate', sentence: () => 'A certificate the system presents each time it connects.' },
 }
-const NEVER_SECRET = 'Vero stores only where the secret is kept, never the secret.'
+const NEVER_SECRET = `${PRODUCT_NAME} stores only where the secret is kept, never the secret.`
 
 type Limits = NonNullable<ItSource['limits']>
 const MB = 1024 * 1024
@@ -61,7 +62,7 @@ const LIMIT_ROWS: { key: keyof Limits; label: string; words: (n: number) => stri
   { key: 'maxDocumentsPerSubmission', label: 'Most documents', words: (n) => `${n.toLocaleString()} documents` },
   { key: 'incompleteAttentionHours', label: 'Wait for missing documents', words: (n) => `${n.toLocaleString()} hours` },
 ]
-const STANDARD = "Vero's standard limit"
+const STANDARD = `${PRODUCT_NAME}'s standard limit`
 const mb = (n: number) => `${(n / MB).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`
 /**
  * The limit that applies (task 0019 follow-up): the system's own, never above the standard, because intake always
@@ -144,7 +145,7 @@ export function Integrations() {
           <div className="stack" style={{ gap: 4, minWidth: 0 }}>
             <h2 className="int-name">{source.displayName}</h2>
             <p className="muted int-facts">
-              Sends documents to Vero through the API.
+              Sends documents to {PRODUCT_NAME} through the API.
               {summary && <> {summary.submissionCount.toLocaleString()} {summary.submissionCount === 1 ? 'delivery' : 'deliveries'}, {summary.documentCount.toLocaleString()} {summary.documentCount === 1 ? 'document' : 'documents'}.
                 {summary.lastProcessingFailureAt ? ` Last problem: ${fmtDate(summary.lastProcessingFailureAt)}.` : ' No problems so far.'}</>}
             </p>
@@ -193,7 +194,7 @@ export function Integrations() {
       <button type="button" className="v-btn" disabled={busy} onClick={() => setPausing(false)}>Cancel</button>
       <button type="button" className="v-btn primary" disabled={busy} onClick={() => void setStatus('DISABLED')}>{busy ? 'Pausing…' : 'Pause receiving'}</button>
     </>}>
-      <p>While paused, Vero refuses deliveries from this system. It will need to send them again.</p>
+      <p>While paused, {PRODUCT_NAME} refuses deliveries from this system. It will need to send them again.</p>
     </Dialog>}
 
     {editor && <SourceEditor mode={editor} source={editor === 'edit' ? source : undefined} fields={editor === 'edit' ? fields : []} others={sources} idp={idp} standard={standard}
@@ -293,7 +294,7 @@ function SourceEditor({ mode, source, fields, others, idp, standard, onClose, on
         ? <label className="v-field"><span>Source key</span><input className={`v-input mono${key && !SOURCE_KEY.test(key.trim()) || keyTaken ? ' invalid' : ''}`} value={key} maxLength={100} onChange={(e) => setKey(e.target.value)} placeholder="loan-origination" />
           <small className={keyTaken ? 'bad' : 'faint'}>{keyTaken ? 'Another sending system already uses this key.' : 'The short name the system sends with each delivery. It can’t change later.'}</small></label>
         : <dl className="v-kv"><div><dt>Source key</dt><dd className="mono">{source?.sourceKey}</dd></div></dl>}
-      <Callout title="Vero can't test the connection itself">The other system calls Vero. Until its first delivery arrives, it shows “Waiting for the first delivery”.</Callout>
+      <Callout title={`${PRODUCT_NAME} can't test the connection itself`}>The other system calls {PRODUCT_NAME}. Until its first delivery arrives, it shows “Waiting for the first delivery”.</Callout>
     </>}
 
     {step === 1 && <>
@@ -332,7 +333,7 @@ function SourceEditor({ mode, source, fields, others, idp, standard, onClose, on
       <label className="v-field"><span>Where the secret is kept</span><input className="v-input mono" value={credential} maxLength={300} onChange={(e) => setCredential(e.target.value)} placeholder="For example: sdv/loan-origination-client" />
         <small className="faint">The name of the entry in your secrets store, never the secret itself. {NEVER_SECRET}</small></label>
       <details className="int-advanced"><summary>Advanced (usually leave as is)</summary>
-        <p className="faint">Leave a box empty to use {standard ? "Vero's standard limit, shown in the box" : STANDARD}. A system's own limit counts only when it is lower than the standard.</p>
+        <p className="faint">Leave a box empty to use {standard ? `${PRODUCT_NAME}'s standard limit, shown in the box` : STANDARD}. A system's own limit counts only when it is lower than the standard.</p>
         {LIMIT_INPUTS.map((l) => <label key={l.key} className="v-field"><span>{l.label} ({l.unit})</span>
           <input className="v-input" inputMode="decimal" value={limits[l.key]} placeholder={standardHint(l, standard)} onChange={(e) => setLimits((x) => ({ ...x, [l.key]: e.target.value }))} /></label>)}
         {!limitsValid && <small className="bad">Use a number above zero, or leave the box empty.</small>}

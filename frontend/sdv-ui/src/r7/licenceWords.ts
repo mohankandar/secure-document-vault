@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from './brand'
 // Task 0075: the licence in words. Never a price.
 export type LicenceUse = { type: string; unit: string; used: number; limit: number; level: 'WITHIN' | 'NEAR_LIMIT' | 'AT_LIMIT' | 'OVER_LIMIT' }
 export type LicenceView = {
@@ -9,12 +10,12 @@ const day = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', mo
 export const licenceDay = (d: string | null) => (d ? day(d) : '—')
 
 export function licenceSentence(l: LicenceView): { tone: 'ok' | 'warn' | 'bad'; title: string; text: string } {
-  if (!l.productLicensed) return { tone: 'bad', title: 'The licence doesn’t name Vero', text: 'Vero takes no new documents. Viewing goes on. Ask your account manager.' }
+  if (!l.productLicensed) return { tone: 'bad', title: `The licence doesn’t name ${PRODUCT_NAME}`, text: `${PRODUCT_NAME} takes no new documents. Viewing goes on. Ask your account manager.` }
   switch (l.state) {
-    case 'NOT_STARTED': return { tone: 'bad', title: `The licence starts on ${day(l.startsOn)}`, text: 'Until then Vero takes no new documents.' }
+    case 'NOT_STARTED': return { tone: 'bad', title: `The licence starts on ${day(l.startsOn)}`, text: `Until then ${PRODUCT_NAME} takes no new documents.` }
     case 'EXPIRING': return { tone: 'warn', title: `The licence ends on ${licenceDay(l.expiresOn)}`, text: l.renewalStartsOn ? `The renewal is stored and starts on ${day(l.renewalStartsOn)}.` : 'Ask your account manager for the renewal.' }
-    case 'EXPIRED_IN_GRACE': return { tone: 'bad', title: `The licence ended on ${licenceDay(l.expiresOn)}`, text: `New documents are taken until ${licenceDay(l.graceEndsOn)}. After that Vero takes none; viewing goes on.` }
-    case 'EXPIRED_GRACE_OVER': return { tone: 'bad', title: `The licence ended on ${licenceDay(l.expiresOn)}`, text: 'Vero takes no new documents. Viewing, printing, redaction, holds and reports go on. Store the renewal; no restart is needed.' }
+    case 'EXPIRED_IN_GRACE': return { tone: 'bad', title: `The licence ended on ${licenceDay(l.expiresOn)}`, text: `New documents are taken until ${licenceDay(l.graceEndsOn)}. After that ${PRODUCT_NAME} takes none; viewing goes on.` }
+    case 'EXPIRED_GRACE_OVER': return { tone: 'bad', title: `The licence ended on ${licenceDay(l.expiresOn)}`, text: `${PRODUCT_NAME} takes no new documents. Viewing, printing, redaction, holds and reports go on. Store the renewal; no restart is needed.` }
     default: return { tone: 'ok', title: 'The licence is valid', text: l.expiresOn ? `It ends on ${day(l.expiresOn)}.` : 'It has no end date.' }
   }
 }

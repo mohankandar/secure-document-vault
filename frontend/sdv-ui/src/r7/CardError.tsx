@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
 import { errorWords, type ErrorWords } from './problemWords'
 import { ErrorCard } from './ui'
+import { PRODUCT_NAME } from './brand'
 
 // Shared error pieces for every screen (task 0008, finding 24; task 0044): plain words on screen, never the raw
 // error. The words come from errorWords (problemWords.ts): a refusal, not allowed, Vero's fault or no answer, with
@@ -11,7 +12,7 @@ import { ErrorCard } from './ui'
 /** The words for a failure; logs the raw error to the console once, next to its reference. */
 export function describeFailure(what: string, error: unknown, options: { withReference?: boolean } = {}): ErrorWords {
   const words = errorWords(error, options)
-  console.error(`[Vero] ${what}${words.reference ? ` (Ref ${words.reference})` : ''}`, error)
+  console.error(`[${PRODUCT_NAME}] ${what}${words.reference ? ` (Ref ${words.reference})` : ''}`, error)
   return words
 }
 

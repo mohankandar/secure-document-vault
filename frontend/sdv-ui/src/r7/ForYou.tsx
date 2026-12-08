@@ -16,11 +16,12 @@ import {
 } from './liveApi'
 import {
   BULK_MAX, DECLINE_HELP, FOR_YOU_REQUESTER_LEDE, hasOwnRequests, DECLINE_REASON_MAX, LINK_TOKEN_KEY, TILES, arrange, askedAt, bulkProblemLine, decidedMeta, decidedTitle, decidedWhat,
-  declineCount, declineReasonProblem, declineTitle, forYouBadge, groupHead, isTyping, itemExpiresToday, kindLabel, levelCell, linkRefusalWords,
+  declineCount, declineReasonProblem, declineTitle, forYouBadge, groupHead, isTyping, itemExpiresToday, kindLabel, levelCell, levelChipClass, linkRefusalWords,
   linkWords, matches, needsLine, nextAfter, panelKey, plural, releaseWhat, requestKey, requestWhat, requesters, sentAgainLine, shownOrder, step,
-  tick, tickable, tickedSummary, tileCounts, untickableWhy, waitedFor, waitingItems, waitingOwnLine, waitingWithReleases, whenAt,
+  tick, tickable, tickedSummary, tileCounts, tileNeedsYou, untickableWhy, waitedFor, waitingItems, waitingOwnLine, waitingWithReleases, whenAt,
   type ListGroup, type Order, type TileId, type Waiting,
 } from './forYouRules'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0114 (SPEC §6, boards ForYouV2, ForYouDark, IpadV2): For you. The Business admin's
 // approvals (they replace Admin › Approvals, tasks 0030 to 0108) and a Steward's updates. Tiles by kind filter the
@@ -219,7 +220,7 @@ function Decisions({ updates }: { updates: React.ReactNode }) {
     } finally {
       const ok = results.filter((r) => r.outcome === 'APPROVED' || r.outcome === 'DECLINED')
       const refused = results.filter((r) => r.outcome === 'REFUSED' || r.outcome === 'FAILED')
-      if (ok.length) toast({ tone: 'ok', title: `${plural(ok.length, 'request')} ${approve ? 'approved' : 'declined'}`, detail: 'Each requester sees it under Requests the next time they open Vero.' })
+      if (ok.length) toast({ tone: 'ok', title: `${plural(ok.length, 'request')} ${approve ? 'approved' : 'declined'}`, detail: `Each requester sees it under Requests the next time they open ${PRODUCT_NAME}.` })
       if (refused.length) setProblem({ key: null, title: `${plural(refused.length, 'request')} ${refused.length === 1 ? 'was' : 'were'} not ${approve ? 'approved' : 'declined'}`, lines: refused.map((r) => bulkProblemLine(r, byId.get(r.requestId), itemWords)) })
       const decidedKeys = new Set(ok.map((r) => requestKey(r.requestId)))
       setSelected((s) => new Set([...s].filter((k) => !decidedKeys.has(k))))
@@ -258,7 +259,7 @@ function Decisions({ updates }: { updates: React.ReactNode }) {
   return <>
     {link && <LinkNotice link={link} onClose={putLinkAside} />}
     <Tiles label="Requests by kind">
-      {TILES.map((t) => <Tile key={t.id} label={t.label} count={counts[t.id]} kind={t.colour} on={tile === t.id} onClick={() => setTile(tile === t.id ? null : t.id)} />)}
+      {TILES.map((t) => <Tile key={t.id} label={t.label} count={counts[t.id]} needs={tileNeedsYou(counts[t.id])} on={tile === t.id} onClick={() => setTile(tile === t.id ? null : t.id)} />)}
     </Tiles>
     <div className="fy-bar">
       <span className={`fy-need ${line.tone}`}>{line.head}</span><span className="muted fy-need-meta">{line.meta}</span>
@@ -360,7 +361,7 @@ export function RequestRow({ w, withContract, current, fromEmail, ticked, expire
         <span className="fy-kind">{kindLabel(w.type === 'release' ? 'RELEASE' : w.r.kind)}</span>
         <span className="fy-what"><b>{who}</b> {what}{w.type === 'request' && <span className="muted"> · “{w.r.reason}”</span>}
           {fromEmail && <span className="fy-mailtag">From your e-mail</span>}</span>
-        <span><span className={`fy-lv${level.hc ? ' hc' : ''}`}>{level.text}</span></span>
+        <span><span className={levelChipClass(level.tone)}>{level.text}</span></span>
         <span className={`fy-age${expiresToday ? ' expiring' : ''}`} title={`Asked ${whenAt(askedAt(w), now)}`}>{expiresToday ? <>today<span className="sr-only"> (expires today)</span></> : waitedFor(askedAt(w), now)}</span>
         <span aria-hidden className="muted">›</span>
       </button>
@@ -445,7 +446,7 @@ export function Updates({ open = false }: { open?: boolean }) {
   const markRead = async (ids: string[]) => {
     setBusy(true); setProblem('')
     try { await markIntakeNoticesRead(ids); setReload((x) => x + 1); forYouChanged() }
-    catch (e) { setProblem(`Vero couldn’t mark it as read. ${failureText('Marking a notice as read failed', e)}`) }
+    catch (e) { setProblem(`${PRODUCT_NAME} couldn’t mark it as read. ${failureText('Marking a notice as read failed', e)}`) }
     finally { setBusy(false) }
   }
   const first = notices?.notices[0]

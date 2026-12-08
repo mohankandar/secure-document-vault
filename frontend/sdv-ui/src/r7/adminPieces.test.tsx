@@ -21,7 +21,8 @@ describe('Roles and permissions', () => {
     const html = renderToStaticMarkup(<RoleTable />)
     expect(html).toContain('<b>To give someone a role,</b> add them to the group with that name in your sign-in system.')
     expect(html).toContain('Platform operations is your service provider’s role and is not listed.')
-    expect(html).not.toContain('Okta')
+    // Task 0120 item 8: the guidance names no sign-in product (it says "your sign-in system"); no outside name here either.
+    expect(html).not.toMatch(/sign-in system \(|such as/i)
     expect(html).not.toContain('PLATFORM_OPERATIONS_ADMIN')
     expect(html).toContain('RESTRICTED_STEWARD')
   })

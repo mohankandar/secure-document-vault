@@ -1,6 +1,7 @@
 import type { Capability, SearchMode } from './model'
 import type { AreaGroup } from './ui'
 import type { DecidedRequest, HoldDocument, LegalHold, RestrictionsOverview } from './liveApi'
+import { PRODUCT_NAME } from './brand'
 
 /**
  * Task 0116 (SPEC §9, boards AdminRules, AdminOversight, IpadV2): the Business admin's Admin area, its rules in words,
@@ -26,7 +27,7 @@ export const ADMIN_LEDE: Record<string, string> = {
   restrictions: 'Everything restricted, in one place. Read only: each part links to the page where it is changed.',
   decisions: 'Decisions by every Business admin in the last 30 days, newest first (at most 50). Waiting requests are in For you.',
   reports: 'Counts only. No document contents, titles or names.',
-  'audit-report': 'A sealed copy of the audit for a period, to hand to an auditor. Nobody can change what Vero recorded.',
+  'audit-report': `A sealed copy of the audit for a period, to hand to an auditor. Nobody can change what ${PRODUCT_NAME} recorded.`,
   licence: 'What your licence allows and how much of it this entity uses.',
 }
 
@@ -177,14 +178,18 @@ export const holdReady = (toHold: number, reason: string, busy: boolean) => toHo
 // ---- Restrictions ----
 
 /** The six tiles: counts only, never a document or a reason. */
-export function restrictionTiles(o: RestrictionsOverview): { label: string; count: number; kind: 'blue' | 'green' | 'grey' | 'red' | 'orange' }[] {
+/**
+ * Task 0120 item 1: neutral tiles. Only "Lowering requests waiting" waits for this Business admin (they decide it in
+ * For you), so only it carries the yellow "needs you" mark, and only when it is above zero.
+ */
+export function restrictionTiles(o: RestrictionsOverview): { label: string; count: number; needs: boolean }[] {
   return [
-    { label: 'Restricted documents', count: o.confidential + o.highlyConfidential, kind: 'red' },
-    { label: 'Records with a record level', count: o.restrictedRecords, kind: 'blue' },
-    { label: 'Level changes, 30 days', count: o.levelChanges, kind: 'grey' },
-    { label: 'Lowering requests waiting', count: o.lowerings.waiting, kind: 'orange' },
-    { label: 'Legal holds', count: o.legalHolds.holds, kind: 'red' },
-    { label: 'Open quarantine incidents', count: o.quarantine.incidents, kind: 'orange' },
+    { label: 'Restricted documents', count: o.confidential + o.highlyConfidential, needs: false },
+    { label: 'Records with a record level', count: o.restrictedRecords, needs: false },
+    { label: 'Level changes, 30 days', count: o.levelChanges, needs: false },
+    { label: 'Lowering requests waiting', count: o.lowerings.waiting, needs: o.lowerings.waiting > 0 },
+    { label: 'Legal holds', count: o.legalHolds.holds, needs: false },
+    { label: 'Open quarantine incidents', count: o.quarantine.incidents, needs: false },
   ]
 }
 /** The levels by sending system, all of them or the one chosen. */

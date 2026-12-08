@@ -169,15 +169,17 @@ export function ResultsHead({ count, hasMore, sourceName, matched, sort, onSort,
   return (
     <div className="rc-results-head">
       <h2><b>{recordCount(count, hasMore)}</b> <span className="faint">in {sourceName}{where.length > 0 && <> · matched in {andList(where)}</>}</span></h2>
-      <span className="grow" aria-hidden />
-      <label className="rc-sort"><span className="faint">Sort</span>
-        <select className="v-select" value={sort} onChange={(e) => onSort(e.target.value as SortKey)} aria-label="Sort this page">
-          {anywhere && <option value="best">Best match</option>}
-          <option value="updated">Last updated, newest first</option>
-          {identifierLabel && <option value="identifier">{identifierLabel}</option>}
-        </select>
-      </label>
-      <button type="button" className="v-btn sm" onClick={onExpandAll}>{allOpen ? 'Hide all documents' : 'Expand all documents'}</button>
+      {/* Task 0120 item 4: Sort and Expand / Hide all documents stay together on the results line (they wrapped apart at 820 px). */}
+      <span className="rc-results-tools">
+        <label className="rc-sort"><span className="faint">Sort</span>
+          <select className="v-select" value={sort} onChange={(e) => onSort(e.target.value as SortKey)} aria-label="Sort this page">
+            {anywhere && <option value="best">Best match</option>}
+            <option value="updated">Last updated, newest first</option>
+            {identifierLabel && <option value="identifier">{identifierLabel}</option>}
+          </select>
+        </label>
+        <button type="button" className="v-btn sm" onClick={onExpandAll}>{allOpen ? 'Hide all documents' : 'Expand all documents'}</button>
+      </span>
     </div>
   )
 }

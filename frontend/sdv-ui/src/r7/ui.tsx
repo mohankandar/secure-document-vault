@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as 
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Copy, FlaskConical, Info, X, XCircle, Inbox, RefreshCw } from 'lucide-react'
 import { useStore } from './store'
 import { Mark } from './Mark'
+import { PRODUCT_NAME } from './brand'
 
 /** Fixed English short months: the browser's en-GB says "Sept", the canvas says "Sep". */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -170,19 +171,20 @@ export function ErrorCard({ title, sentence, reference, code, detail, onRetry }:
 }
 
 /**
- * Task 0111 (SPEC §6, §7, boards ForYouV2, QuarantineV2): tiles. A count with a coloured bottom edge by kind; a tile
- * is a filter (pressed while it filters the list).
+ * Task 0111 (SPEC §6, §7, boards ForYouV2, QuarantineV2): tiles. A count and its label; a tile is a filter (pressed
+ * while it filters the list). Task 0120 item 1: tiles are neutral (no coloured bottom edge); only a tile with something
+ * waiting for this person (needs) carries the yellow "needs you" mark, so a zero never looks like an alarm.
  */
-export type TileKind = 'blue' | 'green' | 'grey' | 'red' | 'orange'
 export function Tiles({ label, children }: { label: string; children: ReactNode }) {
   return <div className="v-tiles" role="group" aria-label={label}>{children}</div>
 }
 /** title (task 0115): a hover note, e.g. that the count is still loading or didn't load (task 0118). */
-export function Tile({ label, count, kind = 'grey', on, onClick, note, title }: { label: string; count: number | string; kind?: TileKind; on?: boolean; onClick?: () => void; note?: ReactNode; title?: string }) {
-  const body = <><b>{count}</b><span>{label}</span>{note && <small>{note}</small>}</>
+export function Tile({ label, count, needs, on, onClick, note, title }: { label: string; count: number | string; needs?: boolean; on?: boolean; onClick?: () => void; note?: ReactNode; title?: string }) {
+  const body = <><b>{count}</b><span>{label}</span>{needs && <><i className="v-tile-needs" aria-hidden /><span className="sr-only"> · needs you</span></>}{note && <small>{note}</small>}</>
+  const cls = `v-tile${needs ? ' needs' : ''}`
   return onClick
-    ? <button type="button" className={`v-tile k-${kind}`} aria-pressed={!!on} onClick={onClick} title={title}>{body}</button>
-    : <div className={`v-tile k-${kind}`} title={title}>{body}</div>
+    ? <button type="button" className={cls} aria-pressed={!!on} onClick={onClick} title={title}>{body}</button>
+    : <div className={cls} title={title}>{body}</div>
 }
 
 /** Task 0111 (SPEC §6, §7): a folding group header with its count; open or folded from the start. */
@@ -207,8 +209,9 @@ export function FoldGroup({ title, count, defaultOpen = true, tone, meta, childr
 /**
  * Task 0111 (SPEC §4, board RecordsC "fb"): a row of filter buttons. A used filter turns dark with its value and ×.
  */
-export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="v-fb-row" role="group" aria-label={label}>{children}</div>
+/** className (task 0120 item 4): the page's own class, e.g. Records' row that scrolls sideways below 900 px. */
+export function FilterRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return <div className={`v-fb-row${className ? ` ${className}` : ''}`} role="group" aria-label={label}>{children}</div>
 }
 /** expanded (task 0112): the button opens a small panel (its editor); says whether it is open. */
 export function FilterButton({ label, value, hint, onClick, onClear, icon, expanded }: { label: string; value?: string; hint?: string; onClick: () => void; onClear?: () => void; icon?: ReactNode; expanded?: boolean }) {
@@ -226,7 +229,7 @@ export function FilterButton({ label, value, hint, onClick, onClear, icon, expan
 export function ErrorState({ what, onRetry }: { what: string; onRetry?: () => void }) {
   return (
     <Empty title={`Could not load ${what}`} icon={<XCircle size={20} />} action={<button type="button" className="v-btn sm" onClick={onRetry}><RefreshCw size={14} aria-hidden />Retry</button>}>
-      Vero couldn&apos;t load this just now. Nothing was changed.
+      {PRODUCT_NAME} couldn&apos;t load this just now. Nothing was changed.
     </Empty>
   )
 }
@@ -270,8 +273,11 @@ export function groupFor(groups: AreaGroup[], tab: string): AreaGroup | undefine
 
 export function GroupTabs({ groups, value, onChange, label }: { groups: { id: string; label: string }[]; value: string; onChange: (id: string) => void; label: string }) {
   return (
-    <div className="v-group-tabs" role="tablist" aria-label={label}>
-      {groups.map((g) => <button key={g.id} type="button" role="tab" className="v-group-tab" aria-selected={g.id === value} onClick={() => onChange(g.id)}>{g.label}</button>)}
+    <div className="v-group-tabs">
+      {/* Task 0120 item 3: a segmented control (one track, the chosen group on a light fill); the track is the tab list. */}
+      <div className="v-group-track" role="tablist" aria-label={label}>
+        {groups.map((g) => <button key={g.id} type="button" role="tab" className="v-group-tab" aria-selected={g.id === value} onClick={() => onChange(g.id)}>{g.label}</button>)}
+      </div>
     </div>
   )
 }
@@ -418,11 +424,21 @@ export function Meter({ pct, warn, stop, label }: { pct: number; warn: number; s
 }
 
 /** sub (task 0030): a short line beside the title instead of below it ("48 waiting · oldest 2 days"). */
+/**
+ * Task 0120 item 2: the breadcrumb only says what the title doesn't. A last crumb that repeats the title is left out
+ * ("For you / For you" was shown); when nothing is left, there is no breadcrumb.
+ */
+export function crumbsShown(crumbs: string[], title: string): string[] {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  return crumbs.length > 0 && same(crumbs[crumbs.length - 1], title) ? crumbs.slice(0, -1) : crumbs
+}
+
 export function PageHead({ crumbs, title, lede, actions, sub }: { crumbs: string[]; title: string; lede?: ReactNode; actions?: ReactNode; sub?: ReactNode }) {
+  const shown = crumbsShown(crumbs, title)
   return (
     <header className="v-pagehead">
       <div className="titles">
-        <div className="crumbs">{crumbs.map((c, i) => <span key={c} className="row" style={{ gap: 6 }}>{i > 0 && <span aria-hidden>/</span>}{c}</span>)}</div>
+        {shown.length > 0 && <div className="crumbs">{shown.map((c, i) => <span key={c} className="row" style={{ gap: 6 }}>{i > 0 && <span aria-hidden>/</span>}{c}</span>)}</div>}
         {sub ? <div className="v-pagehead-line"><h1>{title}</h1><span className="v-pagehead-sub">{sub}</span></div> : <h1>{title}</h1>}
         {lede && <p className="lede">{lede}</p>}
       </div>
@@ -432,7 +448,7 @@ export function PageHead({ crumbs, title, lede, actions, sub }: { crumbs: string
 }
 
 /** Who did something, in words, from an audit actor type: the technical sign-in ID is never shown (task 0018). */
-export const actorWords = (actorType: string) => (actorType === 'SOURCE' ? 'Sending system' : actorType === 'SYSTEM' ? 'Vero' : 'A person')
+export const actorWords = (actorType: string) => (actorType === 'SOURCE' ? 'Sending system' : actorType === 'SYSTEM' ? PRODUCT_NAME : 'A person')
 
 /**
  * "Technical details" (canvas): a folded row that names what is inside ("folder paths, thresholds, …").

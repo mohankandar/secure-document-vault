@@ -6,6 +6,7 @@ import { intakeReport, intakeReportCsv, sensitivityReport, sensitivityReportCsv,
 import type { SensitivityLevel } from '../api'
 import { bytesWords, countedWords, monthWords, ruleWords } from './storageWords'
 import { zoneSourceWords } from './notificationWords'
+import { PRODUCT_NAME } from './brand'
 
 /**
  * Task 0032, board Reports-Intake: the Business admin's Reports tab, Daily intake. Task 0116 (SPEC §9): Admin › Oversight ›
@@ -189,7 +190,7 @@ function DailyIntake({ tabs }: { tabs: ReactNode }) {
           </tbody>
         </table>
       </section>
-      <p className="faint rpt-foot">Refused and failed deliveries from a known sending system are counted here, with the code each got; only failures while Vero&apos;s database was away can&apos;t be (they are in Vero&apos;s log). Attempts Vero couldn&apos;t link to a sending system (for example a failed sign-in) are listed for IT under Problems.</p>
+      <p className="faint rpt-foot">Refused and failed deliveries from a known sending system are counted here, with the code each got; only failures while {PRODUCT_NAME}&apos;s database was away can&apos;t be (they are in {PRODUCT_NAME}&apos;s log). Attempts {PRODUCT_NAME} couldn&apos;t link to a sending system (for example a failed sign-in) are listed for IT under Problems.</p>
       <p className="faint rpt-foot">Each delivery shows the request ID its sending system used, so the line can be matched with that system's own report. Duplicates are files whose checksum matches one already received; they are acknowledged to the sender and counted; no second copy is kept. Refusal codes are explained in the error code list.</p>
     </>}
   </>
@@ -372,7 +373,7 @@ function SensitivityReportView({ tabs }: { tabs: ReactNode }) {
             <thead><tr><th>By role</th><th className="r">Attempts</th><th className="r">People</th></tr></thead>
             <tbody>
               {report.attempts.length === 0 && <tr><td colSpan={3} className="faint">No attempts {hint === 'today' ? 'today' : 'in this period'}.</td></tr>}
-              {report.attempts.map((a) => <tr key={a.roles.join(',') || '-'}><td title={a.roles.length ? undefined : 'Attempts recorded before Vero wrote the role in the audit (task 0033)'}>{attemptRoleWords(a.roles)}</td><td className="r">{n(a.attempts)}</td><td className="r">{n(a.people)}</td></tr>)}
+              {report.attempts.map((a) => <tr key={a.roles.join(',') || '-'}><td title={a.roles.length ? undefined : `Attempts recorded before ${PRODUCT_NAME} wrote the role in the audit (task 0033)`}>{attemptRoleWords(a.roles)}</td><td className="r">{n(a.attempts)}</td><td className="r">{n(a.people)}</td></tr>)}
             </tbody>
           </table>
           <div className="faint rpt-small rpt-cardnote">Who and when is in the audit trail (filter by level).</div>
@@ -616,7 +617,7 @@ function ActivityReportView({ tabs }: { tabs: ReactNode }) {
             {report.accessTotals.every((t) => t.total === 0) && <tr><td colSpan={6} className="faint">Nothing was opened, printed or downloaded {hint === 'the last 7 days' ? 'in the last 7 days' : 'in this period'}.</td></tr>}
             {report.accessTotals.filter((t) => t.total > 0).map((t) => <Fragment key={t.kind}>
               {report.access.filter((r) => r.kind === t.kind).map((r, i) => <tr key={t.kind + r.roles.join(',')}>
-                <td>{i === 0 ? accessWords(t.kind) : ''}</td><td title={r.roles.length ? undefined : 'Recorded before Vero wrote the role in the audit (task 0054)'}>{attemptRoleWords(r.roles)}</td>
+                <td>{i === 0 ? accessWords(t.kind) : ''}</td><td title={r.roles.length ? undefined : `Recorded before ${PRODUCT_NAME} wrote the role in the audit (task 0054)`}>{attemptRoleWords(r.roles)}</td>
                 <td className="r">{n(r.standard)}</td><td className="r">{n(r.confidential)}</td><td className="r">{n(r.highlyConfidential)}</td><td className="r">{n(r.total)}</td></tr>)}
               <tr><td></td><td><b>Every role</b></td><td className="r"><b>{n(t.standard)}</b></td><td className="r"><b>{n(t.confidential)}</b></td><td className="r"><b>{n(t.highlyConfidential)}</b></td><td className="r"><b>{n(t.total)}</b></td></tr>
             </Fragment>)}

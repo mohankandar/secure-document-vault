@@ -2,9 +2,10 @@
 // A code not listed here reads "<person> · <humanized code>".
 import { humanize } from './ui'
 import type { OpsAuditEvent } from './liveApi'
+import { PRODUCT_NAME } from './brand'
 
 /** Name from the event (migration 020); older events and background work show the subject ID. */
-export const actorName = (e: OpsAuditEvent) => e.actorDisplayName || (e.actorType === 'SYSTEM' ? 'Vero' : e.actorId)
+export const actorName = (e: OpsAuditEvent) => e.actorDisplayName || (e.actorType === 'SYSTEM' ? PRODUCT_NAME : e.actorId)
 
 function details(e: OpsAuditEvent): Record<string, unknown> {
   try { return e.safeDetailsJson ? JSON.parse(e.safeDetailsJson) as Record<string, unknown> : {} } catch { return {} }
@@ -32,7 +33,7 @@ const CAPABILITY_WORDS: Record<string, string> = {
 type Sentence = (who: string, file: string, d: Record<string, unknown>, e: OpsAuditEvent) => string
 /** Task 0043: why a download failed, by its code (docs/api/error-codes.md). */
 const DOWNLOAD_FAILURE_WORDS: Record<string, string> = {
-  'SDV-DOC-007': 'Vero couldn’t verify it, so nothing was sent',
+  'SDV-DOC-007': `${PRODUCT_NAME} couldn’t verify it, so nothing was sent`,
   'SDV-DOC-008': 'it had just been changed',
   'SDV-DOC-009': 'it stopped part-way',
 }
@@ -48,7 +49,7 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   },
   // Task 0028 / 0043: a Highly Confidential approval used, or given back because nothing left Vero.
   SENSITIVE_ACCESS_GRANT_USED: (w, f, d) => `${w} used an approval to ${d.kind === 'PRINT' ? 'print' : 'download'} ${f}`,
-  SENSITIVE_ACCESS_GRANT_RETURNED: (w, f, d) => `${w}’s approval to ${d.kind === 'PRINT' ? 'print' : 'download'} ${f} was given back, because nothing left Vero`,
+  SENSITIVE_ACCESS_GRANT_RETURNED: (w, f, d) => `${w}’s approval to ${d.kind === 'PRINT' ? 'print' : 'download'} ${f} was given back, because nothing left ${PRODUCT_NAME}`,
   // Task 0112 (Q-9): the first-page picture in Records is not an opening.
   DOCUMENT_PREVIEWED: (w, f, d) => (d.inPlace === true ? `${w} saw the first page of ${f} in Records` : `${w} looked at the page previews of ${f}`),
   DOCUMENT_TEXT_SEARCHED: (w, f) => `${w} searched the text of ${f}`,
@@ -58,11 +59,11 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   DOCUMENT_PERMANENTLY_REDACTED: (w, f) => `${w} permanently redacted part of ${f}`,
   SEALED_ORIGINAL_DESTROYED: (_w, f) => `The sealed original of ${f} was destroyed, because no legal hold keeps it any more`,
   DOCUMENT_REDACTION_FAILED: (w, f) => `${w} tried to redact part of ${f}, but it failed`,
-  DOCUMENT_RETENTION_DELETED: (_w, f) => `Vero deleted ${f} for good, as the keeping rule says`,
+  DOCUMENT_RETENTION_DELETED: (_w, f) => `${PRODUCT_NAME} deleted ${f} for good, as the keeping rule says`,
   // Task 0080.
-  DOCUMENT_ERASED_AFTER_RESTORE: (_w, f) => `Vero erased ${f} again, because a restored backup brought its original back`,
-  RECORD_VALUES_ERASED: () => 'Vero erased the search field values of a record whose last document was erased',
-  DOCUMENT_RETENTION_DELETE_FAILED: (_w, f) => `Vero couldn't delete ${f} when its time was up`,
+  DOCUMENT_ERASED_AFTER_RESTORE: (_w, f) => `${PRODUCT_NAME} erased ${f} again, because a restored backup brought its original back`,
+  RECORD_VALUES_ERASED: () => `${PRODUCT_NAME} erased the search field values of a record whose last document was erased`,
+  DOCUMENT_RETENTION_DELETE_FAILED: (_w, f) => `${PRODUCT_NAME} couldn't delete ${f} when its time was up`,
   LEGAL_HOLD_PLACED: (w, f) => `${w} put ${f} on legal hold`,
   LEGAL_HOLD_RELEASED: (w, f) => `${w} released the legal hold on ${f}`,
   // Task 0048: quarantine. The incident name and reasons stay in the quarantine tables, never in the audit.
@@ -91,10 +92,10 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   SUBMISSION_CREATED: (w, _f, d) => `${w} delivered ${docs(n(d.expectedDocumentCount))}`,
   DOCUMENT_RECEIVED: (w, f) => `${w} sent ${f}`,
   // Task 0031: an exact duplicate; nothing was stored a second time.
-  DOCUMENT_DUPLICATE_RECEIVED: (w, f) => `${w} sent ${f} again; Vero kept the copy it already had`,
+  DOCUMENT_DUPLICATE_RECEIVED: (w, f) => `${w} sent ${f} again; ${PRODUCT_NAME} kept the copy it already had`,
   // Task 0032: what a document was before a permanent correction; only the corrected version is kept.
   DOCUMENT_UNCORRECTED_COPY_RECEIVED: (w) => `${w} sent an uncorrected copy of a corrected document; nothing was stored`,
-  INTAKE_REFUSED: (w, _f, d) => (d.code ? `${w} sent a delivery that Vero refused (${String(d.code)})` : `${w} sent a delivery that Vero refused`),
+  INTAKE_REFUSED: (w, _f, d) => (d.code ? `${w} sent a delivery that ${PRODUCT_NAME} refused (${String(d.code)})` : `${w} sent a delivery that ${PRODUCT_NAME} refused`),
   INTAKE_REPORT_EXPORTED: (w, _f, d) => (n(d.rowCount) != null ? `${w} exported the Daily intake report (${n(d.rowCount)} line${n(d.rowCount) === 1 ? '' : 's'})` : `${w} exported the Daily intake report`),
   SENSITIVITY_REPORT_EXPORTED: (w, _f, d) => (n(d.rowCount) != null ? `${w} exported the Sensitivity report (${n(d.rowCount)} line${n(d.rowCount) === 1 ? '' : 's'})` : `${w} exported the Sensitivity report`),
   // Task 0053.
@@ -103,7 +104,7 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   ACTIVITY_REPORT_EXPORTED: (w, _f, d) => (n(d.rowCount) != null ? `${w} exported the Activity report (${n(d.rowCount)} line${n(d.rowCount) === 1 ? '' : 's'})` : `${w} exported the Activity report`),
   STEWARD_NOTICE_READ: (w, _f, d) => (n(d.markedCount) != null && n(d.markedCount) !== 1 ? `${w} marked ${n(d.markedCount)} notices of corrected documents sent again as read` : `${w} marked a notice of a corrected document sent again as read`),
   DOCUMENT_AVAILABLE: (_w, f) => `${f} is stored and ready to open`,
-  DOCUMENT_PROCESSING_FAILED: (_w, f) => `Vero couldn't store ${f}`,
+  DOCUMENT_PROCESSING_FAILED: (_w, f) => `${PRODUCT_NAME} couldn't store ${f}`,
   ROLE_CAPABILITIES_UPDATED: (w) => `${w} changed what business roles may do`,
   RETENTION_POLICY_UPDATED: (w, _f, d) => (d.indefinite === true ? `${w} changed how long to keep new documents: keep them forever` : `${w} changed how long to keep new documents to ${ruleWords(d)}`),
   METADATA_BEHAVIOR_REVISED: (w) => `${w} changed how a search field works`,
@@ -118,7 +119,7 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   STORAGE_VOLUME_CREATED: (w) => `${w} added a storage volume`,
   STORAGE_VOLUME_UPDATED: (w) => `${w} changed a storage volume`,
   STORAGE_LEFTOVERS_REMOVED: (w, _f, d) => `${w} cleaned up a storage volume: ${Number(d.partFiles ?? 0)} unfinished and ${Number(d.orphanFiles ?? 0)} unused files removed${Number(d.failed ?? 0) > 0 ? `, ${Number(d.failed)} not done` : ''}`,
-  STORAGE_FOLDER_CHECKED: (w, _f, d) => (d.writable === false ? `${w} checked a folder for a new volume; Vero couldn't write there` : `${w} checked a folder for a new volume`),
+  STORAGE_FOLDER_CHECKED: (w, _f, d) => (d.writable === false ? `${w} checked a folder for a new volume; ${PRODUCT_NAME} couldn't write there` : `${w} checked a folder for a new volume`),
   ENTITY_ACTIVATED: (w) => `${w} activated this entity`,
   ENTITY_SWITCHED: (w) => `${w} switched to this entity`,
 }

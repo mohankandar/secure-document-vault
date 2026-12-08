@@ -39,9 +39,9 @@ describe('Sending systems tile', () => {
 })
 
 describe('Sign-in tile', () => {
-  const active = { connectionId: 'c', providerId: 'Acme Okta', providerType: 'OIDC', issuerUri: 'https://x', browserClientId: 'b', apiAudience: 'a', status: 'ACTIVE', configurationVersion: 3 }
+  const active = { connectionId: 'c', providerId: 'Acme SSO', providerType: 'OIDC', issuerUri: 'https://x', browserClientId: 'b', apiAudience: 'a', status: 'ACTIVE', configurationVersion: 3 }
   it('names the sign-in in use and points to the test (the server keeps no last result)', () => {
-    expect(signInTile({ active, changedBySetupOnly: true }, false)).toMatchObject({ tone: 'ok', text: 'Acme Okta is in use.', link: { tab: 'authentication', label: 'Test sign-in →' } })
+    expect(signInTile({ active, changedBySetupOnly: true }, false)).toMatchObject({ tone: 'ok', text: 'Acme SSO is in use.', link: { tab: 'authentication', label: 'Test sign-in →' } })
   })
   it('none in use: bad on a real installation, neutral on the local test sign-in', () => {
     expect(signInTile({ active: null, changedBySetupOnly: true }, false)).toMatchObject({ tone: 'bad', text: 'No company sign-in is in use yet.' })

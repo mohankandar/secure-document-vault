@@ -15,6 +15,7 @@ import {
   SERVICE_KEYS, SERVICE_STATE_WORDS, SERVICE_WORDS, ago, asLiveVolume, canStoreWords, cleanupWords, fmtWhen, overviewSentence, whenNext,
   problemKinds, problemTotal, serviceSentence, serviceState, servicesDown, storageRoleWord, storageWhatToDo, volumeNeedsAttention,
 } from './opsWords'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0012 (change 9): Platform operations Overview, Storage (read-only) and Health in plain words; About is shared
 // with IT. Codes, paths and raw fields are only under Technical details.
@@ -24,12 +25,12 @@ import {
 // OpsNoSession).
 
 const LEDE: Record<string, string> = {
-  overview: 'How Vero is doing right now.',
+  overview: `How ${PRODUCT_NAME} is doing right now.`,
   problems: 'Documents that could not be stored or are stuck, and deliveries still missing documents.',
   storage: 'How full each storage volume is. IT adds and changes volumes.',
-  health: 'The services Vero depends on, and its automatic cleanup.',
-  checks: 'What Vero depends on, each with its state and what to do, and the diagnostic bundle for support.',
-  audit: 'Everything people and systems did in Vero. Document content is never shown here.',
+  health: `The services ${PRODUCT_NAME} depends on, and its automatic cleanup.`,
+  checks: `What ${PRODUCT_NAME} depends on, each with its state and what to do, and the diagnostic bundle for support.`,
+  audit: `Everything people and systems did in ${PRODUCT_NAME}. Document content is never shown here.`,
   about: 'The facts support will ask for.',
 }
 
@@ -130,7 +131,7 @@ function Overview() {
       detail: unreachable ? `${unreachable.volume.displayName} · IT checks the folder` : fullest ? `${fullest.volume.displayName} · warns at ${fullest.volume.warningPercent}%, stops at ${fullest.volume.stopWritePercent}%` : 'No volume can take new documents' },
     { id: 'services', label: 'Services', tab: 'health', bad: down.length > 0,
       value: down.length === 0 ? 'All working' : `${down.map((k) => SERVICE_WORDS[k].name).join(', ')} not working`,
-      detail: 'Vero, database and key service' },
+      detail: `${PRODUCT_NAME}, database and key service` },
     { id: 'cleanup', label: 'Cleanup', tab: 'health', bad: sweep.tone === 'bad',
       value: sweep.tone === 'bad' ? 'Last run failed' : deletedToday === undefined ? 'Counting…' : deletedToday === null ? 'Couldn’t count' : deletedToday.n === 0 ? 'Nothing deleted today' : `${deletedToday.more ? 'More than ' : ''}${deletedToday.n.toLocaleString()} deleted today`,
       // Canvas: "next run tomorrow 07:00"; when the server can't say when, the last run as before (nothing guessed).
@@ -140,7 +141,7 @@ function Overview() {
   for (const t of tiles) t.tone = t.id === 'problems' ? (t.bad ? 'bad' : '') : t.id === 'storage' ? (t.bad ? 'warn' : '') : t.id === 'services' ? (t.bad ? 'bad' : 'ok') : t.bad ? 'bad' : ''
 
   return <>
-    <section className={`v-banner ${lead.attention ? 'warn' : 'ok'}`} aria-label="How Vero is doing">
+    <section className={`v-banner ${lead.attention ? 'warn' : 'ok'}`} aria-label={`How ${PRODUCT_NAME} is doing`}>
       {(() => { const m = lead.text.match(/^(.*?[.!?])\s+(.*)$/); return m ? <><b>{m[1]}</b> {m[2]}</> : <b>{lead.text}</b> })()}
       {partial && <span className="muted"> Some counts couldn’t be read just now, so this may not be complete.</span>}</section>
     <div className="ov-tiles" role="list" aria-label="Overview tiles">
@@ -217,9 +218,9 @@ function Health() {
       <span className="faint" role="status">{checkedAt ? `Checked ${ago(checkedAt)}` : loading ? 'Checking…' : ''}</span>
       <button type="button" className="v-btn sm" disabled={loading} onClick={() => void load()}>{loading ? 'Checking…' : 'Check now'}</button>
     </div>
-    {schemaOff && <Callout tone="bad" title="The database doesn’t match this Vero version">{schemaWords(schema.state)}
-      <span className="muted" style={{ display: 'block', marginTop: 6 }}>Vero checks this when it starts. After the schema step, start Vero again.</span></Callout>}
-    {error && !schemaOff && <FailureNotice failure={error} loadTitle="Vero couldn't check its services" onRetry={() => void load()} />}
+    {schemaOff && <Callout tone="bad" title={`The database doesn’t match this ${PRODUCT_NAME} version`}>{schemaWords(schema.state)}
+      <span className="muted" style={{ display: 'block', marginTop: 6 }}>{PRODUCT_NAME} checks this when it starts. After the schema step, start {PRODUCT_NAME} again.</span></Callout>}
+    {error && !schemaOff && <FailureNotice failure={error} loadTitle={`${PRODUCT_NAME} couldn't check its services`} onRetry={() => void load()} />}
     {data && <>
       {SERVICE_KEYS.map((k) => { const s = serviceSentence(k, data[k]?.status); return s && serviceState(data[k]?.status) !== 'notConfigured'
         ? <Callout key={k} tone="bad" title={`${SERVICE_WORDS[k].name} isn’t working`}>{s}</Callout> : null })}
@@ -232,10 +233,10 @@ function Health() {
                 {st === 'notConfigured' && <div className="faint">{serviceSentence(k, data[k]?.status)}</div>}</td></tr>) })}</tbody></table>
       </section>
     </>}
-    <p className="faint">The checks of everything Vero depends on, and the diagnostic bundle, are under Checks.</p>
+    <p className="faint">The checks of everything {PRODUCT_NAME} depends on, and the diagnostic bundle, are under Checks.</p>
     {!schemaOff && <section className={`v-panel ov-cleanup ${sweep.tone}`} aria-label="Automatic cleanup"><div className="v-panel-body">
       <h2 className="v-sec">Automatic cleanup</h2>
-      {cleanupError ? <p>Vero couldn’t say how automatic cleanup is doing. Check now again.</p> : <>
+      {cleanupError ? <p>{PRODUCT_NAME} couldn’t say how automatic cleanup is doing. Check now again.</p> : <>
         <p className="ov-sweep"><span className={`v-dot ${sweep.tone === 'bad' ? 'r' : 'g'}`} aria-hidden />{sweep.sentence}</p>
         {sweep.whatToDo && <p><strong>What to do:</strong> {sweep.whatToDo}</p>}
         <p className="faint">It runs by itself. If a run fails, it shows here in red with what to do, and in Problems.</p>

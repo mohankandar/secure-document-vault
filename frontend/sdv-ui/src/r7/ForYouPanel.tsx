@@ -5,9 +5,10 @@ import { failureText } from './CardError'
 import { DocPicture } from './RecordsResults'
 import { releaseDocuments, type ReleaseDocument, type ReleaseDocuments } from './liveApi'
 import {
-  LEVEL, alsoWaiting, approveEffect, firstName, historyWords, levelCell, levelsShort, mayOpen, mayPicture, panelKind, panelTitle,
+  LEVEL, alsoWaiting, approveEffect, firstName, historyWords, levelCell, levelChipClass, levelsShort, mayOpen, mayPicture, panelKind, panelTitle,
   plural, shortDay, waitedFor, whenAt, type Waiting,
 } from './forYouRules'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0114 (SPEC §6, boards ForYouV2, ForYouDark, IpadV2 "For you · decision sheet"): the decision panel. It opens on
 // top of the list from the right (a sheet from the bottom on iPad and phone): the kind, title and contract; the e-mail
@@ -41,14 +42,14 @@ export function DecisionFacts({ w, all, grantHours, canViewPdf, fromEmail, now =
         <dt>Asked by</dt><dd><b>{who}</b></dd>
         <dt>When</dt><dd>{whenAt(asked, now)} · {waitedFor(asked, now)} ago{w.type === 'release' ? ` · expires ${whenAt(w.q.expiresAt, now)}, if nobody decides` : ''}</dd>
         {w.type === 'request' && <><dt>Reason</dt><dd>“{w.r.reason}”</dd></>}
-        <dt>Level</dt><dd><span className={`fy-lv${level.hc ? ' hc' : ''}`}>{level.text}</span></dd>
+        <dt>Level</dt><dd><span className={levelChipClass(level.tone)}>{level.text}</span></dd>
       </dl>
       <DocumentCard w={w} canViewPdf={canViewPdf} now={now} onOpenViewer={onOpenViewer} />
       {releaseList}
       <div className="fy-effect"><b>If you approve:</b> {approveEffect(w, grantHours, now)}</div>
       {history && <div className="fy-fact"><b>{firstName(who)}’s requests, last 30 days</b><span className="muted">{history}</span></div>}
       <div className="fy-fact"><b>Also waiting on this {w.type === 'release' ? 'incident' : 'contract'}</b><span className="muted">{alsoWaiting(w, all)}</span></div>
-      <p className="faint fy-own">You can’t decide your own request: Vero refuses it.</p>
+      <p className="faint fy-own">You can’t decide your own request: {PRODUCT_NAME} refuses it.</p>
     </div>
   )
 }

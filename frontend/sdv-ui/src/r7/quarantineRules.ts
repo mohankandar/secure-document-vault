@@ -9,13 +9,12 @@ import { countWords, inQuarantineCount, plural, progressWords, releaseWords } fr
 // ---- The tiles (task 0118, 0115b: the server's summary, Q-13) ----
 
 export type QuarantineTileId = 'held' | 'open' | 'requested' | 'released'
-export type QuarantineTileColour = 'red' | 'orange' | 'blue' | 'green'
-/** SPEC §7: the four tiles, each with its kind colour (board QuarantineV2). */
-export const QUARANTINE_TILES: { id: QuarantineTileId; label: string; colour: QuarantineTileColour }[] = [
-  { id: 'held', label: 'Documents held now', colour: 'red' },
-  { id: 'open', label: 'Open incidents', colour: 'orange' },
-  { id: 'requested', label: 'Release requested', colour: 'blue' },
-  { id: 'released', label: 'Released, last 30 days', colour: 'green' },
+/** SPEC §7: the four tiles (board QuarantineV2). Task 0120 item 1: neutral tiles, no kind colour. */
+export const QUARANTINE_TILES: { id: QuarantineTileId; label: string }[] = [
+  { id: 'held', label: 'Documents held now' },
+  { id: 'open', label: 'Open incidents' },
+  { id: 'requested', label: 'Release requested' },
+  { id: 'released', label: 'Released, last 30 days' },
 ]
 /** "Released, last 30 days": incidents closed (released) within this many days, from closedAt (the server counts the same). */
 export const RELEASED_WINDOW_DAYS = 30
@@ -46,6 +45,16 @@ const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInt
  * summary loads the tiles say so; when it didn't load, or a count is missing or not a whole number, the tile shows no
  * number (fail closed): never a number guessed from the loaded pages.
  */
+/**
+ * Task 0120 item 1: the yellow "needs you" mark. Only Open incidents waits for the person on this page (a steward
+ * reviews and releases their documents); documents held are the same incidents counted by document, a release request
+ * waits for a Business admin (in For you), and released ones are history. Only a known count above zero: while the
+ * summary loads or when it didn't load, no tile is marked.
+ */
+export function quarantineTileNeedsYou(id: QuarantineTileId, s: SummaryState): boolean {
+  return id === 'open' && typeof s === 'object' && whole(s.openIncidents) && s.openIncidents > 0
+}
+
 export function quarantineTileCounts(s: SummaryState): Record<QuarantineTileId, TileCount> {
   const pick = (n: unknown): TileCount =>
     s === 'loading' ? { text: TILE_LOADING, title: TILE_LOADING_NOTE }

@@ -5,6 +5,7 @@ import { whenWords } from './Sensitivity'
 import { failureText } from './CardError'
 import { LEVEL_NAMES, intakeNotices, markIntakeNoticesRead, myRequests, type IntakeNotices as IntakeNoticeList, type MyRequest } from './liveApi'
 import { OWN_DAYS, hasOwnRequests, whenAt } from './forYouRules'
+import { PRODUCT_NAME } from './brand'
 
 /**
  * Task 0030 (item 7): in-app notices for requesters. When a request is approved, declined or expires, the requester
@@ -180,13 +181,13 @@ export function IntakeNotices() {
   const markRead = async (ids: string[]) => {
     setBusy(true); setProblem(null)
     try { await markIntakeNoticesRead(ids); setReload((x) => x + 1) }
-    catch (e) { setProblem(`Vero couldn’t mark it as read. ${failureText('Marking a notice as read failed', e)}`) }
+    catch (e) { setProblem(`${PRODUCT_NAME} couldn’t mark it as read. ${failureText('Marking a notice as read failed', e)}`) }
     finally { setBusy(false) }
   }
   return (
     <section className="v-notice" role="status" aria-label="Sent again">
       <div className="v-notice-head"><Bell size={16} aria-hidden /><strong className="grow">{data.unread === 1 ? 'A corrected document was sent again' : `${n(data.unread)} corrected documents were sent again`}</strong>
-        <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" title="Hide until Vero is opened again" onClick={() => setHidden(true)}><X size={16} /></button></div>
+        <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" title={`Hide until ${PRODUCT_NAME} is opened again`} onClick={() => setHidden(true)}><X size={16} /></button></div>
       <ul>{shown.map((x) => <li key={x.noticeId} className="v-notice-row">
         <span className="grow"><b>{x.primaryIdentifier ? `${x.primaryIdentifierLabel ?? 'Record'} ${x.primaryIdentifier}` : 'A record'}</b>{x.sendingSystem ? ` · ${x.sendingSystem}` : ''} · {whenWords(x.receivedAt)}</span>
         <button type="button" className="v-btn xs quiet" disabled={busy} onClick={() => void markRead([x.noticeId])}>Mark as read</button>

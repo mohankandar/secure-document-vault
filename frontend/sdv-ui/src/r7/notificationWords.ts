@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from './brand'
 // Task 0081: notifications in words, and the rules the screens keep (the server checks them again).
 // Never a secret: a channel is shown by the path where its secret is kept.
 
@@ -56,8 +57,8 @@ export const validDailyAt = (v: string | null) => !!v && /^([01]\d|2[0-3]):[0-5]
 /** Task 0100 (VSEC-204): why nothing is sent yet, or null when the channels are connected under the install's address. */
 export function appAddressNote(c: Pick<Channels, 'appAddress' | 'connected'>): string | null {
   if (c.connected) return null
-  if (!c.appAddress) return 'The app address is not set in this install. IT sets sdv.public-url (SDV_PUBLIC_URL) to the https address people open Vero on, then starts Vero again.'
-  return 'Connect the channels to start sending. Until then Vero sends no messages.'
+  if (!c.appAddress) return `The app address is not set in this install. IT sets sdv.public-url (SDV_PUBLIC_URL) to the https address people open ${PRODUCT_NAME} on, then starts ${PRODUCT_NAME} again.`
+  return `Connect the channels to start sending. Until then ${PRODUCT_NAME} sends no messages.`
 }
 /** Task 0100 (VSEC-203): an entry gets messages only when its person held the role at their last sign-in. */
 export function confirmedWords(r: Pick<Recipient, 'confirmed'>): string | null {

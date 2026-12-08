@@ -5,6 +5,7 @@ import { endOwnSupportSession, supportSessionStatus } from './liveApi'
 import { canEndOwnSession, sessionBar, type SupportSessionStatus } from './opsSessionRules'
 import { Callout, Dialog } from './ui'
 import { refusalText } from './Sensitivity'
+import { PRODUCT_NAME } from './brand'
 
 // Task 0116 items 4 and 5 (SPEC §9, boards PlatformOps and IpadV2 "Platform operations"; server task 0110b). Platform
 // operations reaches an entity only inside a support session the entity's IT admin granted. The quiet bar under the
@@ -40,7 +41,7 @@ export function SessionBarView({ status, customer, now, onEnd }: { status: Suppo
     <div className="ops-session ended" role="status">
       <span className="ops-session-pill">Support session</span>
       <span className="grow">{status === null
-        ? 'Vero couldn’t say whether the support session is still open. Reload to check.'
+        ? `${PRODUCT_NAME} couldn’t say whether the support session is still open. Reload to check.`
         : 'The support session has ended. What this page shows stays until you reload; new requests are refused.'}</span>
       <button type="button" className="v-btn sm" onClick={() => window.location.reload()}><RefreshCw size={14} aria-hidden />Reload</button>
     </div>
