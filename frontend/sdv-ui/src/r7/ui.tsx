@@ -185,7 +185,8 @@ export function Tile({ label, count, kind = 'grey', on, onClick, note }: { label
 }
 
 /** Task 0111 (SPEC §6, §7): a folding group header with its count; open or folded from the start. */
-export function FoldGroup({ title, count, defaultOpen = true, tone, children }: { title: string; count?: number; defaultOpen?: boolean; tone?: 'needs'; children: ReactNode }) {
+/** meta (task 0114): a short line after the count ("waiting for your decision · oldest 2 days"). */
+export function FoldGroup({ title, count, defaultOpen = true, tone, meta, children }: { title: string; count?: number; defaultOpen?: boolean; tone?: 'needs'; meta?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen)
   const id = useId()
   return (
@@ -194,6 +195,7 @@ export function FoldGroup({ title, count, defaultOpen = true, tone, children }: 
         <ChevronDown size={16} aria-hidden className="v-fold-chev" />
         <span className="v-fold-title">{title}</span>
         {count != null && <span className={`v-fold-count${tone ? ` ${tone}` : ''}`}>{count}</span>}
+        {meta && <span className="v-fold-meta">{meta}</span>}
       </button>
       {open && <div id={id} className="v-fold-body">{children}</div>}
     </section>
@@ -286,14 +288,24 @@ export function useMediaQuery(q: string) {
   return m
 }
 
-function useEscape(onClose: () => void) {
+/**
+ * Esc closes the panel or dialog. Task 0114: only the one on top (the last modal on the page), so Esc in a dialog over a
+ * panel closes the dialog alone.
+ */
+function useEscape(onClose: () => void, ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const modals = document.querySelectorAll('[aria-modal="true"]')
+      const top = modals[modals.length - 1]
+      if (ref.current && top && top !== ref.current) return
+      onClose()
+    }
     window.addEventListener('keydown', k)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev }
-  }, [onClose])
+  }, [onClose, ref])
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -331,7 +343,7 @@ export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet,
   const [leaving, setLeaving] = useState(false)
   const ref = useRef<HTMLElement>(null)
   const closeNow = onClose
-  useEscape(closeNow)
+  useEscape(closeNow, ref)
   const close = useCallback(() => {
     if (reducedMotion()) { onClose(); return }
     setLeaving(true)
@@ -355,8 +367,8 @@ export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet,
 }
 
 export function Dialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  useEscape(onClose)
   const ref = useRef<HTMLDivElement>(null)
+  useEscape(onClose, ref)
   const onKey = useFocusInside(ref)
   const id = useId()
   return (
@@ -448,12 +460,15 @@ export function SensitiveMark({ on }: { on?: boolean }) {
   return on ? <span className="v-hint" title="Stored encrypted. Shown to people who may open the record's documents.">Sensitive</span> : null
 }
 
-/** Next and First page; pages holds the positions already passed (so First page goes back to the start). Pages are 50 (the server's). */
+/**
+ * Next and First page; pages holds the positions already passed (so First page goes back to the start). Task 0114: the
+ * button says "Next page": the page size is the server's, so the screen doesn't name a number.
+ */
 export function Pager({ next, pages, onPage }: { next: string | null; pages: string[]; onPage: (after: string | null, pages: string[]) => void }) {
   if (!next && pages.length === 0) return null
   return <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end', padding: '10px 16px' }}>
     {pages.length > 0 && <button type="button" className="v-btn sm" onClick={() => onPage(null, [])}>First page</button>}
-    {next && <button type="button" className="v-btn sm" onClick={() => onPage(next, [...pages, next])}>Next 50</button>}
+    {next && <button type="button" className="v-btn sm" onClick={() => onPage(next, [...pages, next])}>Next page</button>}
   </div>
 }
 

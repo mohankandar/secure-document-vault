@@ -72,9 +72,9 @@ class ApprovalLinkControllerTest {
 
     private void waiting() {
         var view = new AccessRequestService.PendingRequestView(veroRequest, AccessRequestKind.PRINT, AccessRequestKind.Scope.DOCUMENT, "LN 1", "Loan",
-                null, 3, null, null, null, null, "rs-1", "why", Instant.now(), UUID.randomUUID(), null, null, null, null);
+                null, 3, null, null, null, null, "rs-1", "why", Instant.now(), UUID.randomUUID(), null, null, null, null, null);
         when(requests.pending(eq(NotificationKit.ENTITY), any(), any(), any())).thenReturn(new AccessRequestService.PendingList(
-                List.of(new AccessRequestService.PendingGroup("LN 1", "Loan", List.of(view))), 1, 7));
+                List.of(new AccessRequestService.PendingGroup("LN 1", "Loan", List.of(view))), 1, 7, 24));
     }
 
     @Test
@@ -104,7 +104,7 @@ class ApprovalLinkControllerTest {
     void decidedInVeroFirstSaysSo() {
         String token = approveToken("ba-1");
         signedIn("ba-1", NotificationKit.ENTITY);
-        when(requests.pending(any(), any(), any(), any())).thenReturn(new AccessRequestService.PendingList(List.of(), 0, 7));
+        when(requests.pending(any(), any(), any(), any())).thenReturn(new AccessRequestService.PendingList(List.of(), 0, 7, 24));
         var v = page.decide(new ApprovalLinkController.LinkRequest(token)).getBody();
         assertEquals("ALREADY_DECIDED", v.state());
         verify(requests, never()).decide(any(), any(), any(), any(), any(), any());

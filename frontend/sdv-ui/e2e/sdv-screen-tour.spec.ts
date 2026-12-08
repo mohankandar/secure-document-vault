@@ -1794,53 +1794,66 @@ test.describe('SDV role-based screen capture', () => {
     const as = (subject: string, roles: string) => ({ 'X-SDV-Tenant-Id': TENANT, 'X-SDV-Subject': subject, 'X-SDV-Roles': roles, 'Content-Type': 'application/json' })
     const dana = as('local-restricted-steward', 'RESTRICTED_STEWARD'), priya = as('local-business-admin', 'BUSINESS_ADMIN')
 
-    // 1. Approvals: more than 10 wait, so the groups start collapsed; the whole-contract group stays open.
+    // 1. For you (task 0114, SPEC §6): tiles by kind, the yellow "Needs you" line, light contract headers with Select
+    // all, plain rows without buttons that open the decision panel. The old Approvals address opens For you.
     await selectRole(page, 'Business Administrator')
     await page.evaluate(() => { window.location.hash = '#/governance/approvals' })
-    const tabs = page.getByRole('tablist', { name: 'Business administration sections' })
-    await expect(tabs.getByRole('tab', { name: /^Approvals \d+ waiting$/ })).toBeVisible({ timeout: 15000 })
-    await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'For you' })).toBeVisible({ timeout: 15000 })
+    await expect(areaTab(page, 'For you')).toContainText(/\d+/)
     const list = page.getByRole('region', { name: 'Waiting requests' })
     await expect(list).toBeVisible({ timeout: 15000 })
-    const wholeGroup = list.getByRole('group').filter({ hasText: 'Whole contract: decide on its own' }).first()
-    await expect(wholeGroup.getByRole('button', { name: /^Collapse / })).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText(/^Needs you: \d+$/)).toBeVisible()
+    const kinds = page.getByRole('group', { name: 'Requests by kind' })
+    await expect(kinds.getByRole('button', { name: /Downloads/ })).toBeVisible()
+    await expect(list.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0) // rows have no buttons
+    const wholeGroup = list.getByRole('group').filter({ hasText: 'whole contract: decided on its own' }).first()
     await expect(wholeGroup.getByRole('checkbox', { name: 'Cannot be selected: whole contract' })).toBeDisabled()
-    await expect(wholeGroup.getByRole('button', { name: 'Review' })).toBeVisible()
-    const collapsed = list.getByRole('group').filter({ has: page.getByRole('button', { name: /^Expand / }) })
-    expect(await collapsed.count(), 'more than 10 waiting: the other groups start collapsed').toBeGreaterThan(0)
-    // Chips count by kind; a collapsed heading names count, kinds and requesters; its tick selects the whole group.
-    const chips = page.getByRole('toolbar', { name: 'Approvals filters' })
-    await expect(chips.getByRole('button', { name: /^Downloads \d+$/ })).toBeVisible()
-    const first = list.getByRole('group', { name: (await collapsed.first().getAttribute('aria-label'))!, exact: true })
-    await expect(first).toContainText(/\d+ requests? · .*(download|print|lower).* · /)
+    // Select: a contract header's tick selects its requests; the light bar names them.
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    const first = list.getByRole('group').filter({ has: page.getByRole('checkbox', { name: /^Select all on /, disabled: false }) }).first()
     await first.getByRole('checkbox', { name: /^Select all on / }).check()
     const bar = page.getByRole('region', { name: 'Selected requests' })
-    await expect(bar).toContainText(/\d+ selected · \d+ on \d+ \(.+\) · all one document/)
-    await capture(page, testInfo, 'approvals-selected')
+    await expect(bar).toContainText(/\d+ selected/)
+    await expect(bar.getByRole('button', { name: /^Approve \d+$/ })).toBeVisible()
+    await capture(page, testInfo, 'for-you-selected')
     await bar.getByRole('button', { name: 'Clear' }).click()
     await expect(bar).toHaveCount(0)
+    await page.getByRole('button', { name: 'Done selecting' }).click()
     // Nothing the board leaves out: no document ID, file name or title.
     const text = await list.innerText()
     expect(text).not.toMatch(/\.pdf|[0-9a-f]{8}-[0-9a-f]{4}-/i)
-    // Review of a whole-contract request, cancelled.
-    await wholeGroup.getByRole('button', { name: 'Review' }).click()
-    const review = page.getByRole('alertdialog', { name: 'Review a whole-contract request' })
-    await expect(review).toContainText('Lower to Confidential for the whole contract')
-    await review.getByRole('button', { name: 'Cancel' }).click()
+    // A whole-contract request opens in the panel and says what changes for documents that arrive later.
+    await wholeGroup.getByRole('button', { name: /asks to lower the whole contract/ }).first().click()
+    const panel = page.getByRole('dialog', { name: /^Lower / })
+    await expect(panel).toContainText('If you approve:')
+    await expect(panel).toContainText('documents that arrive later on this contract')
+    await capture(page, testInfo, 'for-you-whole-contract')
+    // Decline asks a reason (3 to 500 characters) and promises nothing about who is told (Q-11).
+    await panel.getByRole('button', { name: 'Decline…' }).click()
+    const decline = page.getByRole('alertdialog', { name: /^Decline / })
+    await expect(decline).toContainText('Say why, in a sentence.')
+    await expect(decline.getByRole('button', { name: 'Decline', exact: true })).toBeDisabled()
+    await capture(page, testInfo, 'for-you-decline')
+    await decline.getByRole('button', { name: 'Cancel' }).click()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
     // Self-approval: the server's refusal (SDV-APR-006) is shown in the catalog's words with its code (task 0044:
     // never the server's own message). The refusal is simulated here, because no local sign-in both asks and approves;
     // the rule itself is tested on the server (AccessRequestApprovalsTest).
     await page.route('**/api/v1/admin/access-requests/*/approve', (route) => route.fulfill({ status: 403, contentType: 'application/json',
       body: JSON.stringify({ code: 'SDV-APR-006', message: "Server text: you can't approve or decline your own request." }) }))
-    await first.getByRole('button', { name: /^Expand / }).click()
-    await first.getByRole('button', { name: 'Approve', exact: true }).first().click()
+    await first.getByRole('button', { name: /wants to (print|download)/ }).first().click()
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Approve', exact: true }).click()
     const selfApproval = page.getByRole('alert').filter({ hasText: 'Not approved' })
     await expect(selfApproval).toContainText('You don’t have access to this. Nobody decides their own request. Ask another Business admin to decide it. (SDV-APR-006)')
     await expect(selfApproval).not.toContainText('Server text')
     await page.unroute('**/api/v1/admin/access-requests/*/approve')
+    await page.keyboard.press('Escape')
 
     // 2. Legal holds: how many documents a contract number covers, never which; the holds in place with Release.
-    await tabs.getByRole('tab', { name: 'Legal holds' }).click()
+    await page.evaluate(() => { window.location.hash = '#/governance/holds' })
+    const tabs = page.getByRole('tablist', { name: 'Business administration sections' })
+    await expect(tabs.getByRole('tab', { name: 'Legal holds' })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 })
     await page.getByLabel('Contract number').fill('300000000001')
     await expect(page.getByText(/3 documents on contract 300000000001 will be held/)).toBeVisible({ timeout: 15000 })
     await expect(page.getByRole('button', { name: 'Place hold' })).toBeDisabled() // no reason yet
@@ -1946,18 +1959,17 @@ test.describe('SDV role-based screen capture', () => {
     expect(await sealed()).toBe(0)
 
     await selectRole(page, 'Business Administrator')
-    await page.evaluate(() => { window.location.hash = '#/governance/approvals' })
-    await page.getByRole('toolbar', { name: 'Approvals filters' }).getByRole('button', { name: /^Redact on hold [1-9]/ }).click({ timeout: 15000 })
+    await page.evaluate(() => { window.location.hash = '#/foryou/inbox' })
+    await page.getByRole('group', { name: 'Requests by kind' }).getByRole('button', { name: /Legal holds/ }).click({ timeout: 15000 })
     const list = page.getByRole('region', { name: 'Waiting requests' })
-    const expand = list.getByRole('button', { name: /^Expand / })
-    if (await expand.count()) await expand.first().click()
     await expect(list.getByRole('checkbox', { name: 'Cannot be selected: document on legal hold' }).first()).toBeDisabled()
-    await list.getByRole('button', { name: 'Review' }).first().click()
-    const review = page.getByRole('alertdialog', { name: 'Review a redaction on legal hold' })
+    await list.getByRole('button', { name: /permanently redact/ }).first().click()
+    const review = page.getByRole('dialog', { name: 'Redact one document on legal hold' })
     await expect(review).toContainText('The original is kept sealed')
-    await capture(page, testInfo, 'approvals-redact-on-hold')
+    await capture(page, testInfo, 'for-you-redact-on-hold')
     await review.getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(review).toHaveCount(0)
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible({ timeout: 15000 })
+    await page.keyboard.press('Escape')
     await expect.poll(sealed, { timeout: 60000 }).toBe(1)
     expect((await page.request.get(docPath + '/sealed-originals', { headers: as('local-document-steward', 'DOCUMENT_STEWARD') })).status()).toBe(403)
 
@@ -2032,16 +2044,18 @@ test.describe('SDV role-based screen capture', () => {
     const list = await (await page.request.get('/api/v1/admin/access-requests', { headers: priya })).json() as { pendingExpiryDays: number }
 
     await selectRole(page, 'Business Administrator')
-    await page.evaluate(() => { window.location.hash = '#/governance/approvals' })
+    await page.evaluate(() => { window.location.hash = '#/foryou/inbox' })
     await expect(page.getByRole('region', { name: 'Waiting requests' })).toBeVisible({ timeout: 15000 })
+    // Task 0114: nobody is told when a request expires, so the line doesn't say so.
     await expect(page.getByText(`requests nobody decides expire after ${list.pendingExpiryDays} day${list.pendingExpiryDays === 1 ? '' : 's'}`)).toBeVisible()
-    await page.getByRole('button', { name: 'Decided recently ›' }).click()
-    const drawer = page.getByRole('dialog', { name: 'Decided recently' })
-    await expect(drawer).toContainText('Decisions by every Business admin in the last 30 days')
-    await expect(drawer.getByRole('listitem').first()).toContainText(`Declined · Download on ${TOUR_RECORD}`, { timeout: 15000 })
-    await expect(drawer.getByRole('listitem').first()).toContainText(/ · by .+ · /)
-    expect(await drawer.innerText()).not.toMatch(/Tour check|\.pdf/)
-    await capture(page, testInfo, 'approvals-decided-recently')
+    await expect(page.getByText('and the requester is told')).toHaveCount(0)
+    await page.getByRole('button', { name: /^Decided recently/ }).click()
+    const recent = page.getByRole('region', { name: 'Decided recently' })
+    await expect(recent).toContainText('Decisions by every Business admin in the last 30 days')
+    await expect(recent.locator('.fy-line').first()).toContainText(`Declined · Download on ${TOUR_RECORD}`, { timeout: 15000 })
+    await expect(recent.locator('.fy-line').first()).toContainText(/ · by .+ · /)
+    expect(await recent.innerText()).not.toMatch(/Tour check|\.pdf/)
+    await capture(page, testInfo, 'for-you-decided-recently')
 
     // An opening from now on records the document's effective level, so the audit's level filter finds it.
     const opened = await page.request.get(`/api/v1/business/documents/${tourDoc}/viewer`, { headers: dana })
@@ -2447,7 +2461,7 @@ test.describe('SDV role-based screen capture', () => {
       await expect(page.getByText(name)).toHaveCount(0)
       await capture(page, testInfo, 'quarantine-steward-hidden-level')
 
-      // 7. Dana asks to release the whole incident; Priya (Business admin) decides it on its own under Approvals.
+      // 7. Dana asks to release the whole incident; Priya (Business admin) decides it on its own in For you.
       await selectRole(page, 'Restricted Steward')
       await areaTab(page, 'Quarantine').click()
       await page.getByRole('region', { name: 'Open incidents' }).getByRole('button', { name: `Open incident ${name}` }).click()
@@ -2457,17 +2471,20 @@ test.describe('SDV role-based screen capture', () => {
       await ask.getByRole('button', { name: 'Send request' }).click()
       await expect(page.getByText(/asked to release the whole incident/)).toBeVisible({ timeout: 15000 })
       await selectRole(page, 'Business Administrator')
-      await page.evaluate(() => { window.location.hash = '#/governance/approvals' })
-      const releases = page.getByRole('region', { name: 'Release incident requests' })
-      await expect(releases).toContainText(name, { timeout: 15000 })
+      await page.evaluate(() => { window.location.hash = '#/foryou/inbox' })
+      await page.getByRole('group', { name: 'Requests by kind' }).getByRole('button', { name: /Quarantine releases/ }).click({ timeout: 15000 })
+      const releases = page.getByRole('region', { name: 'Waiting requests' })
+      const releaseRow = releases.getByRole('group').filter({ hasText: name })
+      await expect(releaseRow).toBeVisible({ timeout: 15000 })
       expect(await releases.innerText()).not.toMatch(/review finished|Tour check of the quarantine/i)
-      await expect(releases.getByRole('checkbox')).toHaveCount(0)
-      await capture(page, testInfo, 'approvals-release-row')
-      await releases.getByRole('button', { name: `Review release of ${name}` }).click()
-      const decide = page.getByRole('alertdialog', { name: 'Release a quarantine incident' })
-      await expect(decide).toContainText('1 Highly Confidential')
-      await capture(page, testInfo, 'approvals-release-incident')
-      await decide.getByRole('button', { name: 'Approve release' }).click()
+      await expect(releaseRow.getByRole('checkbox', { name: /quarantine release is decided on its own/ })).toBeDisabled() // never in bulk
+      await capture(page, testInfo, 'for-you-release-row')
+      await releaseRow.getByRole('button', { name: /asks to release/ }).click()
+      const decide = page.getByRole('dialog', { name: `Release “${name}”` })
+      await expect(decide).toContainText('Highly Confidential 1')
+      await expect(decide.getByRole('region', { name: 'Documents in this incident' })).toBeVisible()
+      await capture(page, testInfo, 'for-you-release-incident')
+      await decide.getByRole('button', { name: 'Approve', exact: true }).click()
       await expect(page.getByText('Release approved')).toBeVisible({ timeout: 15000 })
       // Task 0108: the list comes a page at a time; look through the pages for it.
       const after: { name: string; status: string }[] = []
@@ -2604,25 +2621,27 @@ test.describe('SDV role-based screen capture', () => {
     test.skip(!isDesktop(testInfo), 'Desktop only.')
     test.setTimeout(180_000)
     await selectRole(page, 'Business Administrator')
-    await page.evaluate(() => { window.location.hash = '#/governance/approvals' })
+    await page.evaluate(() => { window.location.hash = '#/foryou/inbox' })
     const list = page.getByRole('region', { name: 'Waiting requests' })
     await expect(list).toBeVisible({ timeout: 15000 })
-    const chips = page.getByRole('toolbar', { name: 'Approvals filters' })
-    // Downloads, then Prints: each group's tick selects its requests of that kind; the selection is kept between chips.
-    for (const chip of [/^Downloads \d+$/, /^Prints \d+$/]) {
+    // Task 0114: the kinds are tiles; Select shows the ticks.
+    const chips = page.getByRole('group', { name: 'Requests by kind' })
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    // Downloads, then Prints: each group's tick selects its requests of that kind; the selection is kept between tiles.
+    for (const chip of [/Downloads/, /Prints/]) {
       await chips.getByRole('button', { name: chip }).click()
       const boxes = list.getByRole('checkbox', { name: /^Select all on / })
       for (let i = 0; i < await boxes.count(); i++) if (await boxes.nth(i).isEnabled()) await boxes.nth(i).check()
     }
     const bar = page.getByRole('region', { name: 'Selected requests' })
     await expect(bar).toContainText('50 selected')
-    await capture(page, testInfo, 'approvals-bulk-50')
+    await capture(page, testInfo, 'for-you-bulk-50')
     const sent = page.waitForResponse((r) => r.url().endsWith('/api/v1/admin/access-requests/decisions') && r.request().method() === 'POST')
     await bar.getByRole('button', { name: 'Approve 50' }).click()
     const body = await (await sent).json() as { decided: number; notDecided: number }
     expect(body).toEqual(expect.objectContaining({ decided: 50, notDecided: 0 }))
     await expect(page.getByText('50 requests approved')).toBeVisible()
-    await chips.getByRole('button', { name: /^All \d+$/ }).click()
+    await chips.getByRole('button', { name: /Prints/ }).click() // the pressed tile again shows every kind
     await expect(chips.getByRole('button', { name: /^Downloads 0$/ })).toBeVisible({ timeout: 15000 })
   })
 
@@ -2792,7 +2811,6 @@ test.describe('SDV role-based screen capture', () => {
       'Legal holds',
       'Search fields',
       'Notifications',
-      'Approvals',
       'Reports',
     ])
     await notificationsChecks(page, testInfo, 'Business administration')
@@ -3071,7 +3089,8 @@ test.describe('SDV role-based screen capture', () => {
     await selectRole(page, 'Local Administrator (IT + Business admin)')
     await expectReadOnlyRecords(page, testInfo, 'Business administration')
     const areas = page.getByRole('banner').getByRole('navigation', { name: 'Areas' })
-    await expect(areas.getByRole('button')).toHaveText(['Records', 'Business administration', 'IT'])
+    // Task 0114: For you comes first (with its count); the Business admin area's tab reads Admin since task 0111.
+    await expect(areas.getByRole('button')).toHaveText([/^For you/, 'Records', 'Admin', 'IT'])
     await expect(page.getByRole('tablist', { name: 'Business administration sections' })).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'business-administration')
     await areas.getByRole('button', { name: 'IT', exact: true }).click()

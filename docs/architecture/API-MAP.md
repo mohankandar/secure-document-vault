@@ -248,7 +248,7 @@ All answers carry `no-store` and a strict content security policy.
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/access-requests?kind=&requester=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Requests waiting for a decision, grouped by record. | `AccessRequestService.pending` | none |
+| GET | `/api/v1/admin/access-requests?kind=&requester=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Requests waiting for a decision, grouped by record. Task 0114: each carries `requesterLast30Days` (`asked`, `approved`, `declined`, `expired`; counts only), and the list `grantHours` (how long an approved print or download may be used). | `AccessRequestService.pending` | none |
 | GET | `/api/v1/admin/access-requests/decided` | same | Recent decisions by every Business Admin (no reasons). | `AccessRequestService.decidedRecently` | none |
 | POST | `/api/v1/admin/access-requests/{requestId}/approve` | same | Approves one request (never one's own). | `AccessRequestService.decide` | `ACCESS_REQUEST_APPROVED`; per kind `DOCUMENT_SENSITIVITY_LOWERED`, `RECORD_SENSITIVITY_LOWERED`, `LEGAL_HOLD_RELEASED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
 | POST | `/api/v1/admin/access-requests/{requestId}/decline` | same | Declines one request. | `AccessRequestService.decide` | `ACCESS_REQUEST_DECLINED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
@@ -285,6 +285,7 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). No s
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/quarantine-releases?after=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Whole-incident releases waiting for a decision, 50 a page: `{items, next, total}`; a bad `after` is `SDV-QUA-004`. | `QuarantineService.pendingReleasePage` | none |
+| GET | `/api/v1/admin/quarantine-releases/incidents/{incidentId}/documents?after=` | same; only while a release of the incident waits (else `SDV-QUA-010`) | Task 0114: the incident's documents for the decision panel, 50 a page: `{documents, hiddenCount, next}`; each document by primary identifier, level, received date, pages, in force; only levels the approver can open are listed, the rest counted. | `QuarantineService.releaseDocuments` | none (as the exposure report on screen) |
 | POST | `/api/v1/admin/quarantine-releases/{requestId}/approve` | same | Approves an incident release. | `QuarantineService.decide` | `QUARANTINE_RELEASE_APPROVED`, `DOCUMENT_QUARANTINE_RELEASED`, `QUARANTINE_INCIDENT_CLOSED` |
 | POST | `/api/v1/admin/quarantine-releases/{requestId}/decline` | same | Declines it. | `QuarantineService.decide` | `QUARANTINE_RELEASE_DECLINED` |
 

@@ -133,6 +133,8 @@ class QuarantineControllerTest {
                     .andExpect(jsonPath("$.code").value("SDV-APR-005"));
             mvc.perform(post("/api/v1/admin/quarantine-releases/" + request + "/approve")).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("SDV-APR-005"));
+            mvc.perform(get("/api/v1/admin/quarantine-releases/incidents/" + request + "/documents")).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("SDV-APR-005"));
         }
         verifyNoInteractions(service);
         signIn(SdvRole.BUSINESS_ADMIN);
@@ -141,6 +143,10 @@ class QuarantineControllerTest {
         mvc.perform(post("/api/v1/admin/quarantine-releases/" + request + "/decline")).andExpect(status().isOk());
         verify(service).decide(any(), eq(request.toString()), eq(true));
         verify(service).decide(any(), eq(request.toString()), eq(false));
+        // Task 0114: the documents of the incident whose release waits, for the decision panel (a page at a time).
+        mvc.perform(get("/api/v1/admin/quarantine-releases/incidents/" + request + "/documents").param("after", "next-page"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        verify(service).releaseDocuments(any(), eq(request.toString()), eq("next-page"));
         // No bulk endpoint for these requests.
         mvc.perform(post("/api/v1/admin/quarantine-releases/decisions").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(result -> assertTrue(result.getResponse().getStatus() >= 400, "no bulk decision"));

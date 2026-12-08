@@ -10,7 +10,7 @@ import { HOLD_LIST_MAX, activeHolds, holdDocuments, holdReleaseRequests, placeHo
  * Task 0030 (S9a part 2), board Sens-LegalHold. A Business admin puts every document of a contract on hold by its
  * number, with a reason; the screen says how many documents that covers, never which ones (no title, file name or
  * content: the server sends none). Holds in place are listed with Release; released holds stay in the audit.
- * Task 0071: a release is asked for with a reason and decided by another Business admin in Approvals.
+ * Task 0071: a release is asked for with a reason and decided by another Business admin in For you.
  * The server holds one document at a time (task 0027), so a contract is held document by document; each refusal is
  * shown in the server's words with its code.
  */
@@ -80,7 +80,7 @@ export function LegalHolds() {
     setBusy(true); setProblem(null)
     try {
       await requestHoldRelease(h.holdId, why.trim())
-      toast({ tone: 'ok', title: 'Release requested', detail: `${h.primaryIdentifier ?? 'The document'}${pages(h.pageCount)} stays on hold until another Business admin approves it in Approvals.` })
+      toast({ tone: 'ok', title: 'Release requested', detail: `${h.primaryIdentifier ?? 'The document'}${pages(h.pageCount)} stays on hold until another Business admin approves it in For you.` })
       setReleasing(null)
     } catch (e) { setProblem(refusalText(e)); setReleasing(null) }
     finally { setBusy(false); setReload((x) => x + 1) }
@@ -130,7 +130,7 @@ export function LegalHolds() {
       <p><span className="mono">{releasing.primaryIdentifier ?? '—'}</span>{pages(releasing.pageCount)}, on hold since {fmtDate(releasing.placedAt)}: “{releasing.reason}”.</p>
       <label className="v-field"><span>Why it can be released</span>
         <textarea className="v-input" rows={3} value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} placeholder="For example: Case closed" /></label>
-      <p className="muted">Another Business admin decides it in Approvals; not the one who placed the hold. Once released, the daily cleanup can delete the document when its keeping rule says so, and a sealed original is destroyed.</p>
+      <p className="muted">Another Business admin decides it in For you; not the one who placed the hold. Once released, the daily cleanup can delete the document when its keeping rule says so, and a sealed original is destroyed.</p>
     </Dialog>}
   </>
 }

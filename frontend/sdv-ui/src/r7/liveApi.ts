@@ -312,10 +312,13 @@ export type RequestPosition = { index: number; of: number }
  * received date and page count (or the record's document count), the levels, who asked, why and when. Never a title,
  * file name or content. documentId is for support only: the screen doesn't show it.
  */
-export type PendingRequest = PendingLevels & { requestId: string; kind: AccessRequestKind; scope: 'DOCUMENT' | 'RECORD'; primaryIdentifier: string | null; primaryIdentifierLabel: string | null; receivedAt: string | null; pageCount: number | null; documentCount: number | null; position: RequestPosition | null; requester: string; reason: string; requestedAt: string; documentId: string | null }
+export type PendingRequest = PendingLevels & { requestId: string; kind: AccessRequestKind; scope: 'DOCUMENT' | 'RECORD'; primaryIdentifier: string | null; primaryIdentifierLabel: string | null; receivedAt: string | null; pageCount: number | null; documentCount: number | null; position: RequestPosition | null; requester: string; reason: string; requestedAt: string; documentId: string | null
+  /** Task 0114: the requester's requests of the last 30 days by outcome (counts only; asked includes this one). */ requesterLast30Days?: RequesterHistory | null }
+/** Task 0114: one requester's requests of the last 30 days (AccessRequestService.RequesterHistory). */
+export type RequesterHistory = { asked: number; approved: number; declined: number; expired: number }
 export type PendingGroup = { primaryIdentifier: string | null; primaryIdentifierLabel: string | null; requests: PendingRequest[] }
-/** pendingExpiryDays (task 0031, 0.3): how long a request may wait undecided in this tenant. */
-export type PendingList = { groups: PendingGroup[]; requestCount: number; pendingExpiryDays: number }
+/** pendingExpiryDays (task 0031, 0.3): how long a request may wait undecided in this tenant. grantHours (task 0114): how long an approved print or download may be used. */
+export type PendingList = { groups: PendingGroup[]; requestCount: number; pendingExpiryDays: number; grantHours?: number }
 /** Oldest first, grouped by the record's primary identifier. Every Business admin of the tenant sees the same list. */
 export const pendingRequests = () => roleApi<PendingList>('/api/v1/admin/access-requests', 'businessAdmin')
 /**
@@ -325,15 +328,18 @@ export const pendingRequests = () => roleApi<PendingList>('/api/v1/admin/access-
 export type DecidedRequest = { requestId: string; kind: AccessRequestKind; scope: 'DOCUMENT' | 'RECORD'; requestedLevel: SensitivityLevel | null; primaryIdentifier: string | null; primaryIdentifierLabel: string | null; decision: 'APPROVE' | 'DECLINE'; decidedBy: string; decidedAt: string }
 export const decidedRecently = () => roleApi<DecidedRequest[]>('/api/v1/admin/access-requests/decided', 'businessAdmin')
 export type DecisionResult = { requestId: string; status: AccessRequestStatus; grantExpiresAt: string | null }
-export const decideRequest = (requestId: string, decision: 'approve' | 'decline') =>
-  roleApi<DecisionResult>('/api/v1/admin/access-requests/' + encodeURIComponent(requestId) + '/' + decision, 'businessAdmin', { method: 'POST' })
+/**
+ * Task 0114: a decline sends its reason as {reason}. Today's server takes none and stores none (open question Q-11);
+ * it ignores the body.
+ */
+export const decideRequest = (requestId: string, decision: 'approve' | 'decline', reason?: string) =>
+  roleApi<DecisionResult>('/api/v1/admin/access-requests/' + encodeURIComponent(requestId) + '/' + decision, 'businessAdmin', decision === 'decline' && reason !== undefined ? { method: 'POST', body: JSON.stringify({ reason }) } : { method: 'POST' })
 /** outcome: APPROVED, DECLINED, REFUSED (with its code and message) or FAILED. */
 export type BulkItem = { requestId: string; outcome: 'APPROVED' | 'DECLINED' | 'REFUSED' | 'FAILED'; code: string | null; message: string | null }
 export type BulkResult = { results: BulkItem[]; decided: number; notDecided: number }
-/** At most this many at once (the server's limit). Whole-record requests are never sent this way. */
-export const BULK_MAX = 100
-export const decideMany = (decision: 'APPROVE' | 'DECLINE', requestIds: string[]) =>
-  roleApi<BulkResult>('/api/v1/admin/access-requests/decisions', 'businessAdmin', { method: 'POST', body: JSON.stringify({ decision, requestIds }) })
+/** Task 0114: a bulk decline carries its reason (ignored by today's server, Q-11). */
+export const decideMany = (decision: 'APPROVE' | 'DECLINE', requestIds: string[], reason?: string) =>
+  roleApi<BulkResult>('/api/v1/admin/access-requests/decisions', 'businessAdmin', { method: 'POST', body: JSON.stringify(decision === 'DECLINE' && reason !== undefined ? { decision, requestIds, reason } : { decision, requestIds }) })
 
 /** A document as the Business admin sees it for a hold: never a title, file name or content. documentId: support only. */
 export type HoldDocument = { documentId: string; primaryIdentifier: string | null; primaryIdentifierLabel: string | null; sensitivityLevel: SensitivityLevel | null; receivedAt: string | null; pageCount: number | null; onHold: boolean; activeHoldId: string | null }
@@ -521,8 +527,15 @@ export type IncidentReleaseRequest = { requestId: string; incidentId: string; in
 export type IncidentReleaseRequestPage = { items: IncidentReleaseRequest[]; next: string | null; total: number }
 export const incidentReleaseRequests = (after?: string | null) => roleApi<IncidentReleaseRequestPage>('/api/v1/admin/quarantine-releases' + (after ? '?after=' + encodeURIComponent(after) : ''), 'businessAdmin')
 /** One at a time: there is no bulk decision for these. */
-export const decideIncidentRelease = (requestId: string, decision: 'approve' | 'decline') =>
-  roleApi<IncidentReleaseRequest>('/api/v1/admin/quarantine-releases/' + encodeURIComponent(requestId) + '/' + decision, 'businessAdmin', { method: 'POST' })
+export const decideIncidentRelease = (requestId: string, decision: 'approve' | 'decline', reason?: string) =>
+  roleApi<IncidentReleaseRequest>('/api/v1/admin/quarantine-releases/' + encodeURIComponent(requestId) + '/' + decision, 'businessAdmin', decision === 'decline' && reason !== undefined ? { method: 'POST', body: JSON.stringify({ reason }) } : { method: 'POST' })
+/** Task 0114: a document a waiting release covers, as the decision panel lists it: never a title, file name, document ID or content. */
+export type ReleaseDocument = { primaryIdentifierLabel: string | null; primaryIdentifier: string | null; level: SensitivityLevel | null; receivedAt: string | null; pageCount: number | null; inForce: boolean }
+/** A page of 50; hiddenCount: documents of levels the approver can't open, only counted. */
+export type ReleaseDocuments = { documents: ReleaseDocument[]; hiddenCount: number; next: string | null }
+/** Only while a release of the incident waits (else SDV-QUA-010); approvers only (else SDV-APR-005). */
+export const releaseDocuments = (incidentId: string, after?: string | null) =>
+  roleApi<ReleaseDocuments>('/api/v1/admin/quarantine-releases/incidents/' + encodeURIComponent(incidentId) + '/documents' + (after ? '?after=' + encodeURIComponent(after) : ''), 'businessAdmin')
 
 // ---- Task 0050: the sealed audit report (Business admin and IT admin) ----
 
@@ -561,6 +574,6 @@ export const addBusinessRecipient = (role: string, userId: string, email: string
 export const removeBusinessRecipient = (recipientId: string) => roleApi<void>(ntfPath + '/business/recipients/' + encodeURIComponent(recipientId), 'businessAdmin', { method: 'DELETE' })
 
 // Task 0082: the page of an Approve or Decline link; the token goes in the body, never in an address.
-type LinkAnswer = import('./approvalLinkWords').LinkView & { request: PendingRequest | null }
+type LinkAnswer = import('./forYouRules').LinkView & { request: PendingRequest | null }
 export const approvalLinkOpen = (token: string) => roleApi<LinkAnswer>('/api/v1/approval-links/open', 'businessAdmin', { method: 'POST', body: JSON.stringify({ token }) })
 export const approvalLinkDecide = (token: string) => roleApi<LinkAnswer>('/api/v1/approval-links/decide', 'businessAdmin', { method: 'POST', body: JSON.stringify({ token }) })

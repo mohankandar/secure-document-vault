@@ -3,7 +3,9 @@ import { routeFromPath } from './store'
 
 describe('a link’s path becomes the route (task 0081)', () => {
   it('takes a known area with its tab, or the area’s first tab', () => {
-    expect(routeFromPath('/governance/approvals')).toEqual({ area: 'governance', tab: 'approvals' })
+    // Task 0114: Approvals moved to For you; the server's "Approval waiting" links still name /governance/approvals.
+    expect(routeFromPath('/governance/approvals')).toEqual({ area: 'foryou', tab: 'inbox' })
+    expect(routeFromPath('/foryou')).toEqual({ area: 'foryou', tab: 'inbox' })
     expect(routeFromPath('/governance/notifications/')).toEqual({ area: 'governance', tab: 'notifications' })
     expect(routeFromPath('/tenant/notifications')).toEqual({ area: 'tenant', tab: 'notifications' })
     expect(routeFromPath('/governance')).toEqual({ area: 'governance', tab: 'access' })

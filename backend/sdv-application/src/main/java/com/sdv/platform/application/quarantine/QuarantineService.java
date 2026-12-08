@@ -758,6 +758,36 @@ public class QuarantineService {
     }
 
     /**
+     * Task 0114: the documents a waiting release request covers, as the For you decision panel lists them: a page of
+     * {@link #LIST_PAGE} in the review list's order, each by its record's primary identifier, level, received date and
+     * page count; never a title, file name, document ID or content. Only while a release of this incident waits, so it
+     * reads nothing beyond the request being decided. The approver (APPROVE_SENSITIVE_ACCESS) reviews no quarantine, so
+     * the rule is the one of opening: only documents of a level their clearance opens are listed, as their level is now;
+     * the others are counted ({@code hiddenCount}), never listed. Like the exposure report on screen, not audited.
+     */
+    public ReleaseDocuments releaseDocuments(Actor approver, String incidentReference, String after) {
+        UUID incidentId = parse(incidentReference, SdvErrorCode.QUA_007, NO_INCIDENT);
+        PageKey from = pageKey(after);
+        quarantine.findPendingRequest(approver.tenantId(), incidentId)
+                .orElseThrow(() -> new CodedRefusal.NotFound(SdvErrorCode.QUA_010, NO_REQUEST));
+        Clearance c = approver.clearance();
+        Actor actor = new Actor(approver.tenantId(), approver.actorId(), approver.displayName(),
+                new Clearance(c.confidential(), c.highlyConfidential(), c.roles(), true), approver.correlationId());
+        Page page = page(actor, incidentId, from, LIST_PAGE);
+        List<ReleaseDocument> documents = page.rows().stream().map(v -> {
+            DocumentFacts d = v.row().document();
+            return new ReleaseDocument(d.primaryIdentifierLabel(), d.primaryIdentifier(), v.level(), d.receivedAt(),
+                    d.pageCount(), v.row().inForce());
+        }).toList();
+        return new ReleaseDocuments(documents, narrow(hidden(actor, counts(actor.tenantId(), incidentId))), page.next());
+    }
+
+    public record ReleaseDocuments(List<ReleaseDocument> documents, int hiddenCount, String next) { }
+
+    public record ReleaseDocument(String primaryIdentifierLabel, String primaryIdentifier, SensitivityLevel level,
+                                  Instant receivedAt, Integer pageCount, boolean inForce) { }
+
+    /**
      * One request decided by a Business Admin who didn't make it; never in bulk. Task 0052: approving starts the whole
      * release, which runs in batches in the background ({@link #release}); the first batch is released at once, so a
      * small incident is released when this returns. The incident, and its filter's blocking, ends only when every

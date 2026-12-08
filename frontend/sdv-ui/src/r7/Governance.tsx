@@ -6,12 +6,10 @@ import { ActionError, LoadErrorCard, toFailure, type Failure } from './CardError
 import { Badge, Banner, Callout, GroupTabs, PageHead, Panel, Switch, Tabs, groupFor, type AreaGroup } from './ui'
 import { getRolePolicy, saveRolePolicy, type RolePolicy } from './liveApi'
 import { SearchFields } from './SearchFields'
-import { Approvals, waitingWithReleases, type WaitingSummary } from './Approvals'
 import { LegalHolds } from './LegalHolds'
 import { Restrictions } from './Restrictions'
 import { Licence } from './Licence'
 import { NotificationsBusiness } from './NotificationsBusiness'
-import { incidentReleaseRequests, pendingRequests } from './liveApi'
 import { Reports } from './Reports'
 import { AuditReports } from './AuditReports'
 
@@ -47,22 +45,11 @@ const LEDE: Record<string, string> = {
 }
 
 export function Governance() {
-  const { route, can } = useStore()
+  const { route } = useStore()
   const tab = AREA_TABS.governance.find((t) => t.id === route.tab)!
-  // Task 0030: the requests waiting, on the Approvals tab from every tab of the area. Every Business admin of the
-  // tenant sees the same list; the Approvals screen reports its own count when it changes.
-  const approver = can('APPROVE_SENSITIVE_ACCESS')
-  const [waiting, setWaiting] = useState<WaitingSummary | null>(null)
-  useEffect(() => {
-    if (!approver || route.tab === 'approvals') return
-    let active = true
-    Promise.all([pendingRequests(), incidentReleaseRequests().catch(() => null)]).then(([l, r]) => { if (active) setWaiting(waitingWithReleases(l, r)) }).catch(() => { if (active) setWaiting(null) })
-    return () => { active = false }
-  }, [approver, route.tab])
-  const counts: Record<string, { count: number; label: string }> = waiting && waiting.count > 0 ? { approvals: { count: waiting.count, label: `${waiting.count} waiting` } } : {}
-  const sub = route.tab === 'approvals' && waiting ? (waiting.count === 0 ? 'Nothing waiting' : `${waiting.count} waiting${waiting.oldest ? ` · oldest ${waiting.oldest}` : ''}`) : undefined
+  // Task 0114 (SPEC §9): Approvals and their count moved to For you.
   return (
-    <AreaFrame crumbs={['Business administration', tab.label]} title={tab.label} lede={route.tab === 'approvals' ? undefined : LEDE[route.tab]} counts={counts} sub={sub}>
+    <AreaFrame crumbs={['Business administration', tab.label]} title={tab.label} lede={LEDE[route.tab]}>
       {route.tab === 'access' && <PeopleTab />}
       {route.tab === 'roles' && <RolesTab />}
       {route.tab === 'retention' && <KeepingDocuments />}
@@ -70,7 +57,6 @@ export function Governance() {
       {route.tab === 'restrictions' && <Restrictions />}
       {route.tab === 'licence' && <Licence role="businessAdmin" />}
       {route.tab === 'metadata' && <SearchFields />}
-      {route.tab === 'approvals' && <Approvals onWaiting={setWaiting} />}
       {route.tab === 'notifications' && <NotificationsBusiness />}
       {route.tab === 'reports' && <Reports />}
       {route.tab === 'audit-report' && <AuditReports />}

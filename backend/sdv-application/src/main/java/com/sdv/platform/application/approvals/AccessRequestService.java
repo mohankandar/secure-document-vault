@@ -419,11 +419,13 @@ public class AccessRequestService {
                         f.documentId(), f.sourceId(), f.submissionId(), f.ownLevel())).toList());
         Map<String, List<AvailableDocumentSnapshot>> recordDocuments = new HashMap<>();
 
+        Map<String, RequesterHistory> histories = requesterHistories(tenantId, rows);
         List<PendingRequestView> views = new ArrayList<>();
         for (AccessRequest r : rows) {
-            views.add(r.kind().scope() == AccessRequestKind.Scope.DOCUMENT
+            PendingRequestView v = r.kind().scope() == AccessRequestKind.Scope.DOCUMENT
                     ? documentView(tenantId, r, facts.get(r.documentId()), levels.get(r.documentId()), recordDocuments)
-                    : recordView(tenantId, r, recordDocuments));
+                    : recordView(tenantId, r, recordDocuments);
+            views.add(v.withHistory(histories.getOrDefault(r.requestedBy(), RequesterHistory.NONE)));
         }
         Map<String, List<PendingRequestView>> grouped = new LinkedHashMap<>();
         Map<String, String> labels = new HashMap<>();
@@ -436,8 +438,28 @@ public class AccessRequestService {
                 .map(e -> new PendingGroup(e.getKey().isEmpty() ? null : e.getKey(), labels.get(e.getKey()),
                         List.copyOf(e.getValue())))
                 .toList();
-        // Task 0031 (0.3): the tenant's own window, so the screen's expiry note is never a guess.
-        return new PendingList(groups, views.size(), settings.pendingWindow(tenantId).toDays());
+        // Task 0031 (0.3): the tenant's own window, so the screen's expiry note is never a guess. Task 0114: and the
+        // grant window, so "If you approve: …" says until when a print or download may be used.
+        return new PendingList(groups, views.size(), settings.pendingWindow(tenantId).toDays(),
+                settings.grantWindow(tenantId).toHours());
+    }
+
+    /** How far back a requester's history looks in the decision panel (task 0114). */
+    static final java.time.Duration HISTORY_WINDOW = java.time.Duration.ofDays(30);
+
+    /**
+     * Task 0114: for each requester in the list, their requests of the last {@link #HISTORY_WINDOW} by status, in one
+     * read (index idx_access_requests_requester). Counts only: never which documents or why.
+     */
+    private Map<String, RequesterHistory> requesterHistories(UUID tenantId, List<AccessRequest> rows) {
+        List<String> who = rows.stream().map(AccessRequest::requestedBy).filter(Objects::nonNull).distinct().toList();
+        if (who.isEmpty()) return Map.of();
+        Map<String, RequesterHistory> out = new HashMap<>();
+        for (AccessRequestRepository.RequesterCount c : requests.countByRequesterSince(tenantId, who,
+                clock.instant().minus(HISTORY_WINDOW))) {
+            out.merge(c.requestedBy(), RequesterHistory.of(c.status(), c.count()), RequesterHistory::plus);
+        }
+        return out;
     }
 
     /** How far back "Decided recently" looks, and the most it lists. */
@@ -918,12 +940,19 @@ public class AccessRequestService {
             SensitivityLevel ownLevel,
             SensitivityLevel recordLevel,
             SensitivityLevel levelAfter,
-            Boolean accessUnchanged) {
+            Boolean accessUnchanged,
+            RequesterHistory requesterLast30Days) {
+        PendingRequestView withHistory(RequesterHistory history) {
+            return new PendingRequestView(requestId, kind, scope, primaryIdentifier, primaryIdentifierLabel, receivedAt,
+                    pageCount, documentCount, position, level, requestedLevel, requester, reason, requestedAt, documentId,
+                    ownLevel, recordLevel, levelAfter, accessUnchanged, history);
+        }
+
         static PendingRequestView of(AccessRequest r, String identifier, String label, Instant receivedAt, Integer pages,
                                      Integer documentCount, Position position, SensitivityLevel level, Levels levels) {
             return new PendingRequestView(r.requestId(), r.kind(), r.kind().scope(), identifier, label, receivedAt, pages,
                     documentCount, position, level, r.requestedLevel(), r.requesterShown(), r.reason(), r.requestedAt(),
-                    r.documentId(), levels.own(), levels.record(), levels.after(), levels.accessUnchanged());
+                    r.documentId(), levels.own(), levels.record(), levels.after(), levels.accessUnchanged(), null);
         }
     }
 
@@ -942,8 +971,32 @@ public class AccessRequestService {
 
     public record PendingGroup(String primaryIdentifier, String primaryIdentifierLabel, List<PendingRequestView> requests) { }
 
-    /** pendingExpiryDays (task 0031, 0.3): how long a request may wait undecided in this tenant. */
-    public record PendingList(List<PendingGroup> groups, int requestCount, long pendingExpiryDays) { }
+    /**
+     * pendingExpiryDays (task 0031, 0.3): how long a request may wait undecided in this tenant. grantHours (task 0114):
+     * how long an approved print or download may be used.
+     */
+    public record PendingList(List<PendingGroup> groups, int requestCount, long pendingExpiryDays, long grantHours) { }
+
+    /**
+     * Task 0114: one requester's requests of the last 30 days, the waiting one included. asked counts them all;
+     * approved counts approved and used ones; declined and expired the rest that ended so. Counts only.
+     */
+    public record RequesterHistory(int asked, int approved, int declined, int expired) {
+        static final RequesterHistory NONE = new RequesterHistory(0, 0, 0, 0);
+
+        static RequesterHistory of(AccessRequestStatus status, int count) {
+            return switch (status) {
+                case APPROVED, USED -> new RequesterHistory(count, count, 0, 0);
+                case DECLINED -> new RequesterHistory(count, 0, count, 0);
+                case EXPIRED -> new RequesterHistory(count, 0, 0, count);
+                case PENDING -> new RequesterHistory(count, 0, 0, 0);
+            };
+        }
+
+        RequesterHistory plus(RequesterHistory o) {
+            return new RequesterHistory(asked + o.asked, approved + o.approved, declined + o.declined, expired + o.expired);
+        }
+    }
 
     /**
      * Task 0031 (0.2): one decision as "Decided recently" shows it. decidedBy is the deciding Business Admin's name,

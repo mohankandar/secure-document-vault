@@ -194,6 +194,19 @@ class AccessRequestPostgresTest {
                 Clearance.ALL, DocumentAccessGuard.Attempt.DOWNLOAD, "rs-1", "c",
                 com.sdv.platform.application.access.SensitiveAccessGrants.Use.USE)), "an ended grant is gone");
 
+        // Task 0114: the decision panel's counts, by person and status, in this tenant only and from "since" on (its
+        // own requester, so rows other methods leave in this tenant don't count).
+        String counted = "rs-0114-" + UUID.randomUUID();
+        UUID declined = ask(T1, counted, H, "DOWNLOAD");
+        approvals.decide(T1, "ba-1", "Bea Admin", declined.toString(), AccessRequestService.Decision.DECLINE, "c");
+        UUID stillWaiting = ask(T1, counted, H2, "PRINT");
+        assertEquals(java.util.Set.of(new com.sdv.platform.application.port.AccessRequestRepository.RequesterCount(counted, AccessRequestStatus.DECLINED, 1),
+                new com.sdv.platform.application.port.AccessRequestRepository.RequesterCount(counted, AccessRequestStatus.PENDING, 1)),
+                java.util.Set.copyOf(requests.countByRequesterSince(T1, List.of(counted, "rs-nobody-0114"), Instant.EPOCH)));
+        assertEquals(List.of(), requests.countByRequesterSince(T2, List.of(counted), Instant.EPOCH), "another tenant");
+        assertEquals(List.of(), requests.countByRequesterSince(T1, List.of(counted), clock.instant().plus(Duration.ofDays(1))), "since");
+        approvals.decide(T1, "ba-1", "Bea Admin", stillWaiting.toString(), AccessRequestService.Decision.DECLINE, "c");
+
         // Two uses at the same moment: exactly one gets the grant.
         UUID race = ask(T1, "rs-1", H2, "PRINT");
         approvals.decide(T1, "ba-1", null, race.toString(), AccessRequestService.Decision.APPROVE, "c");

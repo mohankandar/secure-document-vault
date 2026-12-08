@@ -24,11 +24,14 @@ request, decision, refusal, use and expiry is audited; the free-text reason stay
 
 Screens (frontend `frontend/sdv-ui/src/r7`):
 
-- `Approvals.tsx`: **Governance › Approvals** (`Governance.tsx`): waiting requests grouped by the record's primary
-  identifier, filters by kind and requester, bulk decisions, review dialog for requests decided on their own, "Decided
-  recently" drawer. It also lists quarantine incident release requests (quarantine map).
-- `ApprovalLink.tsx` with `approvalLinkWords.ts`: the request of an e-mail link, shown at the top of Approvals. `entry.tsx`
-  calls `adoptLinkPath` before sign-in so the token moves from the address into session storage.
+- `ForYou.tsx` (task 0114): area **For you** (`#/foryou/inbox`; `#/governance/approvals` opens it): tiles by kind,
+  the "Needs you" line, folding groups Needs you / Updates / Decided recently, bulk ticks with the bottom bar
+  (`Decisions.decideTicked`), the decline dialog (reason 3–500, sent as `{reason}`; the server keeps none yet, Q-11)
+  and the e-mail link's request (`LinkNotice`). It also lists quarantine incident release requests (quarantine map).
+- `ForYouPanel.tsx`: the decision panel (`DecisionPanel`: "If you approve", the requester's last 30 days, also waiting
+  on this contract, a release's documents). Rules and words in `forYouRules.ts` (`decidedAlone`, `tickable`,
+  `linkTokenFromPath`, `adoptLinkPath`, `linkWords`, `BULK_MAX`). `entry.tsx` calls `adoptLinkPath` before sign-in so
+  the token moves from the address into session storage.
 - The requester's side (Request popover, Requests tab) is in `Sensitivity.tsx` and `Viewer.tsx` (sensitivity map).
 
 ## Functions
@@ -40,10 +43,10 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 | Redaction of a held document is stored for approval, with its regions and the document version | `AccessRequestService` › `requestHeldRedaction`; `JdbcAccessRequestRepository` › `insertHeldRedaction` | `POST /api/v1/business/documents/{documentId}/redactions` (202) | `access_requests`, `held_redactions` (`WAITING`) | `ACCESS_REQUEST_CREATED` |
 | Business Admin asks to release a legal hold (one waiting request per hold) | `AccessRequestService` › `requestHoldRelease`, `holdReleasesWaiting`; `HoldReleases` (implemented by `LegalHoldService`) | legal holds endpoints (`LegalHoldController`, legal holds map) | `access_requests` (`hold_id`), `legal_holds` | `ACCESS_REQUEST_CREATED` |
 | The requester's own requests, newest first (at most 100), named by sending system and primary identifier | `AccessRequestService` › `mine` | `GET /api/v1/business/access-requests` (`AccessRequestController`) | `access_requests`, `documents`, `submissions` | `ACCESS_REQUEST_EXPIRED` for any it expires |
-| Waiting requests, oldest first, grouped by primary identifier (at most 500), with level notes, "Document 2 of 6", the tenant's expiry days | `AccessRequestService` › `pending`, `documentView`, `recordView`, `position`; `UI/Approvals.tsx` | `GET /api/v1/admin/access-requests?kind=&requester=` (`ApprovalsController`) | `access_requests`, `documents`, `submissions`, `record_sensitivity_levels` | `ACCESS_REQUEST_EXPIRED` for any it expires |
-| Decisions of the last 30 days by every Business Admin (at most 50), never the reason or the requester | `AccessRequestService` › `decidedRecently`; `Approvals.tsx` drawer | `GET /api/v1/admin/access-requests/decided` | `access_requests` | none |
-| Approve or decline one request | `AccessRequestService` › `decide`, `decideOne`; `Approvals.tsx` › `decideOne` | `POST /api/v1/admin/access-requests/{requestId}/approve`, `POST .../{requestId}/decline` | `access_requests` | `ACCESS_REQUEST_APPROVED` / `ACCESS_REQUEST_DECLINED`; `ACCESS_REQUEST_DECISION_REFUSED` (DENIED) on refusal |
-| Approve or decline up to 100 at once; each is decided and audited on its own | `AccessRequestService` › `decideMany`; `Approvals.tsx` › `decideAll` (splits into calls of `BULK_MAX`) | `POST /api/v1/admin/access-requests/decisions` with `{decision, requestIds}` | `access_requests` | as above, per request |
+| Waiting requests, oldest first, grouped by primary identifier (at most 500), with level notes, "Document 2 of 6", the tenant's expiry days and grant hours (task 0114), and each requester's requests of the last 30 days by status (task 0114; counts only, one grouped read on `idx_access_requests_requester`) | `AccessRequestService` › `pending`, `documentView`, `recordView`, `position`, `requesterHistories`; `JdbcAccessRequestRepository` › `countByRequesterSince`; `UI/ForYou.tsx`, `ForYouPanel.tsx` | `GET /api/v1/admin/access-requests?kind=&requester=` (`ApprovalsController`) | `access_requests`, `documents`, `submissions`, `record_sensitivity_levels` | `ACCESS_REQUEST_EXPIRED` for any it expires |
+| Decisions of the last 30 days by every Business Admin (at most 50), never the reason or the requester | `AccessRequestService` › `decidedRecently`; `ForYou.tsx` (Decided recently group) | `GET /api/v1/admin/access-requests/decided` | `access_requests` | none |
+| Approve or decline one request | `AccessRequestService` › `decide`, `decideOne`; `ForYou.tsx` › `Decisions.decide` | `POST /api/v1/admin/access-requests/{requestId}/approve`, `POST .../{requestId}/decline` | `access_requests` | `ACCESS_REQUEST_APPROVED` / `ACCESS_REQUEST_DECLINED`; `ACCESS_REQUEST_DECISION_REFUSED` (DENIED) on refusal |
+| Approve or decline up to 100 at once; each is decided and audited on its own | `AccessRequestService` › `decideMany`; `ForYou.tsx` › `Decisions.decideTicked` (at most `BULK_MAX` ticked) | `POST /api/v1/admin/access-requests/decisions` with `{decision, requestIds}` | `access_requests` | as above, per request |
 | Approved print/download becomes a grant for one use within the grant window | `decideOne` (`PRINT`, `DOWNLOAD`) | (approve endpoint) | `access_requests.expires_at` = approval + grant hours | `ACCESS_REQUEST_APPROVED` (with `grantExpiresAt`) |
 | Approved lowering is applied at once and written to the level history | `AccessRequestService` › `lowerDocument`, `lowerRecord` | (approve endpoint) | `documents.sensitivity_level`, `record_sensitivity_levels`, `sensitivity_level_changes` | `DOCUMENT_SENSITIVITY_LOWERED` / `RECORD_SENSITIVITY_LOWERED` |
 | Approved held redaction is marked for the background job | `decideOne` (`REDACT_HELD`); `JdbcAccessRequestRepository` › `approveHeldRedaction`; job in `CorrectiveRedactionService.applyApproved` | (approve endpoint) | `held_redactions` (`APPROVED`) | `ACCESS_REQUEST_APPROVED` |
@@ -55,9 +58,9 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 | Tell people: approvers that a request waits, the requester the outcome; identifier only when the level is known and not Highly Confidential | `AccessRequestService` › `tell` → `NotificationPort` | none | none | (notifications map) |
 | Send one-click Approve/Decline links instead of the plain message, for `PRINT`, `DOWNLOAD`, `LOWER_LEVEL` only, and not when the requester is on the Business Admin list | `APP/port/ApprovalLinkPort.java` › `offer`; implemented by `WEB/notifications/VeroApprovalLinks.java` (notifications map) | none | `access_requests.link_request_id` | none |
 | Close the link's request when Vero decides (after commit) | `ApprovalLinkPort` › `decided`; `VeroApprovalLinks.decided` | none | `access_requests.link_request_id` | (platform-core's link audit) |
-| Open a link: show what it is for, decide nothing | `WEB/notifications/ApprovalLinkController.java` › `open`; `UI/ApprovalLink.tsx`, `approvalLinkWords.ts` | `POST /api/v1/approval-links/open` with `{token}` | `access_requests` | `APPROVAL_LINK_USED` on refusal (`LinkAudit`) |
+| Open a link: show what it is for, decide nothing | `WEB/notifications/ApprovalLinkController.java` › `open`; `UI/ForYou.tsx` (`LinkNotice`), `forYouRules.ts` | `POST /api/v1/approval-links/open` with `{token}` | `access_requests` | `APPROVAL_LINK_USED` on refusal (`LinkAudit`) |
 | Confirm a link: Vero decides through `AccessRequestService.decide` with all its checks | `ApprovalLinkController` › `decide` | `POST /api/v1/approval-links/decide` with `{token}` | `access_requests` | `ACCESS_REQUEST_APPROVED` / `DECLINED`; `APPROVAL_LINK_USED` |
-| Keep a link's token out of addresses: path `/approvals/link/<token>` becomes `#/governance/approvals`, token held in session storage until used | `approvalLinkWords.ts` › `linkTokenFromPath`, `adoptLinkPath`, `linkWords` | none | none | none |
+| Keep a link's token out of addresses: path `/approvals/link/<token>` becomes `#/foryou/inbox`, token held in session storage until used | `forYouRules.ts` › `linkTokenFromPath`, `adoptLinkPath`, `linkWords` | none | none | none |
 
 ## Rules and limits
 
@@ -88,9 +91,9 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 | Approval link: links switched off, or the entity not set up in identity | `SDV-NTF-007` (409) | `ApprovalLinkController.look` |
 | Approval link of another entity | `SDV-NTF-008` (409) | `ApprovalLinkController.look` |
 | Approval link: permission checked before anything about the request is shown; refusals named by platform-core's `ApprovalRefusal` (for example `LINK_INVALID`, `NOT_AN_APPROVER`) and audited without the token | none | `ApprovalLinkController.look`, `refused`, `notYours` |
-| Link token shape: base64url, one dot, 8 to 400 and 8 to 200 characters | none | `approvalLinkWords.ts` › `linkTokenFromPath` |
+| Link token shape: base64url, one dot, 8 to 400 and 8 to 200 characters | none | `forYouRules.ts` › `linkTokenFromPath` |
 | Settings: whole numbers in range; per-tenant entries `tenant id=number`, no tenant twice; else Vero does not start | `SDV-SYS-008` | `ApprovalSettings` |
-| UI: whole-record, held-redaction and hold-release rows can't be ticked; a reason 3 to 500 characters before sending | none | `Approvals.tsx` › `alone`; `Sensitivity.tsx` › `RequestPopover` |
+| UI: whole-record, held-redaction and hold-release rows can't be ticked; a reason 3 to 500 characters before sending | none | `forYouRules.ts` › `decidedAlone`, `tickable`; `Sensitivity.tsx` › `RequestPopover` |
 
 ## Settings
 
@@ -110,7 +113,7 @@ Backend: `AccessRequestApprovalsTest`, `AccessRequestPostgresTest`, `ApprovalsCo
 `DownloadGrantFirstByteTest`, `LegalHoldServiceTest`, `LegalHoldPostgresTest`, `LegalHoldControllerTest`,
 `ApprovalLinkControllerTest`, `ApprovalLinksTest`, `MailSinkTest`, `StartupCodesTest`; fixture `ApprovalsFixture`.
 
-Frontend: `approvalLinkWords.test.ts`.
+Frontend: `forYouRules.test.ts`, `forYouPieces.test.tsx`.
 
 ## Source files
 
@@ -125,9 +128,9 @@ Frontend: `approvalLinkWords.test.ts`.
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/ApprovalLinkPort.java`
 `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/approvals/JdbcAccessRequestRepository.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/ApprovalsController.java`
-`frontend/sdv-ui/src/r7/Approvals.tsx`
-`frontend/sdv-ui/src/r7/ApprovalLink.tsx`
-`frontend/sdv-ui/src/r7/approvalLinkWords.ts`
+`frontend/sdv-ui/src/r7/ForYou.tsx`
+`frontend/sdv-ui/src/r7/ForYouPanel.tsx`
+`frontend/sdv-ui/src/r7/forYouRules.ts`
 
 Read for endpoints and links only (owned by the notifications and API maps):
 `backend/sdv-web/src/main/java/com/sdv/platform/web/business/AccessRequestController.java`,
@@ -139,10 +142,9 @@ Read for endpoints and links only (owned by the notifications and API maps):
 | File:line | Kind | One sentence |
 |---|---|---|
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/AccessRequestService.java:165` | fixed | **Fixed in task 0107 item 5:** these three now run `expireDue` first. Was: `requestPrintOrDownload`, `requestLowerDocument` (198) and `requestLowerRecord` (212) didn't run `expireDue` first, so an expired request still marked `PENDING` blocks a new identical one with `SDV-APR-004` until someone opens a list (the viewer's `mine` call usually sweeps it first). |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/SensitiveAccessGrantStore.java:105` | doc-code gap | Expiry only happens when someone reads or decides (no background job), and it only writes an audit event; `docs/guides/business-admin-guide.md:87` and the Approvals footer (`Approvals.tsx:271`) say "the requester is told", but no notification event exists for an expiry. |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/SensitiveAccessGrantStore.java:105` | doc-code gap | Expiry only happens when someone reads or decides (no background job), and it only writes an audit event; `docs/guides/business-admin-guide.md:87` says "the requester is told", but no notification event exists for an expiry. |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/approvals/JdbcAccessRequestRepository.java:110` | unused | A `held_redactions` row starts `WAITING` and is never changed when its request is declined or expires, so such rows stay `WAITING` for good. |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/ApprovalsController.java:27` | doc-code gap | The class comment says "No screen uses these yet (S9a)", but `Approvals.tsx` uses every endpoint. |
+| `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/ApprovalsController.java:27` | doc-code gap | The class comment says "No screen uses these yet (S9a)", but `ForYou.tsx` uses every endpoint. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/VeroNotificationsConfiguration.java:99` | doc-code gap | A link's lifetime uses the global `sdv.approvals.pending-days` (at most 30), not `tenant-pending-days`, so a tenant with a longer wait has links that end before the request does. |
-| `frontend/sdv-ui/src/r7/Approvals.tsx:156` | doc-code gap | The toast says the requester "sees it under Requests the next time they open Vero", but `AccessRequestService.tell` also sends `REQUEST_APPROVED` / `REQUEST_DECLINED` messages. |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/AccessRequestKind.java:3` | doc-code gap | The comment lists only `PRINT`, `DOWNLOAD`, `LOWER_LEVEL`, `LOWER_RECORD_LEVEL`; `REDACT_HELD` and `RELEASE_HOLD` are documented only on their constants. |
 | `backend/sdv-web/src/main/resources/db/changelog/027-access-requests.sql:12` | doc-code gap | The changeset comments describe records by `record_key` / `record_key_sha256`, which changeset 048 replaced with `record_id`; the code follows 048. |

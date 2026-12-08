@@ -2,8 +2,8 @@
 import type { SensitivityLevel } from '../api'
 
 export type RoleId = 'business' | 'steward' | 'restricted' | 'businessAdmin' | 'tenantIt' | 'platform'
-/** Task 0112: Home and Records are one page, the `workspace` area (the old #/home address opens it). */
-export type AreaId = 'workspace' | 'quarantine' | 'governance' | 'tenant' | 'operations' | 'system'
+/** Task 0112: Home and Records are one page, the `workspace` area (the old #/home address opens it). Task 0114: `foryou` is For you. */
+export type AreaId = 'foryou' | 'workspace' | 'quarantine' | 'governance' | 'tenant' | 'operations' | 'system'
 
 export type Capability =
   | 'SEARCH_RECORDS' | 'VIEW_PDF' | 'PERMANENT_REDACTION' | 'DOWNLOAD_CURRENT_PDF' | 'PRINT_DOCUMENT'
@@ -33,10 +33,12 @@ export const KNOWN_CAPABILITIES: readonly Capability[] = [
 export type RoleDef = { id: RoleId; code: string; areas: AreaId[] }
 export const ROLES: RoleDef[] = [
   { id: 'business', code: 'BUSINESS_USER', areas: ['workspace'] },
-  { id: 'steward', code: 'DOCUMENT_STEWARD', areas: ['workspace', 'quarantine'] },
-  { id: 'restricted', code: 'RESTRICTED_STEWARD', areas: ['workspace', 'quarantine'] },
+  // Task 0114 (SPEC §3, §6): For you holds a Steward's updates (their decided requests, corrected documents sent again)
+  // and the Business admin's approvals.
+  { id: 'steward', code: 'DOCUMENT_STEWARD', areas: ['foryou', 'workspace', 'quarantine'] },
+  { id: 'restricted', code: 'RESTRICTED_STEWARD', areas: ['foryou', 'workspace', 'quarantine'] },
   // Task 0112 item 6 (task 0110): the Business admin reads Records (read only) besides Admin.
-  { id: 'businessAdmin', code: 'BUSINESS_ADMIN', areas: ['workspace', 'governance'] },
+  { id: 'businessAdmin', code: 'BUSINESS_ADMIN', areas: ['foryou', 'workspace', 'governance'] },
   { id: 'tenantIt', code: 'IT_ADMIN', areas: ['tenant'] },
   { id: 'platform', code: 'PLATFORM_OPERATIONS_ADMIN', areas: ['operations'] },
 ]
