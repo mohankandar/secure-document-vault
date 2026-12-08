@@ -61,13 +61,3 @@ export function markParts(text: string, needle: string | undefined): { text: str
 }
 
 export type MatchedField = { fieldKey: string; displayLabel: string; value: string }
-
-/**
- * The "Matched …" line under a result's title: the best-ranked matched field that the row doesn't already show
- * (not the number column, not the extra column, not part of the title). Null when every match is visible.
- */
-export function hiddenMatch(matched: MatchedField[] | undefined, shown: { numberLabel: string; extraLabel?: string; title?: string | null }): MatchedField | null {
-  const title = shown.title?.toLocaleLowerCase() ?? ''
-  return (matched ?? []).find((m) => m.displayLabel !== shown.numberLabel && m.displayLabel !== shown.extraLabel
-    && !(title && m.value && title.includes(m.value.toLocaleLowerCase()))) ?? null
-}

@@ -25,7 +25,7 @@ Screens:
 
 - `frontend/sdv-ui/src/r7/Integrations.tsx`: IT › Integrations (shown inside `TenantAdmin.tsx`). List of sending
   systems, one card per system, three-step editor (`SourceEditor`), pause dialog.
-- `frontend/sdv-ui/src/r7/sourceChoice.ts`: no screen of its own; used by `Home.tsx` and `Workspace.tsx` to pick
+- `frontend/sdv-ui/src/r7/sourceChoice.ts`: no screen of its own; used by `Records.tsx` to pick
   which sending system is searched first.
 - Refused intake attempts appear in IT › Problems and in the Daily intake report (operations and reports maps).
 

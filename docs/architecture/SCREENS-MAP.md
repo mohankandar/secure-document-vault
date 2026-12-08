@@ -47,22 +47,21 @@ Roles map to areas in `model.ts` `ROLES`. `Shell.tsx` also checks a capability f
 
 | Area | Roles | Capability checked by `Shell` |
 |---|---|---|
-| `home` | `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` | `SEARCH_RECORDS` |
-| `workspace` | same as home | `SEARCH_RECORDS` |
+| `workspace` (Records) | `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN` (reads only, tasks 0110 and 0112) | `SEARCH_RECORDS` |
 | `quarantine` | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` | `QUARANTINE_DOCUMENTS` |
 | `governance` | `BUSINESS_ADMIN` | any of `CONFIGURE_ROLE_PERMISSIONS`, `CONFIGURE_RETENTION`, `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_BUSINESS_LIMITS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT` |
 | `tenant` (IT) | `IT_ADMIN` | `CONFIGURE_INGESTION_SOURCES` |
 | `operations` | `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES` |
 | `system` | development builds only | none |
 
-If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role".
+If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role". Since task 0112 there is no `home` area: the old `#/home` address opens Records (`store.tsx` `toRoute`), and Records comes first in `AREA_ORDER`, so every role with it (the Business admin too) lands there.
 
 ### Shell, top bar and account menu
 
 - **`Shell.tsx`**
   - The top bar tabs come from the person's areas; since task 0111 the Business admin area is named "Admin" and Platform operations "Operations". The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`) in red (`countTone: 'bad'`).
   - The command palette opens with Cmd or Ctrl+K. Phones get a bottom navigation bar.
-  - `Workspace` stays mounted while hidden, so a search survives a visit to another area.
+  - `Records` stays mounted while hidden (also while an entity is being chosen), so a search survives a visit to another area.
   - `RequestNotices` and `IntakeNotices` (`Notices.tsx`) are always mounted.
   - Loading shows `Loading` from `Mark.tsx`: nothing for 0.3 s, then the mark draws in with "Connecting to Vero…". A session error shows `SessionError`, an `ErrorCard` "Your session didn't start." whose Try again reloads. While an entity is being chosen, `EntityChooser` shows.
 - **`topbar/TopBar.tsx`** is a product-neutral bar: brand (the `mark` prop and the name), tabs (with `count` and `countTone`) and account button. `topbar/topbar.css` styles it to the v2 frame (task 0111): 60 px bar, 44 px tabs, the chosen tab on `--tab-on`, a 300 px ⌘K box, an ink avatar.
@@ -92,6 +91,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
   - formatters: `fmtDate`, `fmtDateTime`, `fmtRel`, `humanize`, `levelWords`
   - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`, `Pager` (Next 50 and First page; task 0108 moved it here from `Restrictions.tsx`)
   - task 0111 (SPEC §4): `SkeletonRows`, `EmptyCard`, `ErrorCard`, `Tiles` and `Tile`, `FoldGroup`, `FilterRow` and `FilterButton`, `GroupTabs`, `CenterCard`
+  - task 0112: `useMediaQuery` (moved from the old `Workspace.tsx`); `FilterButton` `expanded` (a button that opens a small panel: `aria-expanded`, not `aria-pressed`); `Drawer` `full` (a full-height sheet below 900 px, used by All filters)
   - `Drawer` is the overlay panel from the right (480 px, `wide` 720 px) from 900 px up and a bottom sheet below it or with `sheet`; it slides out in 160 ms on × or the scrim (Esc closes at once) and no longer moves the page aside. `Drawer` and `Dialog` keep focus inside (`useFocusInside`) and give it back on close.
 - `r7.css` holds the colour, type and spacing tokens. Since task 0111 they are the v2 tokens of `docs/design/vero-v2/SPEC.md` §2 (`--page`, `--surface`, `--ink`, `--on-ink`, `--muted`, `--line`, `--field`, `--needs`, `--warn-*`, `--ok-*`, `--bad-*`, `--tab-on`, `--kind-*`; light and dark), with the older names pointing at them; 6 px radius, 24 px `--gutter`, the motion values (`--ease-out`, `--press`, `--panel-in` 220 ms, `--panel-out` 160 ms). Motion rules: press scales to .97; hover only on a fine pointer; under reduced motion only opacity moves. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
 - `brand.ts` sets `PRODUCT_NAME = 'Vero'`.
@@ -100,58 +100,40 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 
 ## Business user and stewards
 
-### Home (`Home.tsx`)
+### Records (`Records.tsx`, task 0112)
 
-- **Who:** anyone with `SEARCH_RECORDS`.
-- **Shows:**
-  - quick search (`QuickSearch.tsx` `useQuickSearch`)
-  - Recently viewed
-  - Needs attention: incomplete records from the last 30 days, per source
-  - an "Ask Vero" panel in development builds only
+One page for finding records (it replaced Home and the Records workspace). Route `#/workspace/search`; `#/home` opens it too.
+
+- **Who:** anyone with `SEARCH_RECORDS`. The Business admin reads only (`readOnlyActions.ts` `readsOnly`): the lede says so, and the record panel and viewer show Download, Print and Quarantine greyed with "Ask a Document steward" (`recordMarks.tsx` `GreyedAction`, `aria-disabled`, still focusable).
+- **Start state** (no search yet):
+  - greeting with the first name and a lede (`RecordsStart.tsx`)
+  - one box with a placeholder from the source's identifier fields, "Filters · N" and Search; the filter row under it
+  - Recently viewed (each row opens the record panel; "Open documents" when the record has documents the person can open)
+  - Needs attention: incomplete records from the last 30 days, per source (`ATTENTION_LIMIT` 5); Show all searches Missing documents + Received last 30 days
+- **Filter row** (`RecordsFilters.tsx` `RecordsFilterRow`): Source (popover list, "Your default"), Anywhere, each searchable field with its match word (a lock on sensitive fields) and a small editor, Received, Last updated, Missing documents, "All filters · N", Clear.
+- **All filters** (`AllFilters`): a `Drawer` (`wide full`): Source; each field with its placeholder hint; a date field is one day (the server matches a source date one day at a time); Received and Last updated ranges with quick ranges; Only records with missing documents; Clear and Show results.
+- **Live matches** (`LiveMatches.tsx` `useLiveMatches`, rules in `liveMatchRules.ts`): from 2 characters, `POST /api/v1/business/live-matches` with exactly `{sourceId, text}`, 250 ms after the last key (`LIVE_PAUSE_MS`), earlier requests aborted, answers cached per source and text; up to 5 records (`LIVE_LIMIT`). Rows: a typed date reading, record rows (number, name, matched field, document count, "Open documents →"), the protected hint when nothing matched and only a sensitive field could hold the text, "Or only in one field", "Search everywhere", "Records you opened recently" (from the list already loaded, no call).
+- **Typed dates** (`typedDates.ts` `readTypedDate`): today, yesterday, this month, last N days, since D, D to D, a month, one day (US month/day; Received unless a date field is named). A range on a source date field is shown but not applied; a month name alone is ambiguous, so Enter searches the words.
+- **Results** (`RecordsResults.tsx`): count line ("N records in source · matched in A and B"), Sort (of the page shown; Best match only for an anywhere search), Expand/Hide all documents, the table (rows below 1024 px) with ▸, number, title, up to 3 source fields, Matched, Documents ("N of M received"), Last updated and Record details; the pager. ▸ or a row click shows the record's documents in place as cards; one result shows its documents at once. Keys: ↑ ↓ Home End, Enter = Record details, Space and → ← toggle documents.
+- **Document cards:** first-page picture (Q-9, owner option B) from `GET /api/v1/business/documents/{id}/viewer/first-page` (`liveApi.ts` `firstPagePicture`, a blob shown through an object URL that is revoked when the card goes). Asked for only with `VIEW_PDF`, only for Standard and Confidential documents that are not quarantined (`recordSearchRules.ts` `mayShowPicture`; an unknown level gets none), and only once the card is on screen (`IntersectionObserver`, so Expand all loads no off-screen row). The server audits it as DOCUMENT_PREVIEWED (not an opening). A failed picture keeps the sheet icon. Restricted and temporarily unavailable documents are cards without a picture; "Still expected" is a dashed card.
+- **Record details:** today's record panel (`RecordPanel.tsx` `RecordPanelBody`: identifiers, `RecordLevelBox`, documents with locked and unavailable apart, Details, activity per document) in a `Drawer` (a sheet below 1024 px) with Open documents in its footer.
+- **Helpers:** `recordSearchRules.ts` (applied filters, counts, words, page sort, `mayShowPicture`), `quickSearchRules.ts` (`ANYWHERE_MIN` 2, `ANYWHERE_MAX` 100), `searchRouting.ts` (`FIELD_VALUE_MAX` 512, quick date ranges, `panelHint`), `sourceChoice.ts` (default source, localStorage `vero.records.sourceId`), `recordColumns.ts`, `recordMarks.tsx` (`MatchMark`, `RestrictedLock`, `UnavailableMark`, `GreyedAction`, `LEVEL_WORDS`).
 - **Calls:**
   - `GET /api/v1/business/search-schema`
-  - `GET /api/v1/business/me/recent-records?limit=`
-  - `POST /api/v1/business/search` (incomplete, last 30 days, per source, `pageSize` 5)
-- **Loading:** `Skeleton`.
-- **Empty:** "Records you open will show here." and "Nothing needs attention."
-- **Error:** a `Callout` with "Needs attention is unavailable".
-
-### Records workspace (`Workspace.tsx`)
-
-- **Who:** anyone with `SEARCH_RECORDS`.
-- **Shows:**
-  - a search bar with chips
-  - a Filters panel
-  - the results table with a pager (`SEARCH_PAGE_SIZE` 25)
-  - the record inspector, which is a drawer on narrow screens
-- **The record inspector shows:**
-  - identifiers
-  - `RecordLevelBox`
-  - documents, with locked and unavailable documents shown apart
-  - Details
-  - activity for each document
-- **Helpers:**
-  - `quickSearchRules.ts`: `ANYWHERE_MIN` 2, `ANYWHERE_MAX` 100
-  - `searchRouting.ts`: `FIELD_VALUE_MAX` 512, quick date ranges
-  - `sourceChoice.ts`: default sending system, kept in localStorage `vero.records.sourceId`
-  - `recordColumns.ts`: result columns
-- **Calls:**
-  - search: `GET /api/v1/business/search-schema`, `POST /api/v1/business/search`
-  - record: `GET /api/v1/business/records/{ref}`
-  - recent records: `GET /api/v1/business/me/recent-records`
-  - activity: `GET /api/v1/business/documents/{id}/activity`
-  - Quarantine: `QuarantineDialog` (see Quarantine)
-  - Level: `LevelDialog` with the record scope (see Sensitivity)
-- **Loading:** `Skeleton`.
-- **Empty:**
-  - nothing to search
-  - "Search by …"
-  - "No matching records"
-- **Error:** `LoadErrorCard`.
+  - `POST /api/v1/business/search` (results; Needs attention: incomplete, last 30 days, per source, `pageSize` 5)
+  - `POST /api/v1/business/live-matches`
+  - `GET /api/v1/business/me/recent-records?limit=` (once per visit, and again when Clear brings the start back after a search)
+  - `GET /api/v1/business/records/{ref}` (audited as an opening; Expand all opens each row on the page)
+  - `GET /api/v1/business/documents/{id}/viewer/first-page`
+  - `GET /api/v1/business/documents/{id}/activity`
+  - Quarantine: `QuarantineDialog` (see Quarantine); Level: `LevelDialog` with the record scope (see Sensitivity)
+- **Loading:** `SkeletonRows` (page, search, documents strip), skeletons in Recently viewed and Needs attention.
+- **Empty:** "There’s nothing to search yet." (also as a message under the box on Enter); "No records match" with Remove filters and Open all filters; "Records you open will show here."; "Nothing needs attention."
+- **Error:** `LoadErrorCard` for the page; a `Callout` for Recently viewed or Needs attention; the documents strip says "The documents didn’t load." with Try again; a record that fails to open is a toast.
 
 ### Document viewer (`Viewer.tsx`)
 
-- **Who:** `VIEW_PDF`. Opened from the Workspace and from a quarantine incident.
+- **Who:** `VIEW_PDF`. Opened from Records and from a quarantine incident. Its back button reads "Records" when opened from Records.
 - **Shows:**
   - page canvas, previews and text search
   - DocInfo tabs: Ask (development builds only), Details, Requests (stewards only), Comments, Tags, Activity
@@ -221,7 +203,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
     - list, 50 a page with `Pager`: `GET /api/v1/quarantine/incidents?after=`; the counts say "N+" when more follow
     - one incident: `GET /api/v1/quarantine/incidents/{id}?after=`
   - quarantining:
-    - `QuarantineDialog`, also used by Workspace and Viewer: `POST /api/v1/quarantine/documents`
+    - `QuarantineDialog`, also used by the record panel and Viewer: `POST /api/v1/quarantine/documents`
     - by filter: `POST /api/v1/quarantine/filter/count`, then `POST /api/v1/quarantine/filter`
   - releasing:
     - one document: `POST /api/v1/quarantine/documents/{id}/release`
@@ -546,7 +528,6 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 - `frontend/sdv-ui/src/r7/FieldList.tsx`
 - `frontend/sdv-ui/src/r7/firstStartWords.ts`
 - `frontend/sdv-ui/src/r7/Governance.tsx`
-- `frontend/sdv-ui/src/r7/Home.tsx`
 - `frontend/sdv-ui/src/r7/Integrations.tsx`
 - `frontend/sdv-ui/src/r7/KeepingDocuments.tsx`
 - `frontend/sdv-ui/src/r7/LegalHolds.tsx`
@@ -566,10 +547,20 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 - `frontend/sdv-ui/src/r7/problemWords.ts`
 - `frontend/sdv-ui/src/r7/Quarantine.tsx`
 - `frontend/sdv-ui/src/r7/quarantineWords.ts`
-- `frontend/sdv-ui/src/r7/QuickSearch.tsx`
 - `frontend/sdv-ui/src/r7/quickSearchRules.ts`
 - `frontend/sdv-ui/src/r7/r7.css`
 - `frontend/sdv-ui/src/r7/recordColumns.ts`
+- `frontend/sdv-ui/src/r7/LiveMatches.tsx`
+- `frontend/sdv-ui/src/r7/liveMatchRules.ts`
+- `frontend/sdv-ui/src/r7/readOnlyActions.ts`
+- `frontend/sdv-ui/src/r7/RecordPanel.tsx`
+- `frontend/sdv-ui/src/r7/recordMarks.tsx`
+- `frontend/sdv-ui/src/r7/Records.tsx`
+- `frontend/sdv-ui/src/r7/RecordsFilters.tsx`
+- `frontend/sdv-ui/src/r7/RecordsResults.tsx`
+- `frontend/sdv-ui/src/r7/RecordsStart.tsx`
+- `frontend/sdv-ui/src/r7/recordSearchRules.ts`
+- `frontend/sdv-ui/src/r7/typedDates.ts`
 - `frontend/sdv-ui/src/r7/Reports.tsx`
 - `frontend/sdv-ui/src/r7/Restrictions.tsx`
 - `frontend/sdv-ui/src/r7/restrictionWords.ts`
@@ -589,7 +580,6 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 - `frontend/sdv-ui/src/r7/TenantAdmin.tsx`
 - `frontend/sdv-ui/src/r7/ui.tsx`
 - `frontend/sdv-ui/src/r7/Viewer.tsx`
-- `frontend/sdv-ui/src/r7/Workspace.tsx`
 - `frontend/sdv-ui/src/r7/topbar/AccountMenu.tsx`
 - `frontend/sdv-ui/src/r7/topbar/topbar.css`
 - `frontend/sdv-ui/src/r7/topbar/TopBar.tsx`
@@ -600,11 +590,7 @@ File paths are relative to `frontend/sdv-ui/src/`.
 
 | File:line | Kind | Observation |
 |---|---|---|
-| `r7/Home.tsx:37` | defect | When the search schema fails to load, `attention` stays `null`. Line 151 then shows the `Skeleton` forever and never shows the error. The schema error is also stored as the "Needs attention" error. |
 | `r7/Viewer.tsx:611` | defect | The text `` `The 's level` `` is missing the record word, so it reads "The 's level". |
-| `r7/Workspace.tsx:99` | defect | A failed record load sets the whole results area to the error card, so the results are hidden as well. |
-| `r7/Workspace.tsx:315` | naming | The results heading falls back to `'SDV'`, the old name, rather than `PRODUCT_NAME`. |
-| `r7/Workspace.tsx:7` | duplicate | `record` is imported twice, as `record` and as `record as loadRecord`. |
 | `r7/About.tsx:52` | naming | The Build line falls back to `'SDV'` when the server sends no `productCode`. |
 | `r7/ApprovalLink.tsx:44` | defect | `REDACT_HELD`, `RELEASE_HOLD` and `LOWER_RECORD_LEVEL` requests all read "Lower the level of one document". |
 | `r7/ApprovalLink.tsx:47` | doc-code gap | Shows the server's `message`, against the task 0044 rule that screens never show server text. |

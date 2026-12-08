@@ -18,13 +18,13 @@ const ACCOUNT_BY_ROLE: Record<string, string> = {
   'Local Administrator (IT + Business admin)': 'Account: Ari Lindqvist, Business administrator, IT administrator',
 }
 const AREA_TAB_BY_ROLE: Record<string, string> = {
-  'Business User': 'Home',
-  'Document Steward': 'Home',
-  'Restricted Steward': 'Home',
-  'Business Administrator': 'Admin',
+  'Business User': 'Records',
+  'Document Steward': 'Records',
+  'Restricted Steward': 'Records',
+  'Business Administrator': 'Records', // task 0112: Records comes first (0110 gave Business admin SEARCH_RECORDS)
   'IT Administrator': 'IT',
   'Platform Operations Administrator': 'Operations',
-  'Local Administrator (IT + Business admin)': 'Admin',
+  'Local Administrator (IT + Business admin)': 'Records',
 }
 
 // ---- Task 0040 (owner answers, third round, item 3): the server's answers when a step fails ----
@@ -123,16 +123,15 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 /** An area button; it may carry a count of things needing attention ("Platform operations 2 need attention"). */
 const areaTab = (page: Page, name: string) => page.getByRole('banner').getByRole('navigation', { name: 'Areas' }).getByRole('button', { name: new RegExp(`^${name}( .+)?$`) })
 
-/** Opening the app without an address lands on the person's first area (Home for search roles). */
+/** Opening the app without an address lands on the person's first area (Records for search roles). */
 async function expectLanding(page: Page, area: string) {
   await openApp(page, '/')
   await expect(areaTab(page, area)).toHaveAttribute('aria-current', 'page', { timeout: 15000 })
 }
 
-/** Roles without SEARCH_RECORDS: they land on their own area, have no Home or Records tab, and the Records address shows the access page. */
+/** Roles without SEARCH_RECORDS: they land on their own area, have no Records tab, and the Records address shows the access page. */
 async function expectNoRecordsAccess(page: Page, testInfo: TestInfo, ownArea: string) {
   await expectLanding(page, ownArea)
-  await expect(areaTab(page, 'Home')).toHaveCount(0)
   await expect(areaTab(page, 'Records')).toHaveCount(0)
   const back = await page.evaluate(() => window.location.hash)
   await page.evaluate(() => { window.location.hash = '#/workspace/search' })
@@ -142,6 +141,19 @@ async function expectNoRecordsAccess(page: Page, testInfo: TestInfo, ownArea: st
   await expect(page.getByRole('combobox', { name: 'Search records' })).toBeHidden()
   await capture(page, testInfo, 'records-not-assigned')
   await page.evaluate((h) => { window.location.hash = h }, back)
+}
+
+/**
+ * Task 0112 item 9 (task 0110): a Business admin lands on Records and reads it only: the lede says what they can do;
+ * Download, Print and Quarantine show greyed with "Ask a Document steward" in the viewer. Then goes to their own area.
+ */
+async function expectReadOnlyRecords(page: Page, testInfo: TestInfo, adminArea: string) {
+  await expectLanding(page, 'Records')
+  await expect(page.getByText('You can read Standard and Confidential documents and add notes and tags. Downloads, prints and level changes go to a steward.')).toBeVisible({ timeout: 15000 })
+  await expect(searchBox(page)).toBeVisible()
+  await capture(page, testInfo, 'records-business-admin')
+  await areaTab(page, adminArea).click()
+  await expect(areaTab(page, adminArea)).toHaveAttribute('aria-current', 'page')
 }
 
 /** Business administration (task 0008): People & roles, Roles & permissions save, and a card that fails to load. */
@@ -397,32 +409,32 @@ async function searchFieldsChecks(page: Page, testInfo: TestInfo) {
     await expect(page.getByRole('status').filter({ hasText: 'Record title saved' }).last()).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'search-fields-changed')
 
-    // A business user sees the new order in Filters and the new title on Records, the viewer and Home.
+    // A business user sees the new order in Filters and the new title on Records (results, Recently viewed) and the viewer.
     await selectRole(page, 'Business User')
     await areaTab(page, 'Records').click()
     await waitForBusinessSearchReady(page)
     await page.getByRole('button', { name: /^Filters/ }).click()
     // Task 0035: the panel opens only once the search fields have loaded, and the labels were read at once (report
     // 0033: an empty list, so searchable[0] was undefined). Wait for the panel to list the moved field first.
-    await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible({ timeout: 15000 })
-    const fieldLabel = page.locator('.ws-filter-fields .v-field > span')
+    await expect(page.getByRole('dialog', { name: 'All filters' })).toBeVisible({ timeout: 15000 })
+    const fieldLabel = page.locator('.rc-filter-fields .v-field > span')
     await expect(fieldLabel.first(), 'the Filters panel lists the moved field first').toHaveText(new RegExp(`^${moved.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), { timeout: 15000 })
     const filterLabels = await fieldLabel.allInnerTexts()
     const searchable = order.filter((label) => filterLabels.some((t) => t.startsWith(label)))
     expect(filterLabels.map((t) => searchable.find((label) => t.startsWith(label)))).toEqual(searchable)
     expect(searchable[0]).toBe(moved)
-    await page.locator('.ws-filter-fields input').first().press('Escape')
-    await expect(page.getByRole('dialog', { name: 'Filters' })).toHaveCount(0)
+    await page.locator('.rc-filter-fields input').first().press('Escape')
+    await expect(page.getByRole('dialog', { name: 'All filters' })).toHaveCount(0)
 
     await openViewerFor(page, titleRecord)
     await expect(viewer(page)).toContainText('Patel Ava')
-    await page.getByRole('button', { name: 'Back to results' }).click()
-    const inspector = page.getByRole('complementary', { name: 'Record inspector' }).or(page.getByRole('dialog').filter({ hasText: titleRecord }))
+    await page.getByRole('button', { name: 'Back to records' }).click()
+    const inspector = recordPanel(page).or(page.getByRole('dialog').filter({ hasText: titleRecord }))
     await expect(inspector.getByRole('heading', { name: 'Patel Ava' })).toBeVisible()
     await capture(page, testInfo, 'records-record-title')
     const drawer = page.getByRole('dialog').filter({ hasText: titleRecord })
     if (await drawer.isVisible().catch(() => false)) await drawer.getByRole('button', { name: 'Close', exact: true }).click()
-    await areaTab(page, 'Home').click()
+    await areaTab(page, 'Records').click()
     const recent = page.getByRole('region', { name: 'Recently viewed' }).getByRole('listitem').first()
     await expect(recent).toContainText(titleRecord, { timeout: 15000 })
     await expect(recent).toContainText('Patel Ava')
@@ -1118,11 +1130,15 @@ function missingDemoData(testInfo: TestInfo, what: string): void {
 }
 
 const searchBox = (page: Page) => page.getByRole('combobox', { name: 'Search records' })
-const resultRows = (page: Page) => page.getByRole('grid', { name: 'Records' }).locator('tbody tr')
-const chip = (page: Page, text: RegExp) => page.getByRole('search').locator('.ws-chip').filter({ hasText: text })
+const resultRows = (page: Page) => page.getByRole('grid', { name: 'Records' }).locator('tbody tr:not(.rc-docs-row)')
+/** Task 0112: the record panel (today's record details) is a Drawer dialog on Records. */
+const recordPanel = (page: Page) => page.getByRole('dialog').filter({ has: page.locator('.ws-ids:not(.stacked)') }) // the viewer's own list is .stacked
+/** Task 0112: a filter in use is a filter-row button that is on ("Anywhere: patel", "Member Number: 1234"). */
+const activeFilters = (page: Page) => page.getByRole('group', { name: 'Filters' }).locator('.v-fb.on')
+const chip = (page: Page, text: RegExp) => activeFilters(page).filter({ hasText: text })
 const clearSearch = (page: Page) => page.getByRole('button', { name: 'Clear', exact: true }).click()
 
-const resultsBusy = (page: Page) => page.getByRole('region', { name: 'Search results' }).locator('[aria-busy="true"]')
+const resultsBusy = (page: Page) => page.locator('.rc > [aria-busy="true"], .rc .rc-card > [aria-busy="true"]')
 
 /** Records is ready once the sending systems and their fields have loaded: until then the results show a loading skeleton. */
 async function waitForBusinessSearchReady(page: Page) {
@@ -1157,9 +1173,9 @@ async function expectRows(page: Page, testInfo: TestInfo, what: string): Promise
 /** The demo record with missing documents (created for task 0003: 1 of 2 documents received). */
 const demoIncomplete = process.env.SDV_DEMO_INCOMPLETE ?? '300000000090'
 
-/** Home: landing, greeting, Needs attention and Show all, and a search started on Home that moves to Records. */
+/** Records start (task 0112, was Home): landing, greeting, Needs attention and Show all, and a search from the box. */
 async function homeSteps(page: Page, testInfo: TestInfo) {
-  await expectLanding(page, 'Home')
+  await expectLanding(page, 'Records')
   await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)/ })).toBeVisible()
   const attention = page.getByRole('region', { name: 'Needs attention' })
   const attentionRow = attention.getByRole('button', { name: new RegExp(demoIncomplete) })
@@ -1167,21 +1183,21 @@ async function homeSteps(page: Page, testInfo: TestInfo) {
   await expect(attentionRow).toContainText('Only 1 of 2 documents have arrived. The rest are still coming from Redaction Service.')
   await capture(page, testInfo, 'home')
 
-  const firstListed = ((await attention.locator('.home-attention').first().innerText()).match(/\d{12}/) ?? [''])[0]
+  const firstListed = ((await attention.locator('.rc-attention').first().innerText()).match(/\d{12}/) ?? [''])[0]
   await attention.getByRole('button', { name: /Show all/ }).click()
   await expect(areaTab(page, 'Records')).toHaveAttribute('aria-current', 'page')
-  await expect(chip(page, /^Missing documents$/)).toBeVisible()
-  await expect(chip(page, /^Received /)).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Missing documents' })).toBeChecked()
+  await expect(chip(page, /^Received: /)).toBeVisible()
   await expect(resultRows(page).filter({ hasText: firstListed })).toBeVisible({ timeout: 15000 })
   await expect(resultRows(page).filter({ hasText: firstListed })).toContainText(/\d+ of \d+ received/)
   await capture(page, testInfo, 'records-needs-attention')
 
-  await areaTab(page, 'Home').click()
+  await areaTab(page, 'Records').click()
   await searchBox(page).fill(demoRecord)
   await searchBox(page).press('Enter')
   await expect(areaTab(page, 'Records')).toHaveAttribute('aria-current', 'page')
   // Task 0022: Enter searches every field; the exact contract number comes first.
-  await expect(chip(page, new RegExp(`^Anywhere ${demoRecord}`))).toBeVisible()
+  await expect(chip(page, new RegExp(`^Anywhere: ${demoRecord}`))).toBeVisible()
   await expect(resultRows(page).first()).toContainText(demoRecord, { timeout: 15000 })
   await capture(page, testInfo, 'records-from-home-search')
   await clearSearch(page)
@@ -1192,13 +1208,13 @@ async function recentlyViewedSteps(page: Page, testInfo: TestInfo) {
   // On narrower screens the record drawer is open again after leaving the viewer; close it first.
   const drawer = page.getByRole('dialog').filter({ hasText: demoRecord })
   if (await drawer.isVisible().catch(() => false)) await drawer.getByRole('button', { name: 'Close', exact: true }).click()
-  await areaTab(page, 'Home').click()
+  await areaTab(page, 'Records').click()
   const recent = page.getByRole('region', { name: 'Recently viewed' })
   await expect(recent.getByRole('listitem').first()).toContainText(demoRecord, { timeout: 15000 })
   await capture(page, testInfo, 'home-recently-viewed')
   await recent.getByRole('button', { name: new RegExp(demoRecord) }).first().click()
   await expect(areaTab(page, 'Records')).toHaveAttribute('aria-current', 'page')
-  const panel = page.getByRole('complementary', { name: 'Record inspector' }).or(page.getByRole('dialog').filter({ hasText: demoRecord }))
+  const panel = recordPanel(page).or(page.getByRole('dialog').filter({ hasText: demoRecord }))
   await expect(panel).toBeVisible({ timeout: 15000 })
   await capture(page, testInfo, 'records-from-recently-viewed')
 }
@@ -1217,8 +1233,8 @@ async function openViewerFor(page: Page, contract: string) {
   await searchFor(page, contract)
   const row = resultRows(page).filter({ hasText: contract }).first()
   await expect(row).toBeVisible({ timeout: 15000 })
-  await row.click()
-  const inspector = page.getByRole('complementary', { name: 'Record inspector' }).or(page.getByRole('dialog').filter({ hasText: contract }))
+  await row.getByRole('button', { name: 'Record details' }).click()
+  const inspector = recordPanel(page).or(page.getByRole('dialog').filter({ hasText: contract }))
   await inspector.getByRole('button', { name: /Open documents/ }).click()
   await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
 }
@@ -1309,7 +1325,7 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
 
   // 1. Search by contract number (task 0022): Enter searches every field; the exact contract number comes first.
   await searchFor(page, demoRecord)
-  await expect(chip(page, new RegExp(`^Anywhere ${demoRecord}`))).toBeVisible()
+  await expect(chip(page, new RegExp(`^Anywhere: ${demoRecord}`))).toBeVisible()
   if (!(await expectRows(page, testInfo, `contract ${demoRecord} not found`))) return
   const recordRow = resultRows(page).filter({ hasText: demoRecord }).first()
   await expect(recordRow).toBeVisible({ timeout: 15000 })
@@ -1321,7 +1337,7 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
   await clearSearch(page)
   await searchBox(page).fill(demoMember)
   await page.getByRole('listbox', { name: 'Search suggestions' }).getByRole('option', { name: new RegExp(`^Member Number is .${demoMember}.`) }).click()
-  await expect(chip(page, new RegExp(`Member Number is ${demoMember}`))).toBeVisible()
+  await expect(chip(page, new RegExp(`Member Number: ${demoMember}`))).toBeVisible()
   await expect(resultRows(page).filter({ hasText: demoRecord })).toBeVisible({ timeout: 15000 })
 
   // 3. Search by a name, in lower case: the whole value, in its own field (task 0078). A part of it finds nothing.
@@ -1329,42 +1345,42 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
   await searchBox(page).fill(demoName)
   await expect(page.getByText(/^Only by the whole value, in Filters or below: .*Last Name/)).toBeVisible()
   await page.getByRole('listbox', { name: 'Search suggestions' }).getByRole('option', { name: new RegExp(`^Last Name is .${demoName}.`) }).click()
-  await expect(chip(page, new RegExp(`Last Name is ${demoName}`))).toBeVisible()
+  await expect(chip(page, new RegExp(`Last Name: ${demoName}`))).toBeVisible()
   if (!(await expectRows(page, testInfo, `no record with the last name "${demoName}"`))) return
   const nameRows = await resultRows(page).count()
   await capture(page, testInfo, 'results-name')
 
   // 4. Add a filter chip from the Filters panel, then remove it with ×.
-  const firstRowFirstName = (await resultRows(page).first().locator('td.ws-name').innerText().catch(() => '')).trim().split(/\s/)[0] ?? ''
+  const firstRowFirstName = (await resultRows(page).first().locator('td.rc-name').innerText().catch(() => '')).trim().split(/\s/)[0] ?? ''
   if (!firstRowFirstName || firstRowFirstName === '—') return missingDemoData(testInfo, 'no record title in the name results (run Seed-SDV-Canvas-Demo.ps1)')
   await page.getByRole('button', { name: /^Filters/ }).click()
-  let filters = page.getByRole('dialog', { name: 'Filters' })
+  let filters = page.getByRole('dialog', { name: 'All filters' })
   await expect(filters).toBeVisible()
   // Task 0020 (item 6): hints from each field's settings inside the empty boxes (demo: Contract Number is digits only, First Name sensitive).
   await expect(filters.getByLabel(/^Contract Number/)).toHaveAttribute('placeholder', 'Digits only')
   await expect(filters.getByLabel(/^First Name/)).toHaveAttribute('placeholder', 'The whole value')
-  for (const box of await filters.locator('.ws-filter-fields input[type="text"]').all()) {
+  for (const box of await filters.locator('.rc-filter-fields input[type="text"]').all()) {
     await expect(box).toHaveAttribute('placeholder', /^(Digits only|Any|The whole value|The first letters|Any part)$/)
   }
   await capture(page, testInfo, 'filters')
   await filters.getByLabel(/^First Name/).fill(firstRowFirstName.split(/\s/)[0])
   await filters.getByRole('button', { name: 'Show results' }).click()
-  const added = chip(page, /^First Name is /)
+  const added = chip(page, /^First Name: /)
   await expect(added).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Filters/ })).toContainText(`· ${await page.getByRole('search').locator('.ws-chip').count()}`)
+  await expect(page.getByRole('button', { name: /^Filters/ })).toContainText(`· ${await activeFilters(page).count()}`)
   await expect(resultRows(page)).toHaveCount(1)
   await capture(page, testInfo, 'results-filter-chip')
-  await added.getByRole('button', { name: /^Remove filter/ }).click()
+  await added.getByRole('button', { name: /^Remove / }).click()
   await expect(added).toHaveCount(0)
   await expect(resultRows(page)).toHaveCount(nameRows)
 
   // 5. Date range only, with a quick button: every record received in the last 30 days.
   await clearSearch(page)
   await page.getByRole('button', { name: /^Filters/ }).click()
-  filters = page.getByRole('dialog', { name: 'Filters' })
+  filters = page.getByRole('dialog', { name: 'All filters' })
   await filters.getByRole('group', { name: 'Received quick ranges' }).getByRole('button', { name: 'Last 30 days' }).click()
   await filters.getByRole('button', { name: 'Show results' }).click()
-  await expect(chip(page, /^Received /)).toBeVisible()
+  await expect(chip(page, /^Received: /)).toBeVisible()
   if (!(await expectRows(page, testInfo, 'nothing received in the last 30 days'))) return
   await capture(page, testInfo, 'results-received-last-30-days')
 
@@ -1378,21 +1394,21 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
     return [day(before), day(now)]
   })
   await page.getByRole('button', { name: /^Filters/ }).click()
-  filters = page.getByRole('dialog', { name: 'Filters' })
+  filters = page.getByRole('dialog', { name: 'All filters' })
   const updated = filters.getByRole('group', { name: /^Last updated/ })
   await updated.getByLabel('From').fill(weekAgo)
   await updated.getByLabel('To').fill(today)
   await filters.getByRole('button', { name: 'Show results' }).click()
-  await expect(chip(page, /^Updated /)).toBeVisible()
+  await expect(chip(page, /^Last updated: /)).toBeVisible()
   if (!(await expectRows(page, testInfo, 'nothing updated in the last 7 days'))) return
   await capture(page, testInfo, 'results-updated-range')
 
   // 7. Open the record panel for the demo contract.
   await clearSearch(page)
   await searchFor(page, demoRecord)
-  await recordRow.click()
+  await recordRow.getByRole('button', { name: 'Record details' }).click()
   // Wide screens show the record in a side panel; narrower ones (e.g. iPad portrait) in a drawer.
-  const inspector = page.getByRole('complementary', { name: 'Record inspector' }).or(page.getByRole('dialog').filter({ hasText: demoRecord }))
+  const inspector = recordPanel(page).or(page.getByRole('dialog').filter({ hasText: demoRecord }))
   await expect(inspector).toBeVisible({ timeout: 15000 })
   await expect(recordRow).toHaveAttribute('aria-selected', 'true')
   await capture(page, testInfo, 'record-inspector')
@@ -1409,7 +1425,7 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
     await capture(page, testInfo, 'activity')
   }
 
-  await page.getByRole('button', { name: 'Back to results' }).click()
+  await page.getByRole('button', { name: 'Back to records' }).click()
   await expect(recordRow).toBeVisible()
 }
 
@@ -1472,7 +1488,7 @@ async function tourCheckDocument(page: Page): Promise<string> {
  */
 async function searchInSource(page: Page, system: string, field: RegExp, value: string) {
   await page.getByRole('button', { name: /^Filters/ }).click()
-  const filters = page.getByRole('dialog', { name: 'Filters' })
+  const filters = page.getByRole('dialog', { name: 'All filters' })
   await expect(filters).toBeVisible({ timeout: 15000 })
   // By role: the label wraps the picker, so its text also holds the options' names.
   await filters.getByRole('combobox', { name: 'Source', exact: true }).selectOption({ label: system })
@@ -1484,7 +1500,7 @@ async function searchInSource(page: Page, system: string, field: RegExp, value: 
   await expect(filters).toHaveCount(0)
   expect((await answered).ok(), `the search for ${value} in ${system} was answered`).toBeTruthy()
   await expect(resultsBusy(page)).toHaveCount(0, { timeout: 15000 })
-  await expect(page.getByRole('region', { name: 'Search results' }), `searched in ${system}`).toContainText(system)
+  await expect(page.locator('.rc-results-head'), `searched in ${system}`).toContainText(system)
 }
 
 async function chooseRedactionService(page: Page) {
@@ -1557,7 +1573,7 @@ test.describe('SDV role-based screen capture', () => {
     await areaTab(page, 'Records').click()
     await waitForBusinessSearchReady(page)
 
-    const results = page.getByRole('region', { name: 'Search results' })
+    const results = page.locator('.rc') // task 0112: the Records page
     const remember = (id: string | null) => page.evaluate(([key, v]) => { if (v) window.localStorage.setItem(key, v); else window.localStorage.removeItem(key) }, [LAST_SOURCE_KEY, id] as const)
     /** Reload, type straight away (before the sending systems have loaded, the cause in report 0017) and search. */
     const searchAfterReload = async (contract: string, system: string, what: string) => {
@@ -1582,7 +1598,7 @@ test.describe('SDV role-based screen capture', () => {
       if (leftoverRemembered) await searchAfterReload(recordIn[newest!.displayName], newest!.displayName, `load ${i}, half-set-up system remembered`)
       else await searchAfterReload(CANVAS_RECORD, 'Loan Origination System', `load ${i}, loan system chosen`)
       await page.getByRole('button', { name: /^Filters/ }).click()
-      const filters = page.getByRole('dialog', { name: 'Filters' })
+      const filters = page.getByRole('dialog', { name: 'All filters' })
       await expect(filters).toBeVisible()
       await expect(filters).not.toContainText('Tour test system')
       await page.keyboard.press('Escape')
@@ -1608,7 +1624,7 @@ test.describe('SDV role-based screen capture', () => {
     await searchAfterReload(demoRecord, 'Redaction Service', 'loan system paused')
     await page.unrouteAll({ behavior: 'ignoreErrors' })
 
-    // With only systems that can't be searched (simulated in the browser), Records and Home say so.
+    // With only systems that can't be searched (simulated in the browser), Records says so.
     await page.route('**/api/v1/business/search-schema', async (route) => {
       const s = await (await route.fetch()).json() as { sources: SchemaSource[] }
       await route.fulfill({ json: { ...s, sources: s.sources.filter((x) => x.fields.length === 0) } })
@@ -1619,14 +1635,14 @@ test.describe('SDV role-based screen capture', () => {
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeDisabled()
     await expect(searchBox(page)).toHaveAttribute('placeholder', 'Nothing to search yet')
     await capture(page, testInfo, 'records-nothing-to-search')
-    await areaTab(page, 'Home').click()
+    await areaTab(page, 'Records').click()
     await searchBox(page).fill(demoRecord)
     await searchBox(page).press('Enter')
     await expect(page.getByRole('status').filter({ hasText: 'There’s nothing to search yet. Records appear here once a sending system delivers documents.' })).toBeVisible({ timeout: 15000 })
     await page.unrouteAll({ behavior: 'ignoreErrors' }) // a schema request may still be in flight
 
     // Task 0023 follow-up (owner's answer 2): searchable systems exist, but none holds a record yet (a new
-    // installation, simulated in the browser). No system is picked by name; Records and Home say so instead.
+    // installation, simulated in the browser). No system is picked by name; Records says so instead.
     await page.route('**/api/v1/business/search-schema', async (route) => {
       const s = await (await route.fetch()).json() as { sources: SchemaSource[] }
       await route.fulfill({ json: { ...s, sources: s.sources.map((x) => ({ ...x, hasRecords: false, lastDeliveredAt: null })) } })
@@ -1642,7 +1658,7 @@ test.describe('SDV role-based screen capture', () => {
     await searchBox(page).press('Enter')
     await expect(page.getByRole('status').filter({ hasText: 'There’s nothing to search yet. Records appear here once a sending system delivers documents.' })).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'records-nothing-delivered')
-    await areaTab(page, 'Home').click()
+    await areaTab(page, 'Records').click()
     await expect(searchBox(page)).toHaveAttribute('placeholder', 'Nothing to search yet', { timeout: 15000 })
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeDisabled()
     await searchBox(page).fill(CANVAS_RECORD)
@@ -1662,7 +1678,7 @@ test.describe('SDV role-based screen capture', () => {
     const RECORD = '300000000003'
     const los = (await searchSources(page)).find((s) => s.displayName === 'Loan Origination System')
     expect(los, 'the Loan Origination System from Seed-SDV-Canvas-Demo.ps1').toBeTruthy()
-    const inspector = () => page.getByRole('complementary', { name: 'Record inspector' })
+    const inspector = () => recordPanel(page)
     const lockedItem = () => inspector().getByRole('button', { name: /^Restricted document, Highly Confidential/ })
     const viewerBar = () => viewer(page).locator('.vw-bar').first()
     const openRecord = async () => {
@@ -1672,7 +1688,7 @@ test.describe('SDV role-based screen capture', () => {
       await searchInSource(page, 'Loan Origination System', /^Contract number/, RECORD)
       const row = resultRows(page).filter({ hasText: RECORD }).first()
       await expect(row).toBeVisible({ timeout: 15000 })
-      await row.click()
+      await row.getByRole('button', { name: 'Record details' }).click()
       await expect(inspector()).toBeVisible({ timeout: 15000 })
       await expect(inspector().getByText('Contract level')).toBeVisible()
       return row
@@ -1850,8 +1866,8 @@ test.describe('SDV role-based screen capture', () => {
     await areaTab(page, 'Records').click()
     await waitForBusinessSearchReady(page)
     await searchFor(page, TOUR_RECORD)
-    await resultRows(page).filter({ hasText: TOUR_RECORD }).first().click()
-    await page.getByRole('complementary', { name: 'Record inspector' }).getByRole('button', { name: /Open documents/ }).click()
+    await resultRows(page).filter({ hasText: TOUR_RECORD }).first().getByRole('button', { name: 'Record details' }).click()
+    await recordPanel(page).getByRole('button', { name: /Open documents/ }).click()
     await page.getByRole('navigation', { name: 'Record documents' }).getByRole('button', { name: /Tour check/ }).click()
     const requestsTab = viewer(page).getByRole('tab', { name: /^Requests/ })
     await expect(requestsTab).toHaveAccessibleName(/1 new decision$/, { timeout: 15000 })
@@ -1860,8 +1876,8 @@ test.describe('SDV role-based screen capture', () => {
     await viewer(page).getByRole('button', { name: /^Back to/ }).click()
     // Whole-contract requests show with the documents of their record, marked "Whole contract".
     await searchFor(page, '300000000002')
-    await resultRows(page).filter({ hasText: '300000000002' }).first().click()
-    await page.getByRole('complementary', { name: 'Record inspector' }).getByRole('button', { name: /Open documents/ }).click()
+    await resultRows(page).filter({ hasText: '300000000002' }).first().getByRole('button', { name: 'Record details' }).click()
+    await recordPanel(page).getByRole('button', { name: /Open documents/ }).click()
     await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
     await viewer(page).getByRole('tab', { name: /^Requests/ }).click()
     await expect(viewer(page).getByRole('complementary', { name: 'Document information' }).getByRole('listitem').filter({ hasText: 'Whole contract' }).first()).toContainText('Lower contract to Confidential')
@@ -1937,8 +1953,8 @@ test.describe('SDV role-based screen capture', () => {
     await areaTab(page, 'Records').click()
     await waitForBusinessSearchReady(page)
     await searchFor(page, TOUR_RECORD)
-    await resultRows(page).filter({ hasText: TOUR_RECORD }).first().click()
-    await page.getByRole('complementary', { name: 'Record inspector' }).getByRole('button', { name: /Open documents/ }).click()
+    await resultRows(page).filter({ hasText: TOUR_RECORD }).first().getByRole('button', { name: 'Record details' }).click()
+    await recordPanel(page).getByRole('button', { name: /Open documents/ }).click()
     await page.getByRole('navigation', { name: 'Record documents' }).getByRole('button', { name: /Tour check/ }).click()
     await page.getByRole('button', { name: 'Open sealed original' }).click({ timeout: 15000 })
     await expect(page.getByRole('img', { name: 'Sealed original page 1' })).toBeVisible({ timeout: 20000 })
@@ -2400,8 +2416,8 @@ test.describe('SDV role-based screen capture', () => {
       const row = resultRows(page).filter({ hasText: TOUR_RECORD }).first()
       await expect(row.getByRole('img', { name: 'A document is temporarily unavailable' })).toBeVisible()
       await expect(row.getByRole('img', { name: /Highly Confidential/ })).toHaveCount(0)
-      await row.click()
-      const panel = page.getByRole('complementary', { name: 'Record inspector' })
+      await row.getByRole('button', { name: 'Record details' }).click()
+      const panel = recordPanel(page)
       await expect(panel.getByRole('button', { name: /^Temporarily unavailable document/ })).toBeVisible({ timeout: 15000 })
       // Task 0051: under "Temporarily unavailable", nothing else.
       expect(await panel.innerText()).not.toMatch(/Highly Confidential|quarantin|Tour check of the quarantine|comes back|reviewed/i)
@@ -2450,8 +2466,8 @@ test.describe('SDV role-based screen capture', () => {
       await selectRole(page, 'Restricted Steward')
       await areaTab(page, 'Records').click()
       await searchInSource(page, 'Loan Origination System', /^Contract number/, TOUR_RECORD)
-      await resultRows(page).filter({ hasText: TOUR_RECORD }).first().click()
-      const dPanel = page.getByRole('complementary', { name: 'Record inspector' })
+      await resultRows(page).filter({ hasText: TOUR_RECORD }).first().getByRole('button', { name: 'Record details' }).click()
+      const dPanel = recordPanel(page)
       await dPanel.getByRole('button', { name: 'Open documents' }).click()
       await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
       await viewer(page).getByRole('button', { name: 'Quarantine', exact: true }).click()
@@ -2459,7 +2475,7 @@ test.describe('SDV role-based screen capture', () => {
       await expect(fromViewer.getByRole('radio', { name: 'A new incident' })).toBeChecked()
       await capture(page, testInfo, 'quarantine-from-viewer')
       await fromViewer.getByRole('button', { name: 'Cancel' }).click()
-      await viewer(page).getByRole('button', { name: 'Back to results' }).click()
+      await viewer(page).getByRole('button', { name: 'Back to records' }).click()
       await dPanel.getByRole('button', { name: 'Quarantine a document' }).click()
       const one = page.getByRole('alertdialog', { name: 'Quarantine a document' })
       await one.getByLabel('Incident name').fill(name + ' (one document)')
@@ -2720,7 +2736,7 @@ test.describe('SDV role-based screen capture', () => {
     await capture(page, testInfo, 'signed-out')
   })
 
-  test('Home empty states', async ({ page }, testInfo) => {
+  test('Records start: empty states', async ({ page }, testInfo) => {
     // Serve empty lists so the empty states can be seen whatever the local data holds.
     await page.route('**/api/v1/business/me/recent-records**', (route) => route.fulfill({ json: { records: [] } }))
     await page.route('**/api/v1/business/search', async (route) => {
@@ -2729,7 +2745,7 @@ test.describe('SDV role-based screen capture', () => {
       return route.continue()
     })
     await selectRole(page, 'Business User')
-    await expectLanding(page, 'Home')
+    await expectLanding(page, 'Records')
     await expect(page.getByText('Records you open will show here.')).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Nothing needs attention.')).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'home-empty')
@@ -2750,7 +2766,7 @@ test.describe('SDV role-based screen capture', () => {
     // The desktop run also changes and restores the keeping rule, search fields and record title.
     test.setTimeout(180_000)
     await selectRole(page, 'Business Administrator')
-    await expectNoRecordsAccess(page, testInfo, 'Business administration')
+    await expectReadOnlyRecords(page, testInfo, 'Business administration')
     await captureAccountMenu(page, testInfo)
     await captureSectionTabs(page, testInfo, 'Business administration sections', [
       'People & roles',
@@ -2777,11 +2793,11 @@ test.describe('SDV role-based screen capture', () => {
     await page.evaluate(() => { window.location.hash = '#/governance/roles' })
     await expect(page.getByRole('heading', { name: /This page isn.t part of your role/ })).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Your role is Business user.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Go to Home' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Go to Records' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
     await capture(page, testInfo, 'no-access')
-    await page.getByRole('button', { name: 'Go to Home' }).click()
-    await expect(areaTab(page, 'Home')).toHaveAttribute('aria-current', 'page')
+    await page.getByRole('button', { name: 'Go to Records' }).click()
+    await expect(areaTab(page, 'Records')).toHaveAttribute('aria-current', 'page')
   })
 
   test('First start: the IT Admin activates the first entity (task 0098)', async ({ page }, testInfo) => {
@@ -2877,7 +2893,7 @@ test.describe('SDV role-based screen capture', () => {
     for (let i = 0; i < 10 && (await option(/^Co-borrower contains/).getAttribute('aria-selected')) !== 'true'; i++) await searchBox(page).press('ArrowDown')
     await expect(option(/^Co-borrower contains/)).toHaveAttribute('aria-selected', 'true')
     await searchBox(page).press('Enter')
-    await expect(chip(page, /^Co-borrower contains patel/)).toBeVisible()
+    await expect(chip(page, /^Co-borrower: patel/)).toBeVisible()
     await expect(chip(page, /^Anywhere/)).toHaveCount(0)
     await expect(resultRows(page)).toHaveCount(1, { timeout: 15000 })
     await expect(resultRows(page).first()).toContainText('300000000004')
@@ -2887,18 +2903,19 @@ test.describe('SDV role-based screen capture', () => {
     const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/business/search') && r.method() === 'POST' && (r.postDataJSON() as { anywhere?: string }).anywhere === 'patel')
     await searchFor(page, 'patel')
     expect(Object.keys((await sent).postDataJSON().criteria ?? {})).toHaveLength(0)
-    await expect(chip(page, /^Anywhere patel/)).toBeVisible()
-    const head = page.locator('.ws-results-head')
-    await expect(head.getByRole('heading')).toContainText(/2 records · “patel” in any searchable field · Loan Origination System/)
-    await expect(head).toContainText('Best match first')
+    await expect(chip(page, /^Anywhere: patel/)).toBeVisible()
+    const head = page.locator('.rc-results-head')
+    // Task 0112: "2 records in <source> · matched in A and B"; Sort shows Best match (an "anywhere" search only).
+    await expect(head.getByRole('heading')).toContainText(/2 records\s*in Loan Origination System · matched in /)
+    await expect(head.getByRole('combobox', { name: 'Sort this page' })).toHaveValue('best')
     // Closing agent starts with "Patel" (ranks before contains): Sam Turner first, then Ana Gomez.
     await expect(resultRows(page).nth(0)).toContainText('300000000006')
-    await expect(resultRows(page).nth(0)).toContainText('Matched Closing agent: Patel & Sons Title')
-    await expect(resultRows(page).nth(1)).toContainText('Matched Co-borrower: Priya Patel')
-    await expect(resultRows(page).nth(1).locator('mark')).toHaveText('Patel')
-    await expect(page.locator('.ws-pager')).toContainText('Narrow it with Filters, or pick one field from the search list.')
-    await resultRows(page).nth(1).click()
-    const inspector = page.getByRole('complementary', { name: 'Record inspector' })
+    await expect(resultRows(page).nth(0).locator('td[data-label="Matched"]')).toContainText('Closing agent: Patel & Sons Title')
+    await expect(resultRows(page).nth(1).locator('td[data-label="Matched"]')).toContainText('Co-borrower: Priya Patel')
+    await expect(resultRows(page).nth(1).locator('td[data-label="Matched"] mark')).toHaveText('Patel')
+    await expect(page.locator('.rc-pager')).toContainText('Up to 25 records per page')
+    await resultRows(page).nth(1).getByRole('button', { name: 'Record details' }).click()
+    const inspector = recordPanel(page)
     await expect(inspector).toBeVisible({ timeout: 15000 })
     await expect(inspector.locator('.ws-kv div', { hasText: 'Co-borrower' }).locator('mark')).toHaveText('Patel', { timeout: 15000 })
     await capture(page, testInfo, 'quick-search-results')
@@ -2906,16 +2923,16 @@ test.describe('SDV role-based screen capture', () => {
 
     // ---- With a date range: Filters keep the "anywhere" text ----
     await page.getByRole('button', { name: /^Filters/ }).click()
-    const filters = page.getByRole('dialog', { name: 'Filters' })
+    const filters = page.getByRole('dialog', { name: 'All filters' })
     await filters.getByRole('group', { name: 'Received quick ranges' }).getByRole('button', { name: 'Last 30 days' }).click()
     const withRange = page.waitForRequest((r) => r.url().endsWith('/api/v1/business/search') && r.method() === 'POST')
     await filters.getByRole('button', { name: 'Show results' }).click()
     const body = (await withRange).postDataJSON() as { anywhere?: string; dateFrom?: string }
     expect(body.anywhere).toBe('patel')
     expect(body.dateFrom).toBeTruthy()
-    await expect(chip(page, /^Anywhere patel/)).toBeVisible()
-    await expect(chip(page, /^Received /)).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Search results' }).locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15000 })
+    await expect(chip(page, /^Anywhere: patel/)).toBeVisible()
+    await expect(chip(page, /^Received: /)).toBeVisible()
+    await expect(resultsBusy(page)).toHaveCount(0, { timeout: 15000 })
     await capture(page, testInfo, 'quick-search-with-date-range')
 
     // ---- By name (task 0078): the whole value in its own field; the name stays in the list ----
@@ -2924,18 +2941,18 @@ test.describe('SDV role-based screen capture', () => {
     await option(/^Borrower is .ana gomez./).click()
     await expect(resultRows(page)).toHaveCount(1, { timeout: 15000 })
     await expect(resultRows(page).first()).toContainText('300000000004')
-    await expect(resultRows(page).first().locator('td.ws-name')).toContainText('Ana Gomez')
+    await expect(resultRows(page).first().locator('td.rc-name')).toContainText('Ana Gomez')
 
     // ---- A contract number lands first ----
     await clearSearch(page)
     await searchFor(page, '300000000004')
-    await expect(chip(page, /^Anywhere 300000000004/)).toBeVisible()
+    await expect(chip(page, /^Anywhere: 300000000004/)).toBeVisible()
     await expect(resultRows(page).first()).toContainText('300000000004', { timeout: 15000 })
 
     // ---- Follow-up: an exact text field ignores capitals ("mortgage" finds the 4 loans stored as "Mortgage") ----
     await clearSearch(page)
     await searchFor(page, 'mortgage')
-    await expect(chip(page, /^Anywhere mortgage/)).toBeVisible()
+    await expect(chip(page, /^Anywhere: mortgage/)).toBeVisible()
     await expect(resultRows(page)).toHaveCount(4, { timeout: 15000 })
     await clearSearch(page)
     await searchBox(page).fill('mortgage')
@@ -2951,13 +2968,13 @@ test.describe('SDV role-based screen capture', () => {
     await searchFor(page, '300000000004')
     await expect(resultRows(page).first()).toContainText('300000000004', { timeout: 15000 })
 
-    // ---- A record opened recently, from the list (Home's Recently viewed; no new server call while typing) ----
-    await resultRows(page).first().click()
-    await page.getByRole('complementary', { name: 'Record inspector' }).getByRole('button', { name: /Open documents/ }).click()
+    // ---- A record opened recently, from the list (Recently viewed on the Records start; no new server call while typing) ----
+    await resultRows(page).first().getByRole('button', { name: 'Record details' }).click()
+    await recordPanel(page).getByRole('button', { name: /Open documents/ }).click()
     await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
-    await page.getByRole('button', { name: 'Back to results' }).click()
+    await page.getByRole('button', { name: 'Back to records' }).click()
     await clearSearch(page)
-    await areaTab(page, 'Home').click()
+    await areaTab(page, 'Records').click()
     await expect(page.getByRole('region', { name: 'Recently viewed' }).getByRole('listitem').first()).toContainText('300000000004', { timeout: 15000 })
     let recentCalls = 0
     page.on('request', (r) => { if (r.url().includes('/me/recent-records')) recentCalls++ })
@@ -2966,16 +2983,16 @@ test.describe('SDV role-based screen capture', () => {
     await expect(list.getByText('Records you opened recently')).toBeVisible()
     await expect(recentOption).toBeVisible()
     await capture(page, testInfo, 'quick-search-recent')
-    expect(recentCalls, 'typing on Home uses the Recently viewed data Home already has').toBe(0)
+    expect(recentCalls, 'typing uses the Recently viewed data the start already has').toBe(0)
     await recentOption.click()
     await expect(areaTab(page, 'Records')).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('complementary', { name: 'Record inspector' })).toContainText('300000000004', { timeout: 15000 })
-    // Follow-up: arriving on Records loads the list once, as Home does.
-    await expect.poll(() => recentCalls, { message: 'Records loads Recently viewed once per visit' }).toBe(1)
+    await expect(recordPanel(page)).toContainText('300000000004', { timeout: 15000 })
+    // Task 0112: one page, so picking a recent record makes no further call (the list loads once per visit, and
+    // again when Clear brings the start back after a search).
     await page.waitForTimeout(500)
-    expect(recentCalls, 'only once per visit').toBe(1)
+    expect(recentCalls, 'no call while typing or picking').toBe(0)
 
-    // ---- Follow-up: opening Records directly (Home never shown) still offers recently opened matches ----
+    // ---- Follow-up: opening Records directly by its address still offers recently opened matches ----
     let directCalls = 0
     page.on('request', (r) => { if (r.url().includes('/me/recent-records')) directCalls++ })
     // A fresh page load straight onto Records (the page is already on #/workspace, so a hash change alone wouldn't load it).
@@ -2997,8 +3014,8 @@ test.describe('SDV role-based screen capture', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await searchBox(page).fill('patel')
     await expect(list).toBeVisible()
-    const bar = await page.locator('.ws-bar').boundingBox()
-    const box = await page.locator('.qs-list').boundingBox()
+    const bar = await page.locator('.rc-search').boundingBox()
+    const box = await page.locator('.rc-live').boundingBox()
     expect(Math.abs((box?.width ?? 0) - (bar?.width ?? 0))).toBeLessThan(4)
     await searchBox(page).press('Escape')
     await page.setViewportSize({ width: 1440, height: 1000 })
@@ -3033,9 +3050,9 @@ test.describe('SDV role-based screen capture', () => {
 
   test('Local Administrator with several roles sees every area', async ({ page }, testInfo) => {
     await selectRole(page, 'Local Administrator (IT + Business admin)')
-    await expectNoRecordsAccess(page, testInfo, 'Business administration')
+    await expectReadOnlyRecords(page, testInfo, 'Business administration')
     const areas = page.getByRole('banner').getByRole('navigation', { name: 'Areas' })
-    await expect(areas.getByRole('button')).toHaveText(['Business administration', 'IT'])
+    await expect(areas.getByRole('button')).toHaveText(['Records', 'Business administration', 'IT'])
     await expect(page.getByRole('tablist', { name: 'Business administration sections' })).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'business-administration')
     await areas.getByRole('button', { name: 'IT', exact: true }).click()

@@ -26,7 +26,7 @@ who opened, read, printed or downloaded each document before it was quarantined.
 Screens:
 
 - `frontend/sdv-ui/src/r7/Quarantine.tsx`: the Quarantine tab (`Quarantine`, `IncidentTable`, `IncidentDetail`,
-  `ExposureDrawer`, `NewIncident`) and `QuarantineDialog`, which `Workspace.tsx` (record panel) and `Viewer.tsx` open.
+  `ExposureDrawer`, `NewIncident`) and `QuarantineDialog`, which `RecordPanel.tsx` (record panel) and `Viewer.tsx` open.
 - `frontend/sdv-ui/src/r7/quarantineWords.ts`: the words and small rules of those screens.
 - `frontend/sdv-ui/src/r7/Approvals.tsx`: Business Admin's list of whole-incident release requests (approvals map).
 - Tab shown when the session has `QUARANTINE_DOCUMENTS` (`Shell.tsx`, `store.tsx`).

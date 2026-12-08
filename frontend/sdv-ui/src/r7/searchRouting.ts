@@ -1,6 +1,6 @@
 import type { Field } from './model'
 
-// The search box searches every searchable field (task 0022, quickSearchRules.ts and QuickSearch.tsx). Its
+// The search box searches every searchable field (task 0022, quickSearchRules.ts; task 0112 LiveMatches.tsx). Its
 // placeholder still names the two fields people use most: the first digits-only identifier, and the first text
 // field matched by Contains or Starts with ("Contract number or borrower").
 
@@ -22,13 +22,8 @@ export function boxLabel(fields: Field[]): string | null {
 }
 
 export const MODE_WORD = { EXACT: 'is', PREFIX: 'starts with', PARTIAL: 'contains' } as const
-const MODE_HINT = { EXACT: 'Exact', PREFIX: 'Starts with', PARTIAL: 'Contains' } as const
-
-/** How a field is found, beside its label. Task 0078: a sensitive field only by its whole value; Contains without its index is Starts with. */
-export function modeHint(f: Field): string {
-  if (f.sensitive) return 'Sensitive · whole value only'
-  return f.partialAsPrefix ? 'Starts with (Contains isn’t set up)' : MODE_HINT[f.mode]
-}
+// Task 0112: how a field matches, beside its label in All filters and on the filter row, is recordSearchRules.ts
+// panelHint / matchWord (modeHint's words became "Protected · whole value only", "Starts with · first letters …").
 
 /** Task 0079: the longest value a field can have (the server's limit). */
 export const FIELD_VALUE_MAX = 512
