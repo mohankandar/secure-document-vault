@@ -185,6 +185,7 @@ All answers carry `no-store` and a strict content security policy.
 | GET | `/api/v1/business/documents/{documentId}/viewer` | `VIEW_PDF` + level clearance | Opens a viewing: page count, sizes and a `viewingId`. | `DocumentViewerService.metadata` | `DOCUMENT_VIEW_OPENED` |
 | GET | `/api/v1/business/documents/{documentId}/viewer/pages/{pageNumber}?scale=&viewingId=&printId=` | same | One page as a PNG (with watermark); a `printId` gives print quality for a Highly Confidential document. Missing viewing: `SDV-DOC-011`. | `DocumentViewerService.renderPage` | `DOCUMENT_PAGE_VIEWED` |
 | GET | `/api/v1/business/documents/{documentId}/viewer/previews?first=&count=&viewingId=` | same | Small page previews (JSON with PNG data URLs). | `DocumentViewerService.previews` | `DOCUMENT_PREVIEWED` (once per viewing) |
+| GET | `/api/v1/business/documents/{documentId}/viewer/first-page` | same (`VIEW_PDF` + level clearance) | Task 0112 (Q-9): the first page as a small watermarked PNG (240 px) for Records' documents in place; no viewing needed or made; never for Highly Confidential (`SDV-DOC-015`). No limit of its own, like page views. | `DocumentViewerService.firstPagePicture` | `DOCUMENT_PREVIEWED` (`inPlace: true`, once per document, person and day UTC) |
 | GET | `/api/v1/business/documents/{documentId}/viewer/search?q=&viewingId=` | same | Finds text in the document. | `DocumentViewerService.search` | `DOCUMENT_TEXT_SEARCHED` |
 
 ## SealedOriginalController (`WEB/business`)

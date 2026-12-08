@@ -40,4 +40,10 @@ public interface PageViewAuditPort {
 
     /** Task 0063: appends {@code event} (DOCUMENT_PREVIEWED) unless this viewing already has one. Atomic per viewing. */
     boolean appendPreviewEventOnce(AuditEvent event, UUID viewingId, Instant notBefore);
+
+    /**
+     * Task 0112 (Q-9): appends {@code event} (DOCUMENT_PREVIEWED with inPlace) unless this person already has one for this
+     * document at or after {@code notBefore} (the start of the day). Atomic per tenant, person and document.
+     */
+    boolean appendInPlacePreviewOnce(AuditEvent event, Instant notBefore);
 }

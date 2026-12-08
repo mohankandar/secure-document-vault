@@ -170,6 +170,7 @@ When a rule is broken, every held role named by that rule (both sides) is withhe
 | One open look per document and IT Admin | SDV-ITL-005 | ItLookService.grant |
 | Only the named IT Admin opens a look, only while it is open; only the granter ends it early | SDV-ITL-004 | ItLookService.open/end; ItLookController.requireItAdmin |
 | The IT Admin's view of a look is read-only: pages only, with the clearance of exactly the document's level (never Highly Confidential) | – | ItLookService.Opening; ItLookController |
+| Task 0112 (Q-9). The first-page picture in Records: `VIEW_PDF`, then the same level, tenant and AVAILABLE checks as opening; never for a Highly Confidential document, even for a person who may open it; low resolution (240 px) and always watermarked with the person and the time; no viewing, so not an opening and not in Recently viewed | SDV-DOC-015 (Highly Confidential); otherwise as opening | APP/viewer/DocumentViewerService.firstPagePicture; WEB/business/SecurePdfViewerController.firstPage |
 | Support session: 1 to 240 minutes, a reason of 3 to 500 characters | SDV-SUP-001; `ck_support_session_length` | SupportSessionService.grant |
 | One open support session per entity (an expired one not yet swept is ended first) | SDV-SUP-002; `ux_support_session_open` | SupportSessionService.grant |
 | Ending a session: only an open one, of this entity | SDV-SUP-003 | SupportSessionService.end |

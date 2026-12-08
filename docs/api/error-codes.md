@@ -1427,6 +1427,13 @@ Every one writes one log line with the reference and the exact cause: ERROR for 
 - **What the user should do:** print the document again. Another approval is needed if the one for the earlier print was used.
 - **What support should tell the customer:** the audit shows the print (`DOCUMENT_PRINTED`) and its approval.
 
+### SDV-DOC-015: no picture in place
+
+- **HTTP status:** 403. Task 0112 (Q-9): the first-page picture of a document in Records (`GET …/documents/{id}/viewer/first-page`).
+- **Meaning:** the document is Highly Confidential. Its first page is never shown as a picture in place, even to a person who may open it; it shows as a card. Nothing was read or audited.
+- **What the user should do:** open the document to see it.
+- **What support should tell the customer:** this is by design: Highly Confidential documents are seen only by opening them, which the audit records as an opening.
+
 ## Retention (RET)
 
 Task 0107. Sent by Keeping documents (`PUT /api/v1/admin/retention-policy`).

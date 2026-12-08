@@ -427,6 +427,53 @@ public class DocumentViewerService {
         return drawn;
     }
 
+    /** Task 0112 (Q-9): the width of the first-page picture shown in place in Records (low resolution). */
+    public static final int IN_PLACE_WIDTH_PX = 240;
+    static final int IN_PLACE_MAX_HEIGHT_PX = 400;
+
+    /**
+     * Task 0112 (Q-9, owner 2026-12-08): the first page of a document as a small picture, for Records' documents in
+     * place (and, from 0113, the viewer's page list). No viewing is needed and none is made: it is not an opening and
+     * never reaches Recently viewed. The same checks as opening (the caller checks VIEW_PDF; here the level, the
+     * tenant and AVAILABLE), never for a Highly Confidential document (SDV-DOC-015), low resolution and always
+     * watermarked with the person and the time. Audited DOCUMENT_PREVIEWED with inPlace, once per document, person
+     * and day (UTC); recorded before the picture is handed out.
+     */
+    public PageImage firstPagePicture(UUID tenantId, UUID documentId, Clearance clearance, String actorName, String actorId,
+                                      String correlationId) {
+        Viewable viewable = requireViewable(tenantId, documentId, clearance, DocumentAccessGuard.Attempt.PREVIEWS, actorId, correlationId);
+        if (viewable.level() == SensitivityLevel.HIGHLY_CONFIDENTIAL) {
+            throw new CodedRefusal.Forbidden(SdvErrorCode.DOC_015, "Open the document to see it; Highly Confidential documents have no picture in place.",
+                    "document=" + documentId + " highly confidential");
+        }
+        Document document = viewable.document();
+        Instant now = clock.instant();
+        String watermark = PageWatermark.text(actorName, actorId, now);
+        PageImage drawn = onPdf(document, actorId, "first-page picture", pdf -> {
+            if (pdf.getNumberOfPages() < 1) throw new IOException("The document has no pages.");
+            PDPage page = pdf.getPage(0);
+            PDRectangle box = page.getCropBox();
+            boolean quarterTurn = Math.floorMod(page.getRotation(), 180) == 90;
+            double widthPoints = quarterTurn ? box.getHeight() : box.getWidth();
+            double heightPoints = quarterTurn ? box.getWidth() : box.getHeight();
+            if (widthPoints <= 0 || heightPoints <= 0) throw new IOException("Page 1 has no printable area.");
+            requireDrawable(documentId, page);
+            float dpi = (float) Math.min(IN_PLACE_WIDTH_PX * 72.0d / widthPoints, IN_PLACE_MAX_HEIGHT_PX * 72.0d / heightPoints);
+            PDFRenderer renderer = new PDFRenderer(pdf);
+            renderer.setSubsamplingAllowed(true);
+            BufferedImage image = renderer.renderImageWithDPI(0, dpi, ImageType.RGB);
+            PageWatermark.draw(image, watermark);
+            ByteArrayOutputStream png = new ByteArrayOutputStream(32 * 1024);
+            if (!ImageIO.write(image, "PNG", png)) throw new IOException("PNG renderer is unavailable.");
+            return new PageImage(png.toByteArray(), image.getWidth(), image.getHeight(), 1, pdf.getNumberOfPages());
+        });
+        pageViews.appendInPlacePreviewOnce(new AuditEvent(
+                UUID.randomUUID(), tenantId, "USER", actorId, "DOCUMENT_PREVIEWED", "DOCUMENT",
+                documentId.toString(), now, correlationId, AuditOutcome.SUCCESS,
+                "{\"inPlace\":true" + levelDetail(viewable) + "}"), now.truncatedTo(java.time.temporal.ChronoUnit.DAYS));
+        return drawn;
+    }
+
     public SearchResults search(
             UUID tenantId,
             UUID documentId,

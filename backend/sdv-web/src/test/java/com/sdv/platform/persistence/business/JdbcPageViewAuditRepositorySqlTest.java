@@ -95,4 +95,35 @@ class JdbcPageViewAuditRepositorySqlTest {
                 DOC.toString(), Instant.now(), "c", AuditOutcome.SUCCESS, "{}");
         assertFalse(repository.appendPageEventOnce(event, VIEWING, 3, NOT_BEFORE));
     }
+
+    /** Task 0112 (Q-9): one in-place picture event per tenant, person, document and day, under a lock. */
+    @Test
+    void theInPlacePictureEventIsInsertedOncePerPersonDocumentAndDayUnderALock() {
+        when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenReturn(1);
+        AuditEvent event = new AuditEvent(UUID.randomUUID(), TENANT, "USER", "rita", "DOCUMENT_PREVIEWED", "DOCUMENT",
+                DOC.toString(), Instant.parse("2026-12-08T12:00:00Z"), "c", AuditOutcome.SUCCESS,
+                "{\"inPlace\":true,\"sensitivityLevel\":\"STANDARD\"}");
+        Instant dayStart = Instant.parse("2026-12-08T00:00:00Z");
+        assertTrue(repository.appendInPlacePreviewOnce(event, dayStart));
+
+        ArgumentCaptor<SqlParameterSource> lockParams = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(jdbc).queryForObject(contains("pg_advisory_xact_lock"), lockParams.capture(), eq(Object.class));
+        assertEquals("sdv-in-place:" + TENANT + ":rita:" + DOC, lockParams.getValue().getValue("key"));
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<SqlParameterSource> params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(jdbc).update(sql.capture(), params.capture());
+        String s = flat(sql.getValue());
+        assertTrue(s.contains("insert into audit_events"), s);
+        for (String part : List.of("where not exists", "tenant_id=:tenantId", "actor_id=:actorId", "action=:action",
+                "occurred_at>=:notBefore", "target_type='DOCUMENT'", "target_id=:targetId", "safe_details->>'inPlace'='true'")) {
+            assertTrue(s.contains(part), part + " missing in: " + s);
+        }
+        assertFalse(s.contains("viewingId"), "no viewing: once per day, not per viewing");
+        assertEquals("DOCUMENT_PREVIEWED", params.getValue().getValue("action"));
+        assertEquals(java.sql.Timestamp.from(dayStart), params.getValue().getValue("notBefore"));
+
+        when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenReturn(0);
+        assertFalse(repository.appendInPlacePreviewOnce(event, dayStart), "already recorded today: not written again");
+    }
 }

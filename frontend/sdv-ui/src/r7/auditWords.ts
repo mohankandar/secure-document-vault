@@ -49,7 +49,8 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   // Task 0028 / 0043: a Highly Confidential approval used, or given back because nothing left Vero.
   SENSITIVE_ACCESS_GRANT_USED: (w, f, d) => `${w} used an approval to ${d.kind === 'PRINT' ? 'print' : 'download'} ${f}`,
   SENSITIVE_ACCESS_GRANT_RETURNED: (w, f, d) => `${w}’s approval to ${d.kind === 'PRINT' ? 'print' : 'download'} ${f} was given back, because nothing left Vero`,
-  DOCUMENT_PREVIEWED: (w, f) => `${w} looked at the page previews of ${f}`,
+  // Task 0112 (Q-9): the first-page picture in Records is not an opening.
+  DOCUMENT_PREVIEWED: (w, f, d) => (d.inPlace === true ? `${w} saw the first page of ${f} in Records` : `${w} looked at the page previews of ${f}`),
   DOCUMENT_TEXT_SEARCHED: (w, f) => `${w} searched the text of ${f}`,
   DOCUMENT_PRINTED: (w, f) => `${w} printed ${f}`,
   DOCUMENT_TAG_ADDED: (w, f) => `${w} tagged ${f}`,
@@ -81,7 +82,8 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   AUDIT_REPORT_VERIFIED: (w, _f, d) => (d.matches === true ? `${w} verified a file: it matches a sealed audit report` : `${w} checked a file: it matches no sealed audit report`),
   BUSINESS_RECORD_OPENED: (w) => `${w} opened a record`,
   // Task 0022: a search across all fields says so ("searched all fields"); the text itself is never stored.
-  BUSINESS_SEARCH: (w, _f, d) => { const what = d.anywhere === true ? 'searched all fields' : 'searched records'; return n(d.resultCount) != null ? `${w} ${what} and found ${n(d.resultCount)}` : `${w} ${what}` },
+  // Task 0112: a live match (while typing) says so.
+  BUSINESS_SEARCH: (w, _f, d) => { const what = d.anywhere === true ? 'searched all fields' : 'searched records'; const live = d.live === true ? ' while typing' : ''; return n(d.resultCount) != null ? `${w} ${what} and found ${n(d.resultCount)}${live}` : `${w} ${what}${live}` },
   BUSINESS_RECENT_RECORDS_LISTED: (w) => `${w} looked at Recently viewed`,
   AUDIT_VIEWED: (w) => `${w} looked at the audit`,
   AUDIT_EXPORTED: (w, _f, d) => (n(d.rowCount) != null ? `${w} exported the audit (${n(d.rowCount)} event${n(d.rowCount) === 1 ? '' : 's'})` : `${w} exported the audit`),

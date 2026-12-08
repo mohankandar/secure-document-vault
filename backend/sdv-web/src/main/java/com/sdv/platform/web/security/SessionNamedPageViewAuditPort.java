@@ -42,6 +42,11 @@ public class SessionNamedPageViewAuditPort implements PageViewAuditPort {
     }
 
     @Override
+    public boolean appendInPlacePreviewOnce(AuditEvent event, Instant notBefore) {
+        return store.appendInPlacePreviewOnce(names.named(event), notBefore);
+    }
+
+    @Override
     public boolean appendPageEventOnce(AuditEvent pageEvent, UUID viewingId, int pageNumber, Instant notBefore) {
         return store.appendPageEventOnce(names.named(pageEvent), viewingId, pageNumber, notBefore);
     }

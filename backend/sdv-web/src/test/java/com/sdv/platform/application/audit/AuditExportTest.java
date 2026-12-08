@@ -178,6 +178,9 @@ class AuditExportTest {
         java.util.function.BiFunction<String, String, String> s = (action, details) -> AuditSentences.sentence(
                 AuditQueryService.AuditEntry.from(row(action, "subj", "Ari Admin", details, null, null, AuditOutcome.SUCCESS)));
         assertEquals("Ari Admin opened a document", s.apply("DOCUMENT_VIEW_OPENED", null));
+        // Task 0112 (Q-9): the first-page picture in place.
+        assertEquals("Ari Admin saw the first page of a document in Records", s.apply("DOCUMENT_PREVIEWED", "{\"inPlace\":true}"));
+        assertEquals("Ari Admin looked at the page previews of a document", s.apply("DOCUMENT_PREVIEWED", "{\"viewingId\":\"x\"}"));
         // Task 0112: a live match says it was while typing; a search is unchanged.
         assertEquals("Ari Admin searched records and found 2", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true}"));
         assertEquals("Ari Admin searched records and found 2 while typing", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true,\"live\":true}"));

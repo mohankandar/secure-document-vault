@@ -82,6 +82,14 @@ class DocumentViewerServicePageViewTest {
         }
 
         @Override
+        public boolean appendInPlacePreviewOnce(AuditEvent event, Instant notBefore) {
+            boolean exists = events.stream().anyMatch(e -> e.action().equals("DOCUMENT_PREVIEWED") && e.actorId().equals(event.actorId())
+                    && e.targetId().equals(event.targetId()) && !e.occurredAt().isBefore(notBefore) && e.safeDetailsJson().contains("\"inPlace\":true"));
+            if (!exists) events.add(event);
+            return !exists;
+        }
+
+        @Override
         public boolean appendPreviewEventOnce(AuditEvent event, UUID viewingId, Instant notBefore) {
             boolean exists = events.stream().anyMatch(e -> e.action().equals("DOCUMENT_PREVIEWED")
                     && e.safeDetailsJson().contains("\"viewingId\":\"" + viewingId + "\""));
