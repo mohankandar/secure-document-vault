@@ -326,8 +326,8 @@ export function GroupRows({ g, grouped, openKey, linkKey, selected, showTicks, d
   return (
     <div role="group" aria-label={head ? `Requests on ${head.head}` : 'Waiting requests'} className={showTicks ? 'fy-ticking' : undefined}>
       {head && <div className="fy-sub">
-        <input type="checkbox" className="fy-tick" aria-label={`Select all on ${head.head}`} disabled={tickables.length === 0} checked={tickables.length > 0 && on === tickables.length}
-          ref={(el) => { if (el) el.indeterminate = on > 0 && on < tickables.length }} onChange={(e) => onTick(tickables, e.target.checked)} />
+        <label className="fy-hit"><input type="checkbox" className="fy-tick" aria-label={`Select all on ${head.head}`} disabled={tickables.length === 0} checked={tickables.length > 0 && on === tickables.length}
+          ref={(el) => { if (el) el.indeterminate = on > 0 && on < tickables.length }} onChange={(e) => onTick(tickables, e.target.checked)} /></label>
         <b className={head.mono ? 'mono' : undefined}>{head.head}</b><span>{head.meta}</span>
       </div>}
       {g.items.map((w) => <RequestRow key={w.key} w={w} withContract={!grouped} current={w.key === openKey} fromEmail={w.key === linkKey} ticked={selected.has(w.key)}
@@ -344,8 +344,9 @@ export function RequestRow({ w, withContract, current, fromEmail, ticked, expire
   const what = w.type === 'release' ? `${releaseWhat(w.q)}${withContract ? ` (“${w.q.incidentName}”)` : ''}` : requestWhat(w.r, withContract, now)
   return (
     <div className={`fy-row${current ? ' current' : ''}${ticked ? ' ticked' : ''}`}>
-      <input type="checkbox" className="fy-tick" checked={ticked} disabled={!!why} onChange={(e) => onTick(e.target.checked)}
-        aria-label={why ?? `Select: ${who} ${what}`} title={why ?? undefined} />
+      {/* Task 0117: the label around the tick gives it a target the full height of the row (44 px wide on touch). */}
+      <label className="fy-hit"><input type="checkbox" className="fy-tick" checked={ticked} disabled={!!why} onChange={(e) => onTick(e.target.checked)}
+        aria-label={why ?? `Select: ${who} ${what}`} title={why ?? undefined} /></label>
       <button type="button" className="fy-row-main" aria-current={current ? 'true' : undefined} onClick={onOpen}>
         <span className="fy-kind">{kindLabel(w.type === 'release' ? 'RELEASE' : w.r.kind)}</span>
         <span className="fy-what"><b>{who}</b> {what}{w.type === 'request' && <span className="muted"> · “{w.r.reason}”</span>}

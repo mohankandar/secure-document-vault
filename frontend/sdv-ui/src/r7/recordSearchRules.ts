@@ -72,10 +72,19 @@ export function andList(words: string[]): string {
 /** "3 records", "25+ records" (more on the next page), "1 record". */
 export const recordCount = (n: number, more: boolean) => `${n}${more ? '+' : ''} record${n === 1 && !more ? '' : 's'}`
 
-/** Task 0112: Sort is of the page shown (the server sends best match first for "anywhere", else newest first). */
-export type SortKey = 'best' | 'updated'
-export function sortPage<T extends Pick<RecordItem, 'updatedAt'>>(rows: T[], key: SortKey): T[] {
+/**
+ * Task 0112: Sort is of the page shown (the server sends best match first for "anywhere", else newest first).
+ * Task 0117 (board RecordsC): also by the record's primary identifier (its first identifier), numbers in order; a
+ * record without one goes last. Best match exists only for an "anywhere" search; otherwise it reads as newest first.
+ */
+export type SortKey = 'best' | 'updated' | 'identifier'
+export const effectiveSort = (key: SortKey, anywhere: boolean): SortKey => (key === 'best' && !anywhere ? 'updated' : key)
+export function sortPage<T extends Pick<RecordItem, 'updatedAt' | 'identifiers'>>(rows: T[], key: SortKey): T[] {
   if (key === 'best') return rows
+  if (key === 'identifier') {
+    const id = (r: T) => r.identifiers[0]?.value ?? ''
+    return [...rows].sort((a, b) => (id(a) === '' ? 1 : 0) - (id(b) === '' ? 1 : 0) || id(a).localeCompare(id(b), undefined, { numeric: true, sensitivity: 'base' }))
+  }
   return [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
