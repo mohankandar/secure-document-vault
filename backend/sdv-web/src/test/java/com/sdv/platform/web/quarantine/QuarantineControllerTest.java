@@ -156,6 +156,34 @@ class QuarantineControllerTest {
         verify(service, never()).decide(any(), eq("decisions"), anyBoolean(), any());
     }
 
+    /** Task 0118 (0115b): the tiles' summary, with the list's role check; its four counts and nothing else, never cached. */
+    @Test
+    void onlyStewardsReadTheSummaryAndItCarriesTheFourCounts() throws Exception {
+        for (SdvRole role : EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.BUSINESS_ADMIN, SdvRole.IT_ADMIN)) {
+            signIn(role);
+            mvc.perform(get("/api/v1/quarantine/summary")).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("SDV-QUA-002"));
+        }
+        verifyNoInteractions(service);
+        when(service.summary(any())).thenReturn(new QuarantineService.QuarantineSummary(214, 3, 1, 7));
+        for (SdvRole role : EnumSet.of(SdvRole.DOCUMENT_STEWARD, SdvRole.RESTRICTED_STEWARD)) {
+            signIn(role);
+            String body = mvc.perform(get("/api/v1/quarantine/summary")).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                    .andExpect(jsonPath("$.documentsHeld").value(214))
+                    .andExpect(jsonPath("$.openIncidents").value(3))
+                    .andExpect(jsonPath("$.releaseRequested").value(1))
+                    .andExpect(jsonPath("$.releasedLast30Days").value(7))
+                    .andReturn().getResponse().getContentAsString();
+            assertEquals(Set.of("documentsHeld", "openIncidents", "releaseRequested", "releasedLast30Days"),
+                    new java.util.HashSet<>(JSON.readTree(body).propertyNames()), "the four counts only");
+        }
+        ArgumentCaptor<QuarantineService.Actor> actors = ArgumentCaptor.forClass(QuarantineService.Actor.class);
+        verify(service, times(2)).summary(actors.capture());
+        assertFalse(actors.getAllValues().get(0).clearance().highlyConfidential(), "the service decides the levels from the clearance");
+        assertTrue(actors.getAllValues().get(1).clearance().highlyConfidential());
+    }
+
     @Test
     void theExposureExportStreamsWithItsReference() throws Exception {
         signIn(SdvRole.DOCUMENT_STEWARD);

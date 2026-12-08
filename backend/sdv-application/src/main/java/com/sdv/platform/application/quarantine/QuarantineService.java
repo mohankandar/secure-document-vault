@@ -448,6 +448,29 @@ public class QuarantineService {
         }).toList(), next);
     }
 
+    /**
+     * Task 0118 (0115b, Q-13): the Quarantine page's four tiles, exact: documents still held by the open incidents,
+     * open incidents, open ones with a release request waiting, and incidents released (closed) in the last
+     * {@link #RELEASED_WINDOW_DAYS} days. The same who-may-know rule as {@link #incidentPage}, decided in the query;
+     * documents of a level the person can't open are never counted (a person who reviews every level also counts, as
+     * the list does, every document a filter incident being prepared has caught). Not audited, like the list.
+     */
+    public record QuarantineSummary(long documentsHeld, long openIncidents, long releaseRequested, long releasedLast30Days) { }
+
+    /** "Released, last 30 days": incidents whose closedAt is at most this many days ago. */
+    public static final int RELEASED_WINDOW_DAYS = 30;
+
+    public QuarantineSummary summary(Actor actor) {
+        Set<SensitivityLevel> levels = reviewable(actor);
+        QuarantineRepository.Summary s = quarantine.summary(actor.tenantId(),
+                new QuarantineRepository.Visibility(actor.actorId(), levels),
+                clock.instant().minus(java.time.Duration.ofDays(RELEASED_WINDOW_DAYS)));
+        long held = 0;
+        if (levels == null) held = s.heldAll();
+        else for (SensitivityLevel l : levels) held += s.heldAt(l);
+        return new QuarantineSummary(held, s.openIncidents(), s.releaseRequested(), s.releasedSince());
+    }
+
     /** Task 0108: a list page position, as text the screen hands back (opaque to it): the last row's order key. */
     static String listCursor(String status, Instant at, UUID id) {
         String raw = (status == null ? "" : status) + "|" + at + "|" + id;
@@ -521,6 +544,15 @@ public class QuarantineService {
 
     /** Task 0071: more than this many of one incident in a day goes through the whole-incident release. */
     public static final int SINGLE_RELEASES_A_DAY = 25;
+
+    /**
+     * Task 0071: how many of the incident's documents this person released one by one in the 24 hours before
+     * {@code now}. The limit check ({@code SDV-QUA-012}) and the incident view (task 0118: {@code singleReleasesToday})
+     * both count with this, so the screen's "n of 25" is the number the limit sees.
+     */
+    private long singleReleasesToday(Actor actor, UUID incidentId, Instant now) {
+        return quarantine.countSingleReleases(actor.tenantId(), incidentId, actor.actorId(), now.minus(java.time.Duration.ofDays(1)));
+    }
     static final int SINGLE_RELEASES_SHOWN = 200;
 
     private Counts counts(UUID tenantId, UUID incidentId) {
@@ -557,7 +589,8 @@ public class QuarantineService {
                 pending == null ? null : pending.requestId(),
                 pending == null ? null : pending.requestedByName(), pending == null ? null : pending.expiresAt(),
                 progress.preparing(), progress.prepared(), progress.expected(), PAGE,
-                c.releasing() && incident.open(), c.released(), page.next(), singleReleases(actor, incident), declined);
+                c.releasing() && incident.open(), c.released(), page.next(), singleReleases(actor, incident), declined,
+                singleReleasesToday(actor, incidentId, clock.instant()));
     }
 
     /** Documents of levels the person can't open: counted from the incident, never listed. */
@@ -669,7 +702,7 @@ public class QuarantineService {
                     .orElseThrow(() -> new CodedRefusal.Conflict(SdvErrorCode.QUA_011, NOT_QUARANTINED));
             if (byFilter.isEmpty()) quarantine.lockIncident(actor.tenantId(), q.incidentId());
             // Task 0071: under the incident's lock, so two at once can't pass it together.
-            if (quarantine.countSingleReleases(actor.tenantId(), q.incidentId(), actor.actorId(), now.minus(java.time.Duration.ofDays(1))) >= SINGLE_RELEASES_A_DAY) {
+            if (singleReleasesToday(actor, q.incidentId(), now) >= SINGLE_RELEASES_A_DAY) {
                 throw new CodedRefusal.Conflict(SdvErrorCode.QUA_012, "You released " + SINGLE_RELEASES_A_DAY
                         + " documents of this incident in the last day. Ask for the release of the whole incident.");
             }
@@ -1045,7 +1078,9 @@ public class QuarantineService {
                                /* Task 0071: for the incident's creator; null for anyone else. */
                                List<SingleRelease> singleReleases,
                                /* Task 0114b: for the person whose release request was declined; null for anyone else. */
-                               DeclinedReleaseView declinedRelease) { }
+                               DeclinedReleaseView declinedRelease,
+                               /* Task 0118 (0115b): this person's single releases of this incident in the last 24 hours, as the limit counts them. */
+                               long singleReleasesToday) { }
 
     /** Task 0114b: who declined the person's release request, when and why (the reason is null for older declines). */
     public record DeclinedReleaseView(String declinedByName, Instant declinedAt, String reason) { }

@@ -1637,6 +1637,19 @@ async function v2States(page: Page, testInfo: TestInfo, shots: Shot[]) {
   await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
   await shoot('viewer-business-user')
 
+  // Task 0118 (0117c): the Business user's For you (their own requests and the updates on them; nothing to decide).
+  // A Business user has it only once a Business admin lets Business users redact (that is how they ask).
+  await openApp(page, '/')
+  const forYou = areaTab(page, 'For you')
+  if (await forYou.isVisible().catch(() => false)) {
+    await forYou.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'For you' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Only a Business admin decides requests.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Your requests' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: /^(Approve|Decline)/ })).toHaveCount(0)
+    await shoot('for-you-business-user')
+  } else testInfo.annotations.push({ type: 'not-captured', description: 'For you is not on the Business user’s bar: Business users may not redact in this entity, so they have no requests' })
+
   // Viewer as the Restricted steward, and "Let IT look" from the person who opened the document (the granting side).
   await openApp(page, '/')
   await selectRole(page, 'Restricted Steward')
@@ -3290,9 +3303,10 @@ test.describe('SDV role-based screen capture', () => {
     await page.reload()
     await signedIn(page)
     const bar = page.getByRole('status', { name: 'Support session' })
-    await expect(bar).toContainText(/Acme Lending · granted by .+ \(IT\) · technical only, no document content/, { timeout: 15000 })
+    // Task 0118 (0116b, Q-14 B): the bar shows the reason the IT admin gave, and End session.
+    await expect(bar).toContainText(/Acme Lending · granted by .+ \(IT\) · “Screen tour” · technical only, no document content/, { timeout: 15000 })
     await expect(bar).toContainText(/\d h( \d+ min)? left|\d+ min left/)
-    await expect(bar).not.toContainText('Screen tour')
+    await expect(bar.getByRole('button', { name: 'End session', exact: true })).toBeVisible()
     await expectNoRecordsAccess(page, testInfo, 'Platform operations')
     await captureAccountMenu(page, testInfo)
     await captureSectionTabs(page, testInfo, 'Platform operations sections', [
@@ -3312,6 +3326,20 @@ test.describe('SDV role-based screen capture', () => {
     await opsTab(page, 'Checks').click()
     await checksChecks(page, OPS_HEADERS)
     await aboutChecks(page, testInfo, 'operations', 'configuration', 'Aiko Tanaka')
+    // Task 0118: Platform operations can't grant or extend a session (only IT can), and ends its own early: it asks to
+    // confirm, then the page shows that no session is open.
+    const refusedGrant = await page.request.post(SESSIONS, { headers: { ...OPS_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 240, reason: 'Longer please' } })
+    expect(refusedGrant.status()).toBe(403)
+    await bar.getByRole('button', { name: 'End session', exact: true }).click()
+    const confirm = page.getByRole('dialog', { name: 'End the support session now?' })
+    await expect(confirm).toBeVisible()
+    await capture(page, testInfo, 'operations-end-session-confirm')
+    await confirm.getByRole('button', { name: 'Keep it', exact: true }).click()
+    await expect(confirm).toBeHidden()
+    await bar.getByRole('button', { name: 'End session', exact: true }).click()
+    await page.getByRole('dialog', { name: 'End the support session now?' }).getByRole('button', { name: 'End session', exact: true }).click()
+    await signedIn(page)
+    await expect(page.getByRole('heading', { name: /^No support session is open for / })).toBeVisible({ timeout: 15000 })
     await endOpen()
   })
 

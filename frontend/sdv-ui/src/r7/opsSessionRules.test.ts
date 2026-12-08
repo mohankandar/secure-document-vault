@@ -1,7 +1,7 @@
 // Task 0116 item 5: the support session's rules and words (server limits from SupportSessionService, SDV-SUP-001).
 import { describe, expect, it } from 'vitest'
 import {
-  SESSION_LENGTHS, SESSION_MAX_MINUTES, endedSessions, grantedByWords, lengthWords, msLeft, openSession, sessionBar, sessionEndWords,
+  SESSION_LENGTHS, SESSION_MAX_MINUTES, canEndOwnSession, endedSessions, grantedByWords, lengthWords, msLeft, openSession, sessionBar, sessionEndWords,
   sessionFormProblem, sessionReasonCount, timeLeftWords, type SupportSession,
 } from './opsSessionRules'
 
@@ -54,6 +54,8 @@ describe('the IT list', () => {
   })
   it('says how it ended and how long it was given for', () => {
     expect(sessionEndWords(ended)).toBe('Ended early by Sam Ito')
+    expect(sessionEndWords({ ...ended, endReason: 'ENDED_BY_SUPPORT', endedByName: 'Max' })).toBe('Ended by support (Max)')
+    expect(sessionEndWords({ ...ended, endReason: 'ENDED_BY_SUPPORT', endedByName: null })).toBe('Ended by support')
     expect(sessionEndWords(old)).toBe('Time ran out')
     expect(lengthWords(iso(0), iso(240))).toBe('4 hours')
     expect(lengthWords(iso(0), iso(60))).toBe('1 hour')
@@ -63,9 +65,17 @@ describe('the IT list', () => {
 })
 
 describe('Platform operations’ session bar', () => {
-  it('shows the customer, who granted it and the time left; never the reason', () => {
-    expect(sessionBar({ open: true, sessionId: 's1', expiresAt: iso(192), grantedByName: 'Jordan Lee' }, 'Acme Lending', NOW))
-      .toEqual({ state: 'open', customer: 'Acme Lending', grantedBy: 'Jordan Lee', left: '3 h 12 min left' })
+  it('shows the customer, who granted it, the time left and (task 0118) the reason', () => {
+    expect(sessionBar({ open: true, sessionId: 's1', expiresAt: iso(192), grantedByName: 'Jordan Lee', reason: ' INC-20431 slow search ' }, 'Acme Lending', NOW))
+      .toEqual({ state: 'open', customer: 'Acme Lending', grantedBy: 'Jordan Lee', left: '3 h 12 min left', reason: 'INC-20431 slow search', sessionId: 's1' })
+    expect(sessionBar({ open: true, sessionId: 's1', expiresAt: iso(192), grantedByName: 'Jordan Lee' }, 'Acme', NOW))
+      .toMatchObject({ state: 'open', reason: null })
+  })
+  it('task 0118: End session only for an open session whose reference is known', () => {
+    expect(canEndOwnSession(sessionBar({ open: true, sessionId: 's1', expiresAt: iso(30), grantedByName: 'J' }, 'Acme', NOW))).toBe(true)
+    expect(canEndOwnSession(sessionBar({ open: true, sessionId: null, expiresAt: iso(30), grantedByName: 'J' }, 'Acme', NOW))).toBe(false)
+    expect(canEndOwnSession(sessionBar({ open: true, sessionId: 's1', expiresAt: iso(-1), grantedByName: 'J' }, 'Acme', NOW))).toBe(false)
+    expect(canEndOwnSession(sessionBar(null, 'Acme', NOW))).toBe(false)
   })
   it('fails closed: no status, a closed one or one past its end is no session', () => {
     expect(sessionBar(null, 'Acme', NOW)).toEqual({ state: 'none' })

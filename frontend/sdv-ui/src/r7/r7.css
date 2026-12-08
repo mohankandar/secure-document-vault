@@ -1358,6 +1358,14 @@ button.v-tile:active { transform: scale(.97); }
 .fy-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); font-size: var(--fs-small); }
 .fy-line b { font-weight: 600; }
 .fy-new { margin-right: 8px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--warn-bg); color: var(--warn-ink); }
+/* Task 0118 (0117c): a Business user's own requests: kind, contract and reason, status, time; no buttons. */
+.fy-own .fy-kind { min-width: 110px; }
+.fy-own-why { display: block; margin-top: 2px; color: var(--bad-ink); }
+.fy-own-status { font-size: 12px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--control); white-space: nowrap; }
+.fy-own-status.ok { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+.fy-own-status.bad { background: var(--bad-bg); color: var(--bad-ink); border-color: transparent; }
+.fy-own-status.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+.fy-own-soon { color: var(--warn-ink); }
 .fy-problem { display: block; }
 .v-fold-meta { font-size: var(--fs-small); font-weight: 400; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The light bar at the bottom while requests are ticked. */

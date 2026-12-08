@@ -8,31 +8,30 @@ import { refusalText } from './Sensitivity'
 import { IncidentPanel } from './QuarantinePanel'
 import type { Source } from './model'
 import {
-  countQuarantineFilter, openQuarantineIncidents, quarantineByFilter, quarantineDocument, quarantineIncidents, schema, toSource,
+  countQuarantineFilter, openQuarantineIncidents, quarantineByFilter, quarantineDocument, quarantineIncidents, quarantineSummary, schema, toSource,
   type QuarantineCount, type QuarantineFilter, type QuarantineIncidentPage, type QuarantineIncidentSummary,
 } from './liveApi'
 import { NAME_MAX, REASON_MAX, countWords, filterProblem, inQuarantineCount, nameReady, plural, reasonReady } from './quarantineWords'
 import {
-  QUARANTINE_TILES, RELEASED_HINT, incidentChips, incidentLine, isOpen, quarantineTileCounts, startHint, tileCountWords, tileMatches, tileTitle,
-  type QuarantineTileId,
+  QUARANTINE_TILES, RELEASED_HINT, incidentChips, incidentLine, isOpen, quarantineTileCounts, startHint, tileMatches,
+  type QuarantineTileId, type SummaryState,
 } from './quarantineRules'
 
 // Task 0115 (SPEC §7, boards QuarantineV2 and IpadV2 "Quarantine"): the Stewards' Quarantine page. It replaces the
 // task 0049 screens (list, incident page, exposure drawer). Tiles (Documents held now, Open incidents, Release
-// requested, Released last 30 days) count the incidents loaded and filter the list; the folding groups are Open and
+// requested, Released last 30 days) show the server's summary (task 0118, Q-13: exact, "…" while it loads, never a
+// number guessed from the pages) and filter the list; the folding groups are Open and
 // Released (folded, the history); rows are plain (name, "documents · how · who", date, status, ›). A row opens the
 // incident panel on top of the list from the right (QuarantinePanel.tsx), a sheet on iPad and phone. A Restricted
 // steward starts an incident by filter (NewIncident). QuarantineDialog quarantines one document from the record panel
 // and the viewer. Every refusal is said in the catalog's words for its code (task 0044).
 
-/** The list: the first page (for the tiles, open question Q-13) and the page shown; pages holds the positions passed. */
-type ListState = { first: QuarantineIncidentPage; shown: QuarantineIncidentPage }
-
 export function Quarantine() {
   const { can } = useStore()
   const allowed = can('QUARANTINE_DOCUMENTS')
   const byFilter = can('QUARANTINE_BY_FILTER')
-  const [list, setList] = useState<ListState | null>(null)
+  const [list, setList] = useState<QuarantineIncidentPage | null>(null)
+  const [summary, setSummary] = useState<SummaryState>('loading')
   const [pages, setPages] = useState<string[]>([])
   const [error, setError] = useState<Failure | null>(null)
   const [reload, setReload] = useState(0)
@@ -45,11 +44,22 @@ export function Quarantine() {
   useEffect(() => {
     if (!allowed) return
     let active = true
-    Promise.all([quarantineIncidents(), after ? quarantineIncidents(after) : Promise.resolve(null)])
-      .then(([first, shown]) => { if (active) { setList({ first, shown: shown ?? first }); setError(null) } })
+    quarantineIncidents(after)
+      .then((page) => { if (active) { setList(page); setError(null) } })
       .catch((e) => { if (active) setError(loadFailed('Quarantine incidents did not load', e)) })
     return () => { active = false }
   }, [allowed, reload, after])
+
+  // Task 0118 (0115b): the tiles' counts, read again whenever the list is (after a release or a request too).
+  useEffect(() => {
+    if (!allowed) return
+    let active = true
+    setSummary('loading')
+    quarantineSummary()
+      .then((s) => { if (active) setSummary(s) })
+      .catch(() => { if (active) setSummary('failed') })
+    return () => { active = false }
+  }, [allowed, reload])
 
   return (
     <div className="v-page">
@@ -61,7 +71,7 @@ export function Quarantine() {
           : creating ? <NewIncident onCancel={() => setCreating(false)} onCreated={(i) => { setCreating(false); setPages([]); setReload((x) => x + 1); setOpened(i) }} />
           : error && !list ? <FailureNotice failure={error} loadTitle="Quarantine incidents didn't load" onRetry={() => setReload((x) => x + 1)} />
           : !list ? <SkeletonRows rows={5} columns={4} label="Loading the quarantine incidents" />
-          : <IncidentList list={list} pages={pages} tile={tile} byFilter={byFilter} openId={opened?.id ?? null} onTile={(t) => setTile(tile === t ? null : t)}
+          : <IncidentList list={list} summary={summary} pages={pages} tile={tile} byFilter={byFilter} openId={opened?.id ?? null} onTile={(t) => setTile(tile === t ? null : t)}
             onPage={(_, p) => setPages(p)} onOpen={(i) => setOpened({ id: i.incidentId, name: i.name })} />}
       </div>
       {opened && <IncidentPanel incidentId={opened.id} name={opened.name} onClose={() => { setOpened(null); setReload((x) => x + 1) }} onChanged={() => setReload((x) => x + 1)} />}
@@ -70,21 +80,21 @@ export function Quarantine() {
 }
 
 /** The tiles, the Open and Released groups and the pager (drawn without loading, so it can be tested). */
-export function IncidentList({ list, pages, tile, byFilter, openId, onTile, onPage, onOpen, now = Date.now() }: {
-  list: ListState; pages: string[]; tile: QuarantineTileId | null; byFilter: boolean; openId: string | null
+export function IncidentList({ list, summary, pages, tile, byFilter, openId, onTile, onPage, onOpen, now = Date.now() }: {
+  list: QuarantineIncidentPage; summary: SummaryState; pages: string[]; tile: QuarantineTileId | null; byFilter: boolean; openId: string | null
   onTile: (t: QuarantineTileId) => void; onPage: (after: string | null, pages: string[]) => void; onOpen: (i: QuarantineIncidentSummary) => void; now?: number
 }) {
-  const counts = quarantineTileCounts(list.first.items, list.first.next, now)
-  const items = list.shown.items
+  const counts = quarantineTileCounts(summary)
+  const items = list.items
   const shown = items.filter((i) => tileMatches(i, tile, now))
   const open = shown.filter(isOpen)
   const released = shown.filter((i) => !isOpen(i))
   // More on later pages: open ones while this page has no released one; released ones whenever there is a next page.
-  const more = !!list.shown.next
+  const more = !!list.next
   const openMore = more && items.every(isOpen)
   return <>
     <Tiles label="Quarantine at a glance">
-      {QUARANTINE_TILES.map((t) => <Tile key={t.id} label={t.label} count={tileCountWords(counts[t.id])} title={tileTitle(counts[t.id])} kind={t.colour} on={tile === t.id} onClick={() => onTile(t.id)} />)}
+      {QUARANTINE_TILES.map((t) => <Tile key={t.id} label={t.label} count={counts[t.id].text} title={counts[t.id].title} kind={t.colour} on={tile === t.id} onClick={() => onTile(t.id)} />)}
     </Tiles>
     {tile !== 'released' && <FoldGroup title="Open" count={`${open.length}${openMore ? '+' : ''}`} meta={startHint(byFilter)}>
       <section className="v-panel qa-list" aria-label="Open incidents">
@@ -99,7 +109,7 @@ export function IncidentList({ list, pages, tile, byFilter, openId, onTile, onPa
       </section>
     </FoldGroup>}
     {tile === 'released' && released.length === 0 && <EmptyCard title="No incident released in the last 30 days">Released incidents stay as history, with who released each document.</EmptyCard>}
-    <Pager next={list.shown.next} pages={pages} onPage={onPage} />
+    <Pager next={list.next} pages={pages} onPage={onPage} />
   </>
 }
 

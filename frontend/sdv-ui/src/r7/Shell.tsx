@@ -11,6 +11,7 @@ import { endOidcSession, isLocalSecurityMode } from '../auth'
 import { Records } from './Records'
 import { Governance } from './Governance'
 import { ForYou, useForYouCount } from './ForYou'
+import { mayUseForYou } from './forYouRules'
 import { TenantAdmin } from './TenantAdmin'
 import { Operations } from './Operations'
 import { OpsNoSession } from './OpsSession'
@@ -199,7 +200,7 @@ function ShellInner() {
   const localPersona: LocalPersona | null = localMode ? (getLocalTestPersona() ?? role.id) : null
   const person = accountPerson(liveSession, heldRoles.map((r) => r.id), localPersona)
 
-  const allowed = (route.area === 'system' && showDevelopmentUtilities) || (route.area === 'foryou' && !!liveSession && ['APPROVE_SENSITIVE_ACCESS', 'CHANGE_SENSITIVITY_LEVEL'].some((c) => liveSession.capabilities.includes(c))) || (route.area === 'workspace' && !!liveSession?.capabilities.includes('SEARCH_RECORDS')) || (route.area === 'governance' && !!liveSession && ['CONFIGURE_ROLE_PERMISSIONS','CONFIGURE_RETENTION','CONFIGURE_METADATA_SEARCH','CONFIGURE_BUSINESS_LIMITS','APPROVE_SENSITIVE_ACCESS','MANAGE_LEGAL_HOLD','VIEW_INTAKE_REPORTS','GENERATE_AUDIT_REPORT'].some(c=>liveSession.capabilities.includes(c))) || (route.area === 'quarantine' && !!liveSession?.capabilities.includes('QUARANTINE_DOCUMENTS')) || (route.area === 'tenant' && !!liveSession?.capabilities.includes('CONFIGURE_INGESTION_SOURCES')) || (route.area === 'operations' && !!liveSession?.capabilities.includes('VIEW_TECHNICAL_FAILURES'))
+  const allowed = (route.area === 'system' && showDevelopmentUtilities) || (route.area === 'foryou' && !!liveSession && mayUseForYou(liveSession.capabilities)) || (route.area === 'workspace' && !!liveSession?.capabilities.includes('SEARCH_RECORDS')) || (route.area === 'governance' && !!liveSession && ['CONFIGURE_ROLE_PERMISSIONS','CONFIGURE_RETENTION','CONFIGURE_METADATA_SEARCH','CONFIGURE_BUSINESS_LIMITS','APPROVE_SENSITIVE_ACCESS','MANAGE_LEGAL_HOLD','VIEW_INTAKE_REPORTS','GENERATE_AUDIT_REPORT'].some(c=>liveSession.capabilities.includes(c))) || (route.area === 'quarantine' && !!liveSession?.capabilities.includes('QUARANTINE_DOCUMENTS')) || (route.area === 'tenant' && !!liveSession?.capabilities.includes('CONFIGURE_INGESTION_SOURCES')) || (route.area === 'operations' && !!liveSession?.capabilities.includes('VIEW_TECHNICAL_FAILURES'))
   return (
     <div className="r7">
       <div className="v-app">

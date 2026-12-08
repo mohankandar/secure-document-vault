@@ -22,7 +22,7 @@ Every HTTP address Vero answers, grouped by controller. All controllers live in 
    - `SessionEntitiesController` `GET /api/v1/session/entities`: also answers an `EntityChoicePrincipal`; otherwise `requirePrincipal()` only. `POST /api/v1/session/entity-switch`: `requirePrincipal()` only; it records the switch in the audit and refuses (`SDV-AUT-010`) a `from` entity that is not one of the sign-in's.
    - `SessionCapabilitiesController` `GET /api/v1/session`: `requirePrincipal()` only (it reports the caller's own capabilities).
    - `SystemInfoController` `GET /api/v1/system/info`: `requirePrincipal()` only; profiles and schema details only with `VIEW_TECHNICAL_FAILURES` (`AuthorizationService.has`, no audit; task 0110b: so Platform Operations only in a support session).
-   - `SupportSessionController` `GET /api/v1/support-session`: the `PLATFORM_OPERATIONS_ADMIN` role (it has no capability outside a session), else `require(CONFIGURE_TENANT_AUTH)`.
+   - `SupportSessionController` `GET /api/v1/support-session`: the `PLATFORM_OPERATIONS_ADMIN` role (it has no capability outside a session), else `require(CONFIGURE_TENANT_AUTH)`. Task 0118: `POST /api/v1/support-session/{sessionId}/end`: the `PLATFORM_OPERATIONS_ADMIN` role (else `SDV-SUP-003`), then `require(VIEW_TECHNICAL_FAILURES)`, which Platform Operations passes only while the entity's session is open (the gate).
    - `ItLookController` `/api/v1/it/it-look/**`: the `IT_ADMIN` **role** (else `SDV-ITL-004`); the look itself is the permission (`ItLookService.open`).
    - `FoundationAdminController` `GET /api/v1/admin/foundation/context`: `requirePrincipal()` only.
    - `OperationsController` `GET /api/v1/operations/capacity-banner`: `requirePrincipal()` only.
@@ -235,7 +235,7 @@ All answers carry `no-store` and a strict content security policy.
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | POST | `/api/v1/business/documents/{documentId}/access-requests` | `REQUEST_SENSITIVE_ACCESS` (Restricted Steward); else `SDV-APR-001` | Asks to print or download a Highly Confidential document (`kind`, `reason`). 201. | `AccessRequestService.requestPrintOrDownload` | `ACCESS_REQUEST_CREATED` |
-| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-APR-015` | The person's own requests; task 0114b: a declined one carries its `declineReason`. | `AccessRequestService.mine` | none |
+| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards) or, task 0118 (0117c), `PERMANENT_REDACTION` (whoever may redact: a Business user once a Business admin switches it on, since a held-document redaction is how they ask); else `SDV-APR-015` (audited `AUTHORIZATION_DENIED` on `CHANGE_SENSITIVITY_LEVEL`) | Only the caller's own requests (`requested_by` = the caller, this entity), newest first, at most 100, expiring overdue ones first; no right over anyone else's. Fields: `requestId`, `kind`, `scope`, `status`, `documentId`, `requestedLevel`, `reason`, `requestedAt`, `decidedAt`, `expiresAt`, `usedAt`, `sourceId`, `primaryIdentifier`, `primaryIdentifierLabel`, `declineReason` (task 0114b). `Cache-Control: no-store`. | `AccessRequestService.mine` | none (`ACCESS_REQUEST_EXPIRED` for any it expires) |
 
 ## IntakeNoticeController (`WEB/business`)
 
@@ -271,14 +271,15 @@ Task 0110b, "Let IT look" (`docs/product/ROLES-AND-ACCESS.md` section 6). Screen
 
 ## SupportSessionController (`WEB/grants`)
 
-Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Screens (task 0116): IT › Status, "Access granted to you and to support" (`UI/ItAccess.tsx`: list, grant, End now), and the Operations session bar (`UI/OpsSession.tsx`, from the status call). The status call carries no reason, so the bar shows none; Platform operations cannot end a session (only the IT Admin can).
+Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Screens (task 0116): IT › Status, "Access granted to you and to support" (`UI/ItAccess.tsx`: list, grant, End now), and the Operations session bar (`UI/OpsSession.tsx`, from the status call). Task 0118 (0116b, Q-14 B): the status call carries the reason, and Platform operations ends the session it works in at its own address (the bar's End session); it never grants or extends one (the IT Admin's addresses need `CONFIGURE_TENANT_AUTH`). A session names only the entity, so "its own" is the entity's open session.
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/support-sessions` | `CONFIGURE_TENANT_AUTH` (IT Admin) | The entity's sessions, newest first (max 50). | `SupportSessionService.recent` | none |
 | POST | `/api/v1/admin/support-sessions` | same | Opens a session for Platform Operations (body `minutes` 1–240, `reason` 3–500; 201; `SDV-SUP-001`, one open per entity `SDV-SUP-002`). | `SupportSessionService.grant` | `SUPPORT_SESSION_GRANTED` |
-| POST | `/api/v1/admin/support-sessions/{sessionId}/end` | same | Ends the open session now (`SDV-SUP-003`). | `SupportSessionService.end` | `SUPPORT_SESSION_ENDED` |
-| GET | `/api/v1/support-session` | role `PLATFORM_OPERATIONS_ADMIN`, or `CONFIGURE_TENANT_AUTH` | Whether a session is open in the entity, until when, granted by whom (no reason). | `SupportSessionService.status` | none |
+| POST | `/api/v1/admin/support-sessions/{sessionId}/end` | same | Ends the open session now (`SDV-SUP-003`). | `SupportSessionService.end` (`BY_IT_ADMIN`) | `SUPPORT_SESSION_ENDED` (`endReason` `ENDED_BY_IT`, `endedBy`, `endedByRole` `IT_ADMIN`) |
+| GET | `/api/v1/support-session` | role `PLATFORM_OPERATIONS_ADMIN`, or `CONFIGURE_TENANT_AUTH` | Whether a session is open in the entity: `{open, sessionId, expiresAt, grantedByName, reason}` (task 0118: `reason` added; all null when none is open). | `SupportSessionService.status` | none |
+| POST | `/api/v1/support-session/{sessionId}/end` | Task 0118: role `PLATFORM_OPERATIONS_ADMIN` (else 404 `SDV-SUP-003`) and `VIEW_TECHNICAL_FAILURES` through the open session (else 403 `SDV-ROL-006`, audited `AUTHORIZATION_DENIED`) | Platform Operations ends the open session of the entity it works in, now. No body. Another entity's session, or one ended or past its time: 404 `SDV-SUP-003`. Answers the entity's status after the end (`open: false`). | `SupportSessionController.endOwn` › `SupportSessionService.end` (`BY_PLATFORM_OPERATIONS`), then `status` | `SUPPORT_SESSION_USED` (the check), `SUPPORT_SESSION_ENDED` (`endReason` `ENDED_BY_SUPPORT`, `endedBy`, `endedByRole` `PLATFORM_OPERATIONS_ADMIN`) |
 
 ## QuarantineReleaseController (`WEB/admin`)
 
@@ -298,7 +299,8 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Scre
 | POST | `/api/v1/quarantine/filter/count` | `QUARANTINE_BY_FILTER` (Restricted Steward); else `SDV-QUA-003` | Counts documents a filter matches (received days, sending system, field values). | `QuarantineService.countMatching` | none |
 | POST | `/api/v1/quarantine/filter` | same | Quarantines exactly `expectedCount` documents by filter, or nothing. 201. | `QuarantineService.quarantineByFilter` | `QUARANTINE_INCIDENT_CREATED`, `DOCUMENT_QUARANTINED` (rows written in the background) |
 | GET | `/api/v1/quarantine/incidents?after=` | `QUARANTINE_DOCUMENTS` | Lists incidents, 50 a page: `{items, next}`; a bad `after` is `SDV-QUA-004`. | `QuarantineService.incidentPage` | none |
-| GET | `/api/v1/quarantine/incidents/{incidentId}?after=` | same | One incident with a page of its documents. | `QuarantineService.incident` | none |
+| GET | `/api/v1/quarantine/summary` | `QUARANTINE_DOCUMENTS` | Task 0118 (0115b, Q-13): the Quarantine tiles, exact: `{documentsHeld, openIncidents, releaseRequested, releasedLast30Days}`. Only incidents the person may know of (the list's rule), and never a document of a level they can't open; released counted by `closedAt` within 30 days. `no-store`. | `QuarantineService.summary` | none |
+| GET | `/api/v1/quarantine/incidents/{incidentId}?after=` | same | One incident with a page of its documents; task 0118: `singleReleasesToday`, the caller's single releases of this incident in the last 24 hours (the count `SDV-QUA-012` checks). | `QuarantineService.incident` | none |
 | POST | `/api/v1/quarantine/incidents/{incidentId}/release-request` | same | Asks a Business Admin to release the whole incident. 201. | `QuarantineService.requestIncidentRelease` | `QUARANTINE_RELEASE_REQUESTED` |
 | GET | `/api/v1/quarantine/incidents/{incidentId}/exposure?after=` | same | Who opened, printed or downloaded the incident's documents. | `QuarantineService.exposure` | none |
 | GET | `/api/v1/quarantine/incidents/{incidentId}/exposure/export` | same | Streams that report as CSV (`X-SDV-Export-Reference`). | `QuarantineService.openExposureExport` | `QUARANTINE_EXPOSURE_EXPORT_STARTED`, `QUARANTINE_EXPOSURE_EXPORTED` |
@@ -308,7 +310,7 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Scre
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/legal-holds/documents?identifier=` | `MANAGE_LEGAL_HOLD` (Business Admin); else `SDV-HLD-001` | Finds documents by record identifier to put on hold. | `LegalHoldService.find` | none |
-| GET | `/api/v1/admin/legal-holds` | same | Active holds. | `LegalHoldService.active` | none |
+| GET | `/api/v1/admin/legal-holds?after=` | same | Holds in place, newest first, 50 a page (task 0118): `{items, next, total}`; `after` is the `next` of the page before (none: the first page; one Vero didn't give: 400 `SDV-HLD-013`); `next` null on the last page; `total` counts every hold in place. | `LegalHoldService.active` (`holdAfter`, `holdCursor`) | none |
 | POST | `/api/v1/admin/legal-holds` | same | Puts a document on hold (`documentId`, `reason`). 201. | `LegalHoldService.place` | `LEGAL_HOLD_PLACED` |
 | POST | `/api/v1/admin/legal-holds/{holdId}/release` | same | Asks another Business Admin to release the hold. 202. | `AccessRequestService.requestHoldRelease` | `ACCESS_REQUEST_CREATED` |
 | GET | `/api/v1/admin/legal-holds/release-requests` | same | Holds whose release is waiting. | `AccessRequestService.holdReleasesWaiting` | none |

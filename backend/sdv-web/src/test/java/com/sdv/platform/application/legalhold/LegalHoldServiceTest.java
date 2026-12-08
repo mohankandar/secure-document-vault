@@ -232,4 +232,67 @@ class LegalHoldServiceTest {
         assertFalse(json.contains("status"), "the document's state is for the server's checks only");
         assertFalse(json.contains("submissionId") || json.contains("sourceId"), json);
     }
+
+    /**
+     * Task 0118 (0116b, Q-14 B): holds in place come 50 a page, past the old 200 limit, every hold exactly once in a
+     * stable order (placed, newest first, then hold ID; holds placed at the same moment don't get lost between pages).
+     */
+    @Test
+    void holdsInPlaceComeFiftyAPageWellPastTwoHundredEachExactlyOnce() {
+        List<LegalHoldRepository.HoldRow> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 230; i++) {
+            // Three holds share each moment, so the hold ID decides the order between them.
+            Instant at = NOW.minusSeconds(i / 3);
+            UUID hold = UUID.randomUUID();
+            UUID document = UUID.randomUUID();
+            all.add(new LegalHoldRepository.HoldRow(new LegalHold(hold, TENANT, document, "Case " + i, "admin", "Ari Admin", at,
+                    null, null, null), new DocumentFacts(document, SOURCE, SUB, "AVAILABLE", SensitivityLevel.STANDARD, at, 1,
+                    "3000" + i, "Contract number", hold)));
+        }
+        java.util.Comparator<LegalHoldRepository.HoldRow> order = java.util.Comparator
+                .comparing((LegalHoldRepository.HoldRow r) -> r.hold().placedAt()).reversed()
+                .thenComparing(r -> r.hold().holdId());
+        all.sort(order);
+        java.util.Collections.shuffle(all.subList(0, all.size())); // the fake sorts as the query does
+        when(repository.countActive(TENANT)).thenReturn(230L);
+        when(repository.findActive(eq(TENANT), any(), anyInt())).thenAnswer(call -> {
+            LegalHoldRepository.HoldAfter after = call.getArgument(1);
+            int limit = call.getArgument(2);
+            return all.stream().sorted(order).filter(r -> after == null
+                            || r.hold().placedAt().isBefore(after.placedAt())
+                            || (r.hold().placedAt().equals(after.placedAt()) && r.hold().holdId().compareTo(after.holdId()) > 0))
+                    .limit(limit).toList();
+        });
+
+        List<UUID> seen = new java.util.ArrayList<>();
+        String after = null;
+        int pages = 0;
+        do {
+            LegalHoldService.HoldPage page = service.active(TENANT, after);
+            assertEquals(230L, page.total(), "the real count, not the page's length");
+            assertTrue(page.items().size() <= LegalHoldService.LIST_PAGE);
+            page.items().forEach(v -> seen.add(v.holdId()));
+            after = page.next();
+            pages++;
+            if (after != null) assertEquals(LegalHoldService.LIST_PAGE, page.items().size());
+        } while (after != null && pages < 10);
+
+        assertEquals(5, pages, "50, 50, 50, 50, 30");
+        assertEquals(all.stream().sorted(order).map(r -> r.hold().holdId()).toList(), seen);
+        verify(repository, atLeastOnce()).findActive(eq(TENANT), any(), eq(LegalHoldService.LIST_PAGE + 1));
+        verify(audit, never()).append(any());
+    }
+
+    @Test
+    void aPageCursorVeroDidNotGiveIsRefused() {
+        for (String bad : new String[] {"nonsense", "bm90LWEtY3Vyc29y", LegalHoldService.holdCursor(NOW, HOLD) + "x!"}) {
+            assertEquals("SDV-HLD-013", code(assertThrows(CodedRefusal.BadRequest.class, () -> service.active(TENANT, bad))), bad);
+        }
+        verify(repository, never()).findActive(any(), any(), anyInt());
+        // A blank cursor is the first page.
+        when(repository.findActive(eq(TENANT), isNull(), anyInt())).thenReturn(List.of());
+        var first = service.active(TENANT, "  ");
+        assertTrue(first.items().isEmpty());
+        assertNull(first.next());
+    }
 }

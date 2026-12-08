@@ -1,10 +1,10 @@
-// Task 0115: the v2 Quarantine page's rules: the tile counts (open question Q-13), the tile filter, the rows' words and
+// Task 0115: the v2 Quarantine page's rules: the tile counts (task 0118: the server's summary, Q-13), the tile filter, the rows' words and
 // chips, who may ask for a whole release, the one-by-one limit line and the panel's banners.
 import { describe, expect, it } from 'vitest'
 import type { QuarantineIncident, QuarantineIncidentSummary } from './liveApi'
 import {
-  QUARANTINE_TILES, SINGLE_RELEASES_A_DAY, TILE_PARTIAL_NOTE, declinedWords, hiddenLead, hiddenWords, howShort, inQuarantineWords, incidentChips, incidentLine,
-  mayAskRelease, oneByOneLine, pendingWords, quarantineTileCounts, releasedRecently, startHint, tileCountWords, tileMatches, tileTitle,
+  QUARANTINE_TILES, SINGLE_RELEASES_A_DAY, TILE_FAILED, TILE_FAILED_NOTE, TILE_LOADING, TILE_LOADING_NOTE, declinedWords, hiddenLead, hiddenWords, howShort,
+  inQuarantineWords, incidentChips, incidentLine, mayAskRelease, oneByOneLine, pendingWords, quarantineTileCounts, releasedRecently, startHint, tileMatches,
 } from './quarantineRules'
 
 const NOW = new Date('2026-12-08T12:00:00Z').getTime()
@@ -27,34 +27,24 @@ describe('the tiles (SPEC §7)', () => {
     expect(QUARANTINE_TILES.map((t) => t.colour)).toEqual(['red', 'orange', 'blue', 'green'])
   })
 
-  it('count documents held, open incidents, release requests and releases of the last 30 days', () => {
-    const c = quarantineTileCounts([
-      summary('a', { documentsInForce: 14, releaseRequested: true }),
-      summary('b', { scope: 'FILTER', preparing: true, expectedCount: 200, documentsInForce: 40 }),
-      released('c', 3), released('d', 29), released('e', 31), released('f', null),
-    ], null, NOW)
-    expect(c.held).toEqual({ n: 214, partial: false }) // a filter incident being prepared counts every document it caught
-    expect(c.open).toEqual({ n: 2, partial: false })
-    expect(c.requested).toEqual({ n: 1, partial: false })
-    expect(c.released).toEqual({ n: 2, partial: false }) // closed 3 and 29 days ago; not 31, not without a date
+  it('show the server summary’s four counts, exactly (task 0118, Q-13)', () => {
+    const c = quarantineTileCounts({ documentsHeld: 1214, openIncidents: 3, releaseRequested: 1, releasedLast30Days: 0 })
+    expect(c.held).toEqual({ text: '1,214' })
+    expect(c.open).toEqual({ text: '3' })
+    expect(c.requested).toEqual({ text: '1' })
+    expect(c.released).toEqual({ text: '0' })
+    expect(Object.values(c).some((t) => t.text.includes('+'))).toBe(false) // no "N+" any more: the server counts every page
   })
 
-  it('say "+" when more pages may hold more: open counts only while the page holds no released incident', () => {
-    const allOpen = quarantineTileCounts([summary('a'), summary('b')], 'cursor', NOW)
-    expect(allOpen.open).toEqual({ n: 2, partial: true })
-    expect(allOpen.held.partial && allOpen.requested.partial && allOpen.released.partial).toBe(true)
-    // The list comes open first: once a released one is loaded, every open one is.
-    const mixed = quarantineTileCounts([summary('a'), released('c', 1)], 'cursor', NOW)
-    expect(mixed.open.partial).toBe(false)
-    expect(mixed.released.partial).toBe(true)
-  })
-
-  it('read "50+" with a title that says only loaded incidents are counted', () => {
-    expect(tileCountWords({ n: 50, partial: true })).toBe('50+')
-    expect(tileCountWords({ n: 1214, partial: false })).toBe('1,214')
-    expect(tileTitle({ n: 50, partial: true })).toBe(TILE_PARTIAL_NOTE)
-    expect(TILE_PARTIAL_NOTE).toMatch(/loaded/)
-    expect(tileTitle({ n: 3, partial: false })).toBeUndefined()
+  it('say loading while the summary loads, and never a guessed number when it didn’t load (fail closed)', () => {
+    const loading = quarantineTileCounts('loading')
+    for (const t of Object.values(loading)) expect(t).toEqual({ text: TILE_LOADING, title: TILE_LOADING_NOTE })
+    const failed = quarantineTileCounts('failed')
+    for (const t of Object.values(failed)) expect(t).toEqual({ text: TILE_FAILED, title: TILE_FAILED_NOTE })
+    // A count missing, negative or not whole is not shown as a number.
+    const odd = quarantineTileCounts({ documentsHeld: -1, openIncidents: 2.5, releaseRequested: undefined as unknown as number, releasedLast30Days: 4 })
+    expect([odd.held.text, odd.open.text, odd.requested.text]).toEqual([TILE_FAILED, TILE_FAILED, TILE_FAILED])
+    expect(odd.released).toEqual({ text: '4' })
   })
 
   it('released in the last 30 days is counted from closedAt', () => {
@@ -110,11 +100,15 @@ describe('the incident panel', () => {
     expect(mayAskRelease(incident({ status: 'RELEASED' }))).toBe(false)
   })
 
-  it('says the one-by-one limit, and the count once the server sends it (Q-13)', () => {
+  it('says today’s one-by-one count from the incident view, and only the limit without a whole number (task 0118)', () => {
     expect(SINGLE_RELEASES_A_DAY).toBe(25)
+    expect(oneByOneLine(0)).toBe('Releases one by one today: 0 of 25')
+    expect(oneByOneLine(2)).toBe('Releases one by one today: 2 of 25')
+    expect(oneByOneLine(25)).toBe('Releases one by one today: 25 of 25')
     expect(oneByOneLine()).toBe('Releases one by one: up to 25 a day')
     expect(oneByOneLine(null)).toBe('Releases one by one: up to 25 a day')
-    expect(oneByOneLine(2)).toBe('Releases one by one today: 2 of 25')
+    expect(oneByOneLine(-1)).toBe('Releases one by one: up to 25 a day')
+    expect(oneByOneLine(1.5)).toBe('Releases one by one: up to 25 a day')
   })
 
   it('counts what is in quarantine', () => {

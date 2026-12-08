@@ -28,7 +28,7 @@ import java.util.List;
  * (and the refusal is audited as AUTHORIZATION_DENIED). No screen uses these yet; the V1 screens will.
  * <ul>
  *   <li>{@code GET /documents?identifier=…}: the documents of the record with this primary identifier;</li>
- *   <li>{@code GET}: holds in place;</li>
+ *   <li>{@code GET ?after=…}: holds in place, 50 a page ({@code {items, next, total}}, task 0118);</li>
  *   <li>{@code POST} with {@code documentId} and {@code reason}: place a hold (201);</li>
  *   <li>{@code POST /{holdId}/release} with {@code reason}: ask for its release (202, task 0071); another Business Admin
  *       decides it in Approvals; the hold stays as history;</li>
@@ -61,9 +61,9 @@ public class LegalHoldController {
     }
 
     @GetMapping
-    public ResponseEntity<List<LegalHoldService.LegalHoldView>> active() {
+    public ResponseEntity<LegalHoldService.HoldPage> active(@RequestParam(name = "after", required = false) String after) {
         SdvPrincipal principal = requireHoldManager();
-        return noStore(HttpStatus.OK, holds.active(principal.tenantId()));
+        return noStore(HttpStatus.OK, holds.active(principal.tenantId(), after));
     }
 
     @PostMapping

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
 import { Badge, Callout, FoldGroup, SkeletonRows, fmtDate } from './ui'
-import { HOLD_LIST_MAX, activateRetentionPolicy, activeHolds, getRetentionPolicy, type RetentionPolicyOverview } from './liveApi'
+import { activateRetentionPolicy, activeHolds, getRetentionPolicy, type RetentionPolicyOverview } from './liveApi'
 import { ApiRequestError } from '../api'
-import { KEEP_WHY_MAX, MAX_KEEP_DAYS, byInstallation, fromDays, heldCountWords, keepDays, keepPeriodHint, keepPeriodValid, keepReady, ruleWords, setByWords, type PeriodUnit } from './adminRules'
+import { KEEP_WHY_MAX, MAX_KEEP_DAYS, byInstallation, fromDays, keepDays, keepPeriodHint, keepPeriodValid, keepReady, ruleWords, setByWords, type PeriodUnit } from './adminRules'
 
 /**
  * Task 0009 Part A (finding 21): the keeping rule in words (the rules are in adminRules.ts). Task 0116 (SPEC §9, board
@@ -13,12 +13,12 @@ import { KEEP_WHY_MAX, MAX_KEEP_DAYS, byInstallation, fromDays, heldCountWords, 
  */
 export function KeepingDocuments() {
   const { can, toast, navigate } = useStore()
-  // Task 0030 (item 5): how many documents are on legal hold (the server lists at most HOLD_LIST_MAX).
+  // Task 0030 (item 5): how many documents are on legal hold; task 0118: the server's real count (`total`).
   const [held, setHeld] = useState<number | null>(null)
   useEffect(() => {
     if (!can('MANAGE_LEGAL_HOLD')) return
     let active = true
-    activeHolds().then((h) => { if (active) setHeld(h.length) }).catch(() => { if (active) setHeld(null) })
+    activeHolds().then((h) => { if (active) setHeld(h.total) }).catch(() => { if (active) setHeld(null) })
     return () => { active = false }
   }, [can])
   const [policy, setPolicy] = useState<RetentionPolicyOverview | null>(null)
@@ -74,7 +74,7 @@ export function KeepingDocuments() {
         <div><span className="faint">In use</span><b className="adm-big">{ruleWords(policy.defaultRetentionDays, policy.indefinite)}</b><small className="faint">Counted from the day each document arrives.</small></div>
         <div><span className="faint">Set by</span><span>{byInstallation(policy.createdBy) ? 'Set at installation' : `${policy.createdByDisplayName?.trim() || 'A Business admin'} · ${fmtDate(policy.effectiveFrom)}`}</span></div>
         <div><span className="faint">Why this changed</span><span>{policy.description && !byInstallation(policy.createdBy) ? policy.description : '—'}</span></div>
-        {held != null && <div><span className="faint">On legal hold</span><span><button type="button" className="v-link" onClick={() => navigate('governance', 'holds')}>{heldCountWords(held, HOLD_LIST_MAX)} document{held === 1 ? '' : 's'}</button>{held > 0 ? ' are never deleted while held.' : ''}</span></div>}
+        {held != null && <div><span className="faint">On legal hold</span><span><button type="button" className="v-link" onClick={() => navigate('governance', 'holds')}>{held} document{held === 1 ? '' : 's'}</button>{held > 0 ? ' are never deleted while held.' : ''}</span></div>}
       </section>
 
       <section className="v-panel adm-form" aria-labelledby="keep-new-h">

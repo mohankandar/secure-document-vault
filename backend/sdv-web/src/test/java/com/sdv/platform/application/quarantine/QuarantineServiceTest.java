@@ -255,13 +255,25 @@ class QuarantineServiceTest {
         List<UUID> ids = many(QuarantineService.SINGLE_RELEASES_A_DAY + 5);
         QuarantineService.Actor steward = as("steward", STEWARD), restricted = as("restricted", RESTRICTED);
         String incident = service.quarantineByFilter(restricted, november(), ids.size() + 3L, "Leak", "Suspected leak").incidentId().toString();
-        for (int i = 0; i < QuarantineService.SINGLE_RELEASES_A_DAY; i++) service.releaseDocument(steward, ids.get(i).toString(), "Checked, fine");
+        assertEquals(0, service.incident(steward, incident).singleReleasesToday());
+        for (int i = 0; i < QuarantineService.SINGLE_RELEASES_A_DAY; i++) {
+            service.releaseDocument(steward, ids.get(i).toString(), "Checked, fine");
+            // Task 0118 (0115b): the view's n is the limit check's own count, after every release.
+            assertEquals(i + 1, service.incident(steward, incident).singleReleasesToday());
+        }
+        assertEquals(store.countSingleReleases(TENANT, UUID.fromString(incident), "steward", clock.now.minus(java.time.Duration.ofDays(1))),
+                service.incident(steward, incident).singleReleasesToday(), "the same count as SDV-QUA-012's");
         String next = ids.get(QuarantineService.SINGLE_RELEASES_A_DAY).toString();
         refused("SDV-QUA-012", () -> service.releaseDocument(steward, next, "Checked, fine"));
+        assertEquals(QuarantineService.SINGLE_RELEASES_A_DAY, service.incident(steward, incident).singleReleasesToday(), "25 of 25: refused");
         assertTrue(store.isQuarantined(TENANT, UUID.fromString(next)));
         service.releaseDocument(as("steward2", STEWARD), next, "Checked, fine");
+        assertEquals(1, service.incident(as("steward2", STEWARD), incident).singleReleasesToday(), "each person their own");
+        assertEquals(0, service.incident(restricted, incident).singleReleasesToday());
         clock.now = clock.now.plus(java.time.Duration.ofDays(1)).plusSeconds(1);
+        assertEquals(0, service.incident(steward, incident).singleReleasesToday(), "the last 24 hours only");
         service.releaseDocument(steward, ids.getLast().toString(), "Checked, fine");
+        assertEquals(1, service.incident(steward, incident).singleReleasesToday());
 
         List<QuarantineService.SingleRelease> seen = service.incident(restricted, incident).singleReleases();
         assertEquals(QuarantineService.SINGLE_RELEASES_A_DAY + 2, seen.size());
@@ -322,6 +334,71 @@ class QuarantineServiceTest {
         refused("SDV-QUA-004", () -> service.incidentPage(restricted,
                 QuarantineService.listCursor("PENDING", NOW, UUID.randomUUID())));
         refused("SDV-QUA-004", () -> service.pendingReleasePage(as("admin", ADMIN), first.next()));
+    }
+
+    /**
+     * Task 0118 (0115b, Q-13): the tiles count what the list would show the person, and never a document of a level
+     * they can't open, even in an incident they know of (as its creator or through another document).
+     */
+    @Test
+    void theSummaryCountsOnlyIncidentsAndLevelsThePersonMayKnow() {
+        UUID high2 = UUID.randomUUID();
+        add(high2, SensitivityLevel.HIGHLY_CONFIDENTIAL, "2026-11-06T09:00:00Z", "AVAILABLE", "300000000001");
+        QuarantineService.Actor steward = as("steward", STEWARD), restricted = as("restricted", RESTRICTED);
+        // Highly Confidential only: unknown to a Steward.
+        String hidden = service.quarantineDocument(restricted, HIGH.toString(), null, "Hidden", "Suspected leak").incidentId().toString();
+        // Mixed: the Steward knows it through STD, but its Highly Confidential document is not theirs to count.
+        String mixed = service.quarantineDocument(steward, STD.toString(), null, "Mixed", "Suspected leak").incidentId().toString();
+        service.quarantineDocument(restricted, high2.toString(), mixed, null, null);
+
+        assertEquals(new QuarantineService.QuarantineSummary(1, 1, 0, 0), service.summary(steward));
+        assertEquals(new QuarantineService.QuarantineSummary(3, 2, 0, 0), service.summary(as("restricted2", RESTRICTED)));
+        assertEquals(service.incidentPage(steward, null).items().size(), service.summary(steward).openIncidents(), "as the list");
+
+        // The creator knows their incident even without the clearance now (Hidden, and Mixed through STD), but its
+        // Highly Confidential documents are never counted.
+        assertEquals(new QuarantineService.QuarantineSummary(1, 2, 0, 0), service.summary(as("restricted", STEWARD)));
+
+        service.requestIncidentRelease(restricted, mixed, "Investigation closed");
+        service.requestIncidentRelease(restricted, hidden, "Investigation closed");
+        assertEquals(1, service.summary(steward).releaseRequested(), "only the request on an incident they know");
+        assertEquals(2, service.summary(restricted).releaseRequested());
+
+        // Released, by closedAt: a CONF incident released one by one now counts; the hidden one never does.
+        String conf = service.quarantineDocument(steward, CONF.toString(), null, "Conf", "Suspected leak").incidentId().toString();
+        service.releaseDocument(steward, CONF.toString(), "Checked, fine");
+        assertEquals("RELEASED", store.incidents.get(UUID.fromString(conf)).status());
+        QuarantineService.QuarantineSummary afterRelease = service.summary(steward);
+        assertEquals(1, afterRelease.releasedLast30Days());
+        assertEquals(1, afterRelease.openIncidents());
+        // CONF is released, so a Steward knows that incident by its released document.
+        clock.now = clock.now.plus(java.time.Duration.ofDays(QuarantineService.RELEASED_WINDOW_DAYS));
+        assertEquals(1, service.summary(steward).releasedLast30Days(), "exactly 30 days ago still counts");
+        clock.now = clock.now.plusSeconds(1);
+        assertEquals(0, service.summary(steward).releasedLast30Days());
+
+        QuarantineService.Actor elsewhere = new QuarantineService.Actor(OTHER_TENANT, "steward", null, RESTRICTED, "c");
+        assertEquals(new QuarantineService.QuarantineSummary(0, 0, 0, 0), service.summary(elsewhere), "one entity only");
+        long before = events.size();
+        service.summary(restricted);
+        assertEquals(before, events.size(), "reading the summary writes nothing");
+    }
+
+    /** Task 0118: an open filter incident still being prepared holds every document it caught (for who reviews every level). */
+    @Test
+    void theSummaryCountsAFilterIncidentBeingPreparedWhole() {
+        List<UUID> ids = many(QuarantineService.BATCH_SIZE + 10);
+        QuarantineService.Actor restricted = as("restricted", RESTRICTED);
+        long expected = ids.size() + 3L;
+        service.quarantineByFilter(restricted, november(), expected, "Leak", "Suspected leak");
+        QuarantineService.QuarantineSummary s = service.summary(restricted);
+        assertEquals(expected, s.documentsHeld(), "every document caught, rows written or not");
+        assertEquals(1, s.openIncidents());
+        // A Steward counts only the rows already written at the levels they open.
+        long stewardHeld = store.quarantines.values().stream()
+                .filter(r -> r.releasedAt == null && r.level != SensitivityLevel.HIGHLY_CONFIDENTIAL).count();
+        assertEquals(stewardHeld, service.summary(as("steward", STEWARD)).documentsHeld());
+        assertTrue(stewardHeld < expected);
     }
 
     // ------------------------------------------------------------------ whole-incident release

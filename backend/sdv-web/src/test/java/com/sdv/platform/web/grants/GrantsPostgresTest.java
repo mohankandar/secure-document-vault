@@ -67,7 +67,14 @@ class GrantsPostgresTest {
         assertEquals("ENDED_BY_IT", ended.endReason());
         assertEquals("Ben", ended.endedByName());
 
-        sessions.insert(session(t0.plusSeconds(200), 60)); // a new one after the end
+        Session byOps = session(t0.plusSeconds(200), 60); // a new one after the end, ended by support (changeset 057)
+        sessions.insert(byOps);
+        assertTrue(sessions.end(entity, byOps.sessionId(), "po.max", "Max", "ENDED_BY_SUPPORT", t0.plusSeconds(260)));
+        assertEquals("ENDED_BY_SUPPORT", sessions.recent(entity, 10).getFirst().endReason());
+        assertThrows(DataAccessException.class, () -> db.update(
+                "insert into support_sessions(session_id, tenant_id, granted_by, reason, started_at, expires_at, ended_at, ended_by, end_reason) values (?, ?, 'it.x', 'Some reason', ?, ?, ?, 'x', 'ENDED_BY_X')",
+                UUID.randomUUID(), entity, java.sql.Timestamp.from(t0), java.sql.Timestamp.from(t0.plusSeconds(60)),
+                java.sql.Timestamp.from(t0.plusSeconds(30))), "an unknown end reason");
         assertThrows(DataAccessException.class, () -> db.update(
                 "insert into support_sessions(session_id, tenant_id, granted_by, reason, started_at, expires_at, ended_at, end_reason) values (?, ?, 'it.x', 'Too long', ?, ?, ?, 'EXPIRED')",
                 UUID.randomUUID(), entity, java.sql.Timestamp.from(t0), java.sql.Timestamp.from(t0.plus(Duration.ofMinutes(241))),

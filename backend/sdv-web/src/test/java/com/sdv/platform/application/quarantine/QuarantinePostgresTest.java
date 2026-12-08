@@ -282,6 +282,75 @@ class QuarantinePostgresTest {
         }
     }
 
+    /**
+     * Task 0118 (0115b, Q-13): the summary query counts what the list query lets the person know of, and the service
+     * never counts a document of a level the person can't open; a filter incident being prepared counts every document
+     * it caught for who reviews every level; released by closed_at within 30 days; one entity only.
+     */
+    @Test
+    void theSummaryCountsWhatTheListShowsAndNoLevelThePersonCantOpen() {
+        UUID t4 = UUID.fromString("10000000-0000-0000-0000-000000004804");
+        sql("insert into tenants(tenant_id, tenant_key, display_name, status) values ('" + t4 + "', 'quarantine-t4', 'Quarantine summary', 'ACTIVE')");
+        try {
+            Instant now = Instant.now();
+            UUID mixed = UUID.randomUUID(), hcOnly = UUID.randomUUID();
+            // status, by, closed, Standard (all, in force), Highly Confidential (all, in force), a filter's expected count
+            summaryIncident(t4, mixed, "OPEN", "stan", null, 2, 1, 3, 3, null);
+            summaryIncident(t4, hcOnly, "OPEN", "rory", null, 0, 0, 2, 2, null);
+            summaryIncident(t4, UUID.randomUUID(), "RELEASED", "stan", now.minusSeconds(86_400), 1, 0, 0, 0, null);
+            summaryIncident(t4, UUID.randomUUID(), "RELEASED", "rory", now.minusSeconds(86_400), 0, 0, 1, 0, null);
+            summaryIncident(t4, UUID.randomUUID(), "RELEASED", "stan", now.minusSeconds(31L * 86_400), 1, 0, 0, 0, null);
+            summaryIncident(t4, UUID.randomUUID(), "OPEN", "rita", null, 2, 2, 0, 0, 10L); // a filter incident being prepared
+            for (UUID incident : List.of(mixed, hcOnly)) {
+                jdbc.update("insert into quarantine_release_requests(request_id, tenant_id, incident_id, reason, requested_by, requested_at, "
+                        + "status, expires_at) values (:id, :t, :i, 'Investigation closed', 'rory', now(), 'PENDING', now() + interval '7 days')",
+                        new MapSqlParameterSource().addValue("id", UUID.randomUUID()).addValue("t", t4).addValue("i", incident));
+            }
+            Instant since = now.minusSeconds(30L * 86_400);
+
+            QuarantineRepository.Visibility steward = new QuarantineRepository.Visibility("sam",
+                    java.util.EnumSet.of(SensitivityLevel.STANDARD, SensitivityLevel.CONFIDENTIAL));
+            QuarantineRepository.Summary seen = repository.summary(t4, steward, since);
+            assertEquals(repository.findIncidents(t4, steward, null, 1000).stream().filter(Incident::open).count(), seen.openIncidents(), "as the list");
+            assertEquals(2, seen.openIncidents(), "mixed and the filter incident, never the Highly Confidential one");
+            assertEquals(1, seen.releaseRequested(), "the request on the Highly Confidential incident is not counted");
+            assertEquals(1, seen.releasedSince(), "released a day ago, Standard; not the one 31 days ago, nor the hidden one");
+            assertEquals(new QuarantineService.QuarantineSummary(3, 2, 1, 1), quarantine.summary(as(t4, "sam", STEWARD)),
+                    "held: the Standard rows in force only (1 + 2), never mixed's three Highly Confidential ones");
+
+            QuarantineRepository.Summary all = repository.summary(t4, new QuarantineRepository.Visibility("rita", null), since);
+            assertEquals(new QuarantineRepository.Summary(3, 2, 2, 4 + 2 + 10, 3, 0, 5), all);
+            assertEquals(new QuarantineService.QuarantineSummary(16, 3, 2, 2), quarantine.summary(as(t4, "rita", RESTRICTED)));
+
+            // Who made an incident knows of it, but with no level to open counts none of its documents.
+            assertEquals(new QuarantineService.QuarantineSummary(0, 1, 1, 1), quarantine.summary(as(t4, "stan", ADMIN)));
+            assertEquals(new QuarantineService.QuarantineSummary(0, 0, 0, 0), quarantine.summary(as(UUID.randomUUID(), "rita", RESTRICTED)),
+                    "another entity's incidents are not counted");
+        } finally {
+            sql("delete from quarantine_release_requests where tenant_id='" + t4 + "'");
+            sql("delete from quarantine_incidents where tenant_id='" + t4 + "'");
+            sql("delete from tenants where tenant_id='" + t4 + "'");
+        }
+    }
+
+    private void summaryIncident(UUID tenant, UUID id, String status, String by, Instant closedAt, int standard, int standardInForce,
+                                 int highly, int highlyInForce, Long expected) {
+        int documents = standard + highly, released = documents - standardInForce - highlyInForce;
+        String filter = expected == null ? "null, null, null, null, null"
+                : "now() - interval '10 days', now(), '{}'::jsonb, now(), :expected";
+        jdbc.update("insert into quarantine_incidents(incident_id, tenant_id, name, reason, scope, created_by, created_by_display_name, "
+                + "created_at, status, closed_at, document_count, released_count, standard_count, standard_in_force, "
+                + "highly_confidential_count, highly_confidential_in_force, "
+                + "filter_received_from, filter_received_to, filter_fields, cutoff_received_at, expected_count) values (:id, :t, 'Incident', "
+                + "'Reason', :scope, :by, 'Person', now() - interval '40 days', :status, :closed, :docs, :released, :std, :stdIn, :hc, :hcIn, "
+                + filter + ")",
+                new MapSqlParameterSource().addValue("id", id).addValue("t", tenant).addValue("by", by).addValue("status", status)
+                        .addValue("scope", expected == null ? "DOCUMENT" : "FILTER")
+                        .addValue("closed", closedAt == null ? null : java.sql.Timestamp.from(closedAt), java.sql.Types.TIMESTAMP)
+                        .addValue("docs", documents).addValue("released", released).addValue("std", standard).addValue("stdIn", standardInForce)
+                        .addValue("hc", highly).addValue("hcIn", highlyInForce).addValue("expected", expected));
+    }
+
     private void insertIncident(UUID tenant, UUID id, String status, Instant at, String by, int standard, int highly) {
         jdbc.update("insert into quarantine_incidents(incident_id, tenant_id, name, reason, scope, created_by, created_by_display_name, "
                 + "created_at, status, closed_at, document_count, standard_count, highly_confidential_count) values (:id, :t, 'Incident', 'Reason', "

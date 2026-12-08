@@ -114,18 +114,31 @@ public class JdbcLegalHoldRepository implements LegalHoldRepository {
     }
 
     @Override
-    public List<HoldRow> findActive(UUID tenantId, int limit) {
+    public List<HoldRow> findActive(UUID tenantId, HoldAfter after, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("limit", limit);
+        // Task 0118: keyset paging in the list's order (idx_legal_holds_tenant_active serves it).
+        String from = "";
+        if (after != null) {
+            from = " and (h.placed_at < :afterAt or (h.placed_at = :afterAt and h.hold_id > :afterId))";
+            params.addValue("afterAt", Timestamp.from(after.placedAt())).addValue("afterId", after.holdId());
+        }
         return jdbc.query("select h.hold_id as h_hold_id, h.tenant_id as h_tenant_id, h.document_id as h_document_id, "
                         + "h.reason as h_reason, h.placed_by as h_placed_by, h.placed_by_display_name as h_placed_by_display_name, "
                         + "h.placed_at as h_placed_at, h.released_by_display_name as h_released_by_display_name, "
                         + "h.released_by as h_released_by, h.released_at as h_released_at, " + DOCUMENT_COLUMNS
                         + " from legal_holds h join documents d on d.tenant_id=h.tenant_id and d.document_id=h.document_id "
-                        + PRIMARY_IDENTIFIER + """
-                 where h.tenant_id=:tenantId and h.released_at is null
+                        + PRIMARY_IDENTIFIER + " where h.tenant_id=:tenantId and h.released_at is null" + from + """
+
                  order by h.placed_at desc, h.hold_id
                  limit :limit
-                """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("limit", limit),
-                (rs, row) -> new HoldRow(hold(rs, "h_"), facts(rs)));
+                """, params, (rs, row) -> new HoldRow(hold(rs, "h_"), facts(rs)));
+    }
+
+    @Override
+    public long countActive(UUID tenantId) {
+        Long n = jdbc.queryForObject("select count(*) from legal_holds where tenant_id=:tenantId and released_at is null",
+                new MapSqlParameterSource("tenantId", tenantId), Long.class);
+        return n == null ? 0 : n;
     }
 
     private static DocumentFacts facts(ResultSet rs) throws SQLException {

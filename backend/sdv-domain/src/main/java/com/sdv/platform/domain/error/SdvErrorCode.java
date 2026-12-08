@@ -178,6 +178,8 @@ public enum SdvErrorCode {
     HLD_011("SDV-HLD-011"),
     /** Task 0071: the Business Admin who placed a hold doesn't decide its release; another one does (403). */
     HLD_012("SDV-HLD-012"),
+    /** Task 0118: a page of the list of holds isn't one Vero gave (400). */
+    HLD_013("SDV-HLD-013"),
     /** Task 0028: asking to print or download a Highly Confidential document needs REQUEST_SENSITIVE_ACCESS (403). */
     APR_001("SDV-APR-001"),
     /** Task 0028: a request's reason is missing, shorter than 3 or longer than 500 characters (400). */
@@ -206,7 +208,10 @@ public enum SdvErrorCode {
     APR_013("SDV-APR-013"),
     /** Task 0028: the document isn't available, so it can't be printed or downloaded (409). */
     APR_014("SDV-APR-014"),
-    /** Task 0028: a person's own requests are listed for Stewards only (CHANGE_SENSITIVITY_LEVEL) (403). */
+    /**
+     * Task 0028: a person's own requests are listed only for someone who can ask for an approval: Stewards
+     * (CHANGE_SENSITIVITY_LEVEL) and, task 0118 (0117c), whoever may redact (PERMANENT_REDACTION) (403).
+     */
     APR_015("SDV-APR-015"),
     /** Task 0066: the redaction no longer applies: the document changed since it was asked for, or is gone (409). */
     APR_017("SDV-APR-017"),

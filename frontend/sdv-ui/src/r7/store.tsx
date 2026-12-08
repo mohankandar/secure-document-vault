@@ -3,6 +3,7 @@ import { KNOWN_CAPABILITIES, ROLES, type AreaId, type Capability, type RecordIte
 import { session as loadSession, type RecentRecord } from './liveApi'
 import type { SessionInfo } from '../api'
 import { failureText } from './CardError'
+import { mayUseForYou } from './forYouRules'
 
 export type Theme = 'light' | 'dark'
 export type ThemePref = Theme | 'system'
@@ -145,8 +146,11 @@ function useStoreValue() {
   }, [liveSession, role])
   const areas = useMemo<AreaId[]>(() => {
     const set = new Set(heldRoles.flatMap((r) => r.areas))
+    // Task 0118 (0117c): For you only for someone who decides or has requests of their own (a Business user who may
+    // not redact asks for nothing, so has none).
+    if (liveSession && !mayUseForYou(liveSession.capabilities)) set.delete('foryou')
     return AREA_ORDER.filter((a) => set.has(a))
-  }, [heldRoles])
+  }, [heldRoles, liveSession])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme

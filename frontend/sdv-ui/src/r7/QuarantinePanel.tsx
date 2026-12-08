@@ -79,7 +79,7 @@ export function IncidentBody({ incident, first, canViewPdf, busy, problem, actio
     <section className="qa-docs-card" aria-label="Documents to review">
       <header className="qa-docs-head">
         <h3>Documents to review · {countWords(Math.max(rows.length, reviewable))}</h3>
-        {open && <span className="qa-limit">{oneByOneLine()}</span>}
+        {open && <span className="qa-limit">{oneByOneLine(incident.singleReleasesToday)}</span>}
       </header>
       <p className="faint qa-docs-note">{where ? `${where} ` : ''}Oldest first · you can read and correct them; print and download wait until release</p>
       {rows.length === 0 ? <p className="muted qa-docs-note">No document here that you can open.</p>

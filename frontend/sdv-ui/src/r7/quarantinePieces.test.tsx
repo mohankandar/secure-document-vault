@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ExposureReport, QuarantineIncident, QuarantineIncidentSummary, QuarantinedDocument } from './liveApi'
+import type { SummaryState } from './quarantineRules'
 import { FilterCount, IncidentList, IncidentRow } from './Quarantine'
 import { AskReleaseDialog, IncidentBody, ReleaseDialog, type IncidentActions } from './QuarantinePanel'
 import { ExposureBody } from './QuarantineExposure'
@@ -26,26 +27,41 @@ const incident = (o: Partial<QuarantineIncident> = {}): QuarantineIncident => ({
 const actions: IncidentActions = { onExposure: noop, onAsk: noop, onOpen: noop, onRelease: noop, onFirstPage: noop, onNextPage: noop }
 const body = (i: QuarantineIncident, o: { canViewPdf?: boolean; first?: number; problem?: string | null } = {}) =>
   renderToStaticMarkup(<IncidentBody incident={i} first={o.first ?? 1} canViewPdf={o.canViewPdf ?? true} busy={false} problem={o.problem ?? null} actions={actions} />)
-const list = (items: QuarantineIncidentSummary[], next: string | null = null, tile: Parameters<typeof IncidentList>[0]['tile'] = null) => renderToStaticMarkup(
-  <IncidentList list={{ first: { items, next }, shown: { items, next } }} pages={[]} tile={tile} byFilter openId={null} onTile={noop} onPage={noop} onOpen={noop} now={NOW} />)
+const SUMMARY: SummaryState = { documentsHeld: 214, openIncidents: 2, releaseRequested: 1, releasedLast30Days: 1 }
+const list = (items: QuarantineIncidentSummary[], next: string | null = null, tile: Parameters<typeof IncidentList>[0]['tile'] = null, summary: SummaryState = SUMMARY) =>
+  renderToStaticMarkup(<IncidentList list={{ items, next }} summary={summary} pages={[]} tile={tile} byFilter openId={null} onTile={noop} onPage={noop} onOpen={noop} now={NOW} />)
 
 describe('the list', () => {
   it('shows the four tiles, the Open group and the Released group folded', () => {
     const html = list([summary('a', { releaseRequested: true }), summary('b'), summary('c', { status: 'RELEASED', documentsInForce: 0, closedAt: '2026-12-07T10:00:00Z' })])
     expect(html).toContain('aria-label="Quarantine at a glance"')
     for (const t of ['Documents held now', 'Open incidents', 'Release requested', 'Released, last 30 days']) expect(html).toContain(t)
-    expect(html).toContain('<b>28</b><span>Documents held now</span>')
+    expect(html).toContain('<b>214</b><span>Documents held now</span>') // the server's summary, not the rows loaded (28)
     expect(html).toContain('aria-label="Open incidents"')
     expect(html).toContain('Incident a')
     expect(html).toMatch(/aria-expanded="false"[^>]*>.*Released/)
     expect(html).not.toContain('Incident c') // folded: the history isn't drawn until opened
   })
 
-  it('counts "50+" with a title when more pages follow', () => {
-    const html = list(Array.from({ length: 50 }, (_, n) => summary('o' + n)), 'cursor')
-    expect(html).toContain('<b>50+</b><span>Open incidents</span>')
-    expect(html).toContain('title="Counts only the incidents loaded so far; more follow on the next pages."')
+  it('shows the server’s exact counts even when more pages follow (task 0118, Q-13)', () => {
+    const html = list(Array.from({ length: 50 }, (_, n) => summary('o' + n)), 'cursor', null,
+      { documentsHeld: 2100, openIncidents: 150, releaseRequested: 4, releasedLast30Days: 9 })
+    expect(html).toContain('<b>150</b><span>Open incidents</span>')
+    expect(html).toContain('<b>2,100</b><span>Documents held now</span>')
+    expect(html).not.toContain('<b>50+</b>') // the tiles; the Open group still counts this page's rows ("50+")
     expect(html).toContain('>Next page<')
+  })
+
+  it('says the tiles are loading, or didn’t load, and never guesses a number from the rows', () => {
+    const rows = [summary('a'), summary('b')]
+    const loading = list(rows, null, null, 'loading')
+    expect(loading).toContain('title="Counting…"')
+    expect(loading).toContain('<b>…</b><span>Open incidents</span>')
+    expect(loading).not.toContain('<b>2</b><span>Open incidents</span>')
+    const failed = list(rows, null, null, 'failed')
+    expect(failed).toContain('<b>—</b><span>Documents held now</span>')
+    expect(failed).not.toContain('<b>28</b>')
+    expect(failed).toContain('Incident a') // the list itself still shows
   })
 
   it('the Released tile opens the history', () => {
@@ -83,15 +99,18 @@ describe('the incident panel', () => {
     expect(html).toContain('Branch upload mapped to the wrong customer list')
   })
 
-  it('lists the documents to review with Open and Release…, and the one-by-one limit without a count', () => {
-    const html = body(incident())
+  it('lists the documents to review with Open and Release…, and today’s one-by-one count from the server (task 0118)', () => {
+    const html = body(incident({ singleReleasesToday: 3 }))
     expect(html).toContain('aria-label="Quarantined documents"')
     expect(html).toContain('aria-label="Open 300000000112"')
     expect(html).toContain('aria-label="Release 300000000112"')
     expect(html).not.toContain('aria-label="Release 300000000118"') // already released
     expect(html).toContain('Released by Dana Ortiz')
-    expect(html).toContain('Releases one by one: up to 25 a day')
-    expect(html).not.toMatch(/\d+ of 25/)
+    expect(html).toContain('Releases one by one today: 3 of 25')
+    // Without the server's count (an older answer), only the limit: never a guessed n.
+    const without = body(incident())
+    expect(without).toContain('Releases one by one: up to 25 a day')
+    expect(without).not.toMatch(/\d+ of 25/)
   })
 
   it('opens nothing without VIEW_PDF', () => {

@@ -172,6 +172,39 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
     }
 
     @Override
+    public Summary summary(UUID tenantId, Visibility visibility, Instant releasedSince) {
+        // Task 0118 (0115b): one read of the counts kept on the incidents, with findIncidents' visibility rule.
+        java.util.Set<SensitivityLevel> levels = visibility.levels();
+        MapSqlParameterSource p = new MapSqlParameterSource().addValue("tenantId", tenantId)
+                .addValue("all", levels == null).addValue("actor", visibility.actorId())
+                .addValue("std", levels != null && levels.contains(SensitivityLevel.STANDARD))
+                .addValue("conf", levels != null && levels.contains(SensitivityLevel.CONFIDENTIAL))
+                .addValue("hc", levels != null && levels.contains(SensitivityLevel.HIGHLY_CONFIDENTIAL))
+                .addValue("since", Timestamp.from(releasedSince));
+        return jdbc.query("""
+                select count(*) filter (where i.status = 'OPEN') as open_incidents,
+                       count(*) filter (where i.status = 'OPEN' and exists (
+                           select 1 from quarantine_release_requests r
+                            where r.tenant_id = i.tenant_id and r.incident_id = i.incident_id and r.status = 'PENDING')) as requested,
+                       count(*) filter (where i.status <> 'OPEN' and i.closed_at >= :since) as released,
+                       coalesce(sum(case when i.filter_received_from is not null and i.prepared_at is null
+                                         then greatest(i.expected_count, i.document_count - i.released_count)
+                                         else i.document_count - i.released_count end)
+                                filter (where i.status = 'OPEN'), 0) as held_all,
+                       coalesce(sum(i.standard_in_force) filter (where i.status = 'OPEN'), 0) as held_std,
+                       coalesce(sum(i.confidential_in_force) filter (where i.status = 'OPEN'), 0) as held_conf,
+                       coalesce(sum(i.highly_confidential_in_force) filter (where i.status = 'OPEN'), 0) as held_hc
+                  from quarantine_incidents i
+                 where i.tenant_id = :tenantId
+                   and (:all or i.created_by = :actor
+                        or (case when :std then i.standard_count else 0 end + case when :conf then i.confidential_count else 0 end
+                            + case when :hc then i.highly_confidential_count else 0 end) > 0)
+                """, p, (rs, row) -> new Summary(rs.getLong("open_incidents"), rs.getLong("requested"),
+                rs.getLong("released"), rs.getLong("held_all"), rs.getLong("held_std"), rs.getLong("held_conf"),
+                rs.getLong("held_hc"))).stream().findFirst().orElse(Summary.NONE);
+    }
+
+    @Override
     public void closeIncident(UUID tenantId, UUID incidentId, Instant closedAt) {
         jdbc.update("update quarantine_incidents set status='RELEASED', closed_at=:at where tenant_id=:tenantId and incident_id=:id and status='OPEN'",
                 incident(tenantId, incidentId).addValue("at", Timestamp.from(closedAt)));

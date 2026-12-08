@@ -153,13 +153,15 @@ export type TechnicalDocument = { documentId: string; status: string; sourceId: 
 export const technicalDocument = (documentId: string) => roleApi<TechnicalDocument>('/api/v1/operations/documents/' + encodeURIComponent(documentId), 'tenantIt')
 /**
  * Task 0116 item 5: the support session (server task 0110b). IT lists (newest 50), grants (reason 3–500, 1–240 minutes;
- * SDV-SUP-001, one open per entity SDV-SUP-002) and ends one (SDV-SUP-003); Platform operations reads only the status.
+ * SDV-SUP-001, one open per entity SDV-SUP-002) and ends one (SDV-SUP-003); Platform operations reads the status (with
+ * the reason, task 0118) and may end the session it works in (task 0118, Q-14 B; SDV-SUP-003; answers the status after).
  */
 const supportPath = '/api/v1/admin/support-sessions'
 export const supportSessions = () => roleApi<SupportSession[]>(supportPath, 'tenantIt')
 export const grantSupportSession = (minutes: number, reason: string) => roleApi<SupportSession>(supportPath, 'tenantIt', { method: 'POST', body: JSON.stringify({ minutes, reason }) })
 export const endSupportSession = (sessionId: string) => roleApi<SupportSession>(supportPath + '/' + encodeURIComponent(sessionId) + '/end', 'tenantIt', { method: 'POST' })
 export const supportSessionStatus = () => roleApi<SupportSessionStatus>('/api/v1/support-session', 'platform')
+export const endOwnSupportSession = (sessionId: string) => roleApi<SupportSessionStatus>('/api/v1/support-session/' + encodeURIComponent(sessionId) + '/end', 'platform', { method: 'POST' })
 
 /** status APPROVAL_REQUESTED: the document is on legal hold; a Business admin approves first (task 0066). */
 export const permanentRedaction = (id:string,reason:string,regions:CorrectionRegion[]) =>
@@ -292,7 +294,7 @@ export type AccessRequestStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'USED' |
 export type MyRequest = { requestId: string; kind: AccessRequestKind; scope: 'DOCUMENT' | 'RECORD'; status: AccessRequestStatus; documentId: string | null; requestedLevel: SensitivityLevel | null; reason: string; requestedAt: string; decidedAt: string | null; expiresAt: string; usedAt: string | null;
   /** Task 0030 (0.3): the record, by its sending system and primary identifier; null when it can't be found, and in the answer to a new request. */ sourceId?: string | null; primaryIdentifier?: string | null; primaryIdentifierLabel?: string | null
   /** Task 0114b: the Business admin's reason, when it was declined (none for declines made before it). */ declineReason?: string | null }
-/** Stewards only (a Business user is refused with SDV-APR-015, so the screens don't ask). */
+/** The caller's own requests only. Stewards, and (task 0118) whoever may redact; anyone else is refused with SDV-APR-015, so the screens don't ask. */
 export const myRequests = () => roleApi<MyRequest[]>('/api/v1/business/access-requests', 'business')
 /** A Restricted Steward asks to print or download one Highly Confidential document once. */
 export const requestPrintOrDownload = (documentId: string, kind: 'PRINT' | 'DOWNLOAD', reason: string) =>
@@ -357,10 +359,12 @@ export type HoldDocument = { documentId: string; primaryIdentifier: string | nul
 export type LegalHold = { holdId: string; documentId: string; primaryIdentifier: string | null; primaryIdentifierLabel: string | null; sensitivityLevel: SensitivityLevel | null; receivedAt: string | null; pageCount: number | null; reason: string; placedBy: string; placedByName: string | null; placedAt: string; releasedBy: string | null; releasedByName: string | null; releasedAt: string | null }
 /** The documents of the record with this primary identifier (at most 100). */
 export const holdDocuments = (identifier: string) => roleApi<HoldDocument[]>('/api/v1/admin/legal-holds/documents?identifier=' + encodeURIComponent(identifier), 'businessAdmin')
-/** Holds in place, newest first (at most 200). */
-/** The server lists at most this many holds, newest first (LegalHoldService.LIST_LIMIT). Task 0108 (#28): a full list says "or more". */
-export const HOLD_LIST_MAX = 200
-export const activeHolds = () => roleApi<LegalHold[]>('/api/v1/admin/legal-holds', 'businessAdmin')
+/**
+ * Task 0118 (0116b): holds in place, newest first, 50 a page (LegalHoldService.LIST_PAGE): `after` is the `next` of the
+ * page before (none: the first page; one Vero didn't give: SDV-HLD-013); `total` counts every hold in place.
+ */
+export type LegalHoldPage = { items: LegalHold[]; next: string | null; total: number }
+export const activeHolds = (after?: string | null) => roleApi<LegalHoldPage>('/api/v1/admin/legal-holds' + (after ? '?after=' + encodeURIComponent(after) : ''), 'businessAdmin')
 export const placeHold = (documentId: string, reason: string) => roleApi<LegalHold>('/api/v1/admin/legal-holds', 'businessAdmin', { method: 'POST', body: JSON.stringify({ documentId, reason }) })
 /** Task 0071: a request that another Business admin decides in Approvals; not the one who placed the hold. */
 export const requestHoldRelease = (holdId: string, reason: string) => roleApi<MyRequest>('/api/v1/admin/legal-holds/' + encodeURIComponent(holdId) + '/release', 'businessAdmin', { method: 'POST', body: JSON.stringify({ reason }) })
@@ -487,7 +491,8 @@ export type QuarantinedDocument = { quarantineId: string; documentId: string; pr
 /** hiddenCount: documents at levels this person can't open, counted and never shown. */
 export type QuarantineIncident = { incidentId: string; name: string; reason: string; scope: 'DOCUMENT' | 'FILTER'; status: 'OPEN' | 'RELEASED'; createdByName: string | null; createdAt: string; closedAt: string | null; documentsInForce: number; documentCount: number; hiddenCount: number; documents: QuarantinedDocument[]; pendingRequestId: string | null; pendingRequestedByName: string | null; pendingExpiresAt: string | null; preparing: boolean; preparedCount: number; expectedCount: number | null; /** task 0052: documents is one page of at most this many */ listLimit: number; releasing: boolean; releasedCount: number; /** task 0052: where the next page starts; null on the last page */ next: string | null;
   /** task 0071: every release of a single document, newest first (at most 200); only for who started the incident */ singleReleases: { releasedByName: string | null; releasedAt: string; primaryIdentifier: string | null }[] | null
-  /** Task 0114b: only for the person whose release request was declined, while nothing new waits. */ declinedRelease?: { declinedByName: string | null; declinedAt: string | null; reason: string | null } | null }
+  /** Task 0114b: only for the person whose release request was declined, while nothing new waits. */ declinedRelease?: { declinedByName: string | null; declinedAt: string | null; reason: string | null } | null
+  /** Task 0118 (0115b): this person's single releases of this incident in the last 24 hours, the count the 25-a-day limit (SDV-QUA-012) checks. */ singleReleasesToday?: number | null }
 /** The filter: received days (YYYY-MM-DD, whole UTC days, both needed), a sending system, field values (exact). */
 export type QuarantineFilter = { receivedFrom: string; receivedTo: string; sourceId?: string; fields?: Record<string, string> }
 /** Task 0051: no limit; the count alone. */
@@ -497,6 +502,9 @@ const quarantinePath = '/api/v1/quarantine'
 export type QuarantineIncidentPage = { items: QuarantineIncidentSummary[]; next: string | null }
 export const quarantineIncidents = (after?: string | null) => roleApi<QuarantineIncidentPage>(quarantinePath + '/incidents' + (after ? '?after=' + encodeURIComponent(after) : ''), 'steward')
 /** Task 0117: an incident takes another document only while open and not being released (else SDV-QUA-008). */
+/** Task 0118 (0115b, Q-13): the four tile counts, exact, counted on the server with the list's visibility rule; not audited. */
+export type QuarantineSummary = { documentsHeld: number; openIncidents: number; releaseRequested: number; releasedLast30Days: number }
+export const quarantineSummary = () => roleApi<QuarantineSummary>(quarantinePath + '/summary', 'steward')
 export const takesDocuments = (i: Pick<QuarantineIncidentSummary, 'status' | 'releasing'>) => i.status === 'OPEN' && !i.releasing
 /** Task 0108: the open incidents for "Into an open incident" (open ones come first: pages until a released one shows), at most 1,000; task 0117: not those being released. */
 export async function openQuarantineIncidents(): Promise<QuarantineIncidentSummary[]> {

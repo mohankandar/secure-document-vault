@@ -59,8 +59,9 @@ class ApprovalsControllerTest {
     private final com.sdv.platform.application.approvals.SensitiveAccessGrantStore grants =
             mock(com.sdv.platform.application.approvals.SensitiveAccessGrantStore.class);
     private final SensitivityLevelService levels = mock(SensitivityLevelService.class);
+    private final RoleCapabilityPolicyPort policies = mock(RoleCapabilityPolicyPort.class);
     private final AuthorizationService authorization =
-            new AuthorizationService(audit, new CapabilityPolicyService(mock(RoleCapabilityPolicyPort.class)));
+            new AuthorizationService(audit, new CapabilityPolicyService(policies));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
                     new ApprovalsController(new SecurityContextFacade(), authorization, requests, grants),
                     new AccessRequestController(new SecurityContextFacade(), authorization, requests),
@@ -154,6 +155,39 @@ class ApprovalsControllerTest {
             refused(role, get("/api/v1/business/access-requests"), "SDV-APR-015");
         }
         verifyNoInteractions(requests);
+    }
+
+    /**
+     * Task 0118 (0117c): a Business user asks by redacting a document on legal hold, so once a Business admin lets
+     * Business users redact (PERMANENT_REDACTION) they list their own requests: the service is asked for exactly the
+     * caller's own, in the caller's entity. They still reach no deciding endpoint (SDV-APR-005), and without the
+     * switch they are refused as before (SDV-APR-015).
+     */
+    @Test
+    void aBusinessUserWhoMayRedactListsOnlyTheirOwnAndDecidesNothing() throws Exception {
+        when(policies.findOverrides(TENANT, SdvRole.BUSINESS_USER.name())).thenReturn(Map.of("PERMANENT_REDACTION", true));
+        when(requests.mine(any(), any(), any())).thenReturn(List.of());
+        signIn(SdvRole.BUSINESS_USER);
+        mvc.perform(get("/api/v1/business/access-requests")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        verify(requests).mine(eq(TENANT), eq("person-business_user"), any());
+        verifyNoMoreInteractions(requests);
+        for (RequestBuilder request : approvals()) refused(SdvRole.BUSINESS_USER, request, "SDV-APR-005");
+        refused(SdvRole.BUSINESS_USER, post("/api/v1/admin/access-requests/" + REQUEST + "/end-grant"), "SDV-APR-005");
+        refused(SdvRole.BUSINESS_USER, post("/api/v1/business/documents/" + DOCUMENT + "/access-requests")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"PRINT\",\"reason\":\"Court\"}"), "SDV-APR-001");
+        verifyNoMoreInteractions(requests);
+        verifyNoInteractions(grants);
+
+        // The switch off again (or never on): refused, and the refusal is audited as before.
+        when(policies.findOverrides(TENANT, SdvRole.BUSINESS_USER.name())).thenReturn(Map.of("PERMANENT_REDACTION", false));
+        refused(SdvRole.BUSINESS_USER, get("/api/v1/business/access-requests"), "SDV-APR-015");
+        verifyNoMoreInteractions(requests);
+        // An IT admin never redacts (forbidden grant), so a stored switch for it changes nothing.
+        when(policies.findOverrides(TENANT, SdvRole.IT_ADMIN.name())).thenReturn(Map.of("PERMANENT_REDACTION", true));
+        refused(SdvRole.IT_ADMIN, get("/api/v1/business/access-requests"), "SDV-APR-015");
+        verifyNoMoreInteractions(requests);
     }
 
     @Test

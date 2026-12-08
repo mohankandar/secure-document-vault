@@ -199,6 +199,7 @@ The screen says what happened and ends with a code. The usual ones:
 | SDV-HLD-005 | The document is on hold already |
 | SDV-HLD-012 | You placed this hold: another Business Admin approves its release |
 | SDV-HLD-008 | The hold was released already: reload |
+| SDV-HLD-013 | That page of the list of holds isn't known any more: go back to the first page |
 | SDV-AUT-010 | Choose an entity |
 | SDV-SYS-018 | Vero is busy: wait a few seconds and try again |
 

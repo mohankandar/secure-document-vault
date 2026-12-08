@@ -428,6 +428,13 @@ Sent by the Business Admin's legal-hold endpoints, `/api/v1/admin/legal-holds` (
 - **What the user should do:** ask another Business Admin to decide it in Approvals.
 - **What support should tell the customer:** this is working as intended: nobody places and lifts a hold alone. The entity needs at least two Business Admins.
 
+### SDV-HLD-013: a page of the list of holds isn't known
+
+- **HTTP status:** 400. Task 0118: list holds (`GET /api/v1/admin/legal-holds?after=…`).
+- **Meaning:** the page position (`after`) isn't one Vero gave. Nothing was read.
+- **What the user should do:** open Legal holds again and go from its first page.
+- **What support should tell the customer:** the page position was changed or cut short; opening the page again fixes it.
+
 ## Quarantine (QUA)
 
 Task 0048. A Steward quarantines a document while a suspected leak or wrong delivery is looked into. Endpoints are under `/api/v1/quarantine` (Stewards) and `/api/v1/admin/quarantine-releases` (Business Admin). Reasons are kept with the quarantine, never in the audit trail.
@@ -678,12 +685,12 @@ Sent by the access requests of task 0028: a Restricted steward's request to prin
 - **What the user should do:** wait until it is available, or, if it was deleted, nothing.
 - **What support should tell the customer:** only an available document can be printed or downloaded.
 
-### SDV-APR-015: own request list needs a Steward
+### SDV-APR-015: own request list needs someone who can ask
 
 - **HTTP status:** 403. Sent by `GET /api/v1/business/access-requests`.
-- **Meaning:** only Stewards make requests, so only they have a list of their own. Nothing was read. The refusal is audited as `AUTHORIZATION_DENIED` (capability `CHANGE_SENSITIVITY_LEVEL`).
+- **Meaning:** only people who can ask for an approval have a list of their own requests: Stewards (`CHANGE_SENSITIVITY_LEVEL`) and, since task 0118, anyone who may redact (`PERMANENT_REDACTION`; a Business user when a Business admin switched it on, since redacting a document on legal hold is how they ask). Nothing was read. The refusal is audited as `AUTHORIZATION_DENIED` (capability `CHANGE_SENSITIVITY_LEVEL`).
 - **What the user should do:** nothing; their role makes no requests.
-- **What support should tell the customer:** this is working as intended.
+- **What support should tell the customer:** this is working as intended. A Business user gets their list (and For you) once a Business admin lets Business users permanently redact.
 
 ### SDV-APR-017: the redaction no longer applies
 
@@ -717,9 +724,9 @@ Sent by the access requests of task 0028: a Restricted steward's request to prin
 
 ### SDV-SUP-003: no such support session
 
-- **HTTP status:** 404. Task 0110b.
-- **Meaning:** no open support session with this reference in this entity; it may have ended or expired.
-- **What the user should do:** refresh the IT status page.
+- **HTTP status:** 404. Task 0110b: the IT Admin's end (`POST /api/v1/admin/support-sessions/{sessionId}/end`); task 0118: Platform Operations' end of its own session (`POST /api/v1/support-session/{sessionId}/end`), also when someone without the Platform Operations role calls that address.
+- **Meaning:** no open support session with this reference in this entity; it may have ended or expired, or it belongs to another entity.
+- **What the user should do:** refresh the IT status page (Platform Operations: reload Operations).
 - **What support should tell the customer:** sessions end by themselves at their end time.
 
 ## Let IT look (ITL)
@@ -2722,6 +2729,7 @@ These are the points where the screen turns a failure into words. Fix tasks belo
 | SDV-HLD-003 | `LegalHoldService.java:78` |
 | SDV-HLD-004, 007 | `LegalHoldService.java:103`, `:130`, `:180`, `:184`, `:186-187` |
 | SDV-HLD-005, 006, 008 | `LegalHoldService.java:109`, `:105`, `:132` |
+| SDV-HLD-013 | `LegalHoldService.java` (`holdAfter()`, task 0118) |
 | SDV-APR-001, 015 | `AccessRequestController.java:72` |
 | SDV-APR-002 | `AccessRequestService.java:623` |
 | SDV-APR-003, 014 | `AccessRequestService.java:150`, `:146` |

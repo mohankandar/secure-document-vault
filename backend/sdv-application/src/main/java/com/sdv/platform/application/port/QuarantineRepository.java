@@ -134,6 +134,29 @@ public interface QuarantineRepository extends QuarantineLookup {
     /** A page of the incidents the person may know of, after {@code after} (null: from the start). */
     List<Incident> findIncidents(UUID tenantId, Visibility visibility, IncidentAfter after, int limit);
 
+    /**
+     * Task 0118 (0115b, Q-13): the Quarantine page's tiles, over the incidents {@code visibility} lets the person know
+     * of (the same rule as {@link #findIncidents}), counted from the counts kept on the incidents. Open incidents; open
+     * ones with a waiting (PENDING) release request; released ones closed at or after {@code releasedSince}. The
+     * documents still held by the open ones: {@code heldAll} counts every row in force (an open filter incident still
+     * being prepared counts the greater of its expected count and its rows in force, as the screen did), the other three
+     * count the rows in force kept at that level. The service picks the ones the person may know.
+     */
+    record Summary(long openIncidents, long releaseRequested, long releasedSince, long heldAll, long heldStandard,
+                   long heldConfidential, long heldHighlyConfidential) {
+        public static final Summary NONE = new Summary(0, 0, 0, 0, 0, 0, 0);
+
+        public long heldAt(SensitivityLevel level) {
+            return switch (level) {
+                case STANDARD -> heldStandard;
+                case CONFIDENTIAL -> heldConfidential;
+                case HIGHLY_CONFIDENTIAL -> heldHighlyConfidential;
+            };
+        }
+    }
+
+    Summary summary(UUID tenantId, Visibility visibility, Instant releasedSince);
+
     void closeIncident(UUID tenantId, UUID incidentId, Instant closedAt);
 
     /** Task 0052: with the document's level now and its received time (the incident's counts follow). */
@@ -149,14 +172,10 @@ public interface QuarantineRepository extends QuarantineLookup {
     boolean release(UUID tenantId, UUID quarantineId, String by, String byName, String reason, UUID requestId, Instant at);
 
     /** Task 0071: how many of the incident's documents this person released one by one since then. */
-    default long countSingleReleases(UUID tenantId, UUID incidentId, String by, Instant since) {
-        return 0;
-    }
+    long countSingleReleases(UUID tenantId, UUID incidentId, String by, Instant since);
 
     /** Task 0071: the documents released one by one, newest first. */
-    default List<Quarantined> findSingleReleases(UUID tenantId, UUID incidentId, int limit) {
-        return List.of();
-    }
+    List<Quarantined> findSingleReleases(UUID tenantId, UUID incidentId, int limit);
 
     long countMatching(UUID tenantId, Filter filter);
 

@@ -111,7 +111,7 @@ class LegalHoldControllerTest {
         signIn(SdvRole.BUSINESS_ADMIN);
         when(service.place(eq(TENANT), eq("person-business_admin"), eq("Pat Person"), eq(DOCUMENT.toString()), eq("Litigation"), any()))
                 .thenReturn(view());
-        when(service.active(TENANT)).thenReturn(List.of(view()));
+        when(service.active(eq(TENANT), any())).thenReturn(new LegalHoldService.HoldPage(List.of(view()), "c2", 51));
         when(service.find(TENANT, "300000000001")).thenReturn(List.of(new LegalHoldService.HoldDocumentView(DOCUMENT,
                 "300000000001", "Contract number", SensitivityLevel.STANDARD, NOW, 3, false, null)));
 
@@ -130,7 +130,11 @@ class LegalHoldControllerTest {
                 "receivedAt", "pageCount", "onHold", "activeHoldId")),
                 keys(JSON.readTree(found.getResponse().getContentAsString()).get(0)));
 
-        mvc.perform(get("/api/v1/admin/legal-holds")).andExpect(status().isOk()).andExpect(jsonPath("$[0].holdId").value(HOLD.toString()));
+        // Task 0118: a page of holds, where the next one starts, and how many are in place.
+        mvc.perform(get("/api/v1/admin/legal-holds").param("after", "c1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].holdId").value(HOLD.toString()))
+                .andExpect(jsonPath("$.next").value("c2")).andExpect(jsonPath("$.total").value(51));
+        verify(service).active(TENANT, "c1");
         // Task 0071: a release is a request; nothing is released here.
         mvc.perform(post("/api/v1/admin/legal-holds/" + HOLD + "/release").contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Case closed\"}"))
                 .andExpect(status().isAccepted());

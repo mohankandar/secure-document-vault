@@ -84,6 +84,7 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 054 | `054-usage-active-seats.sql` | Creates `usage_active_seats`. |
 | 055 | `055-it-look-support-sessions.sql` | Creates `it_look_grants` and `support_sessions` (task 0110b). |
 | 056 | `056-decline-reasons.sql` | Adds `decline_reason` to `access_requests` and `quarantine_release_requests` (task 0114b). |
+| 057 | `057-support-session-end-by-support.sql` | Lets `support_sessions.end_reason` be `ENDED_BY_SUPPORT`; the unnamed check of 055 is replaced by `ck_support_session_end_reason` (task 0118, Q-17). |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
@@ -394,7 +395,7 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
   - `released_by` and `released_at`: both or neither, never before the hold was placed.
 - **Indexes:** `uq_legal_holds_active` (one active hold per document), `idx_legal_holds_tenant_active`.
 - **Writes:** `PER/legalhold/JdbcLegalHoldRepository` (insert; release by update).
-- **Reads:** `JdbcLegalHoldRepository`, `JdbcRetentionRepository.ACTIVE_HOLD`, `JdbcEraseRepository.kept`, `JdbcHeldRedactionRepository`, `JdbcRestrictionsRepository`, `JdbcSensitivityReportRepository`, `JdbcStorageReportRepository`, `PlatformRecordValues.held`.
+- **Reads:** `JdbcLegalHoldRepository` (task 0118: `findActive` pages by keyset on (`placed_at` desc, `hold_id`) through `idx_legal_holds_tenant_active`; `countActive` through `uq_legal_holds_active`), `JdbcRetentionRepository.ACTIVE_HOLD`, `JdbcEraseRepository.kept`, `JdbcHeldRedactionRepository`, `JdbcRestrictionsRepository`, `JdbcSensitivityReportRepository`, `JdbcStorageReportRepository`, `PlatformRecordValues.held`.
 - **Retention/erase:** Never deleted. A released hold stays as history.
 
 ### `access_requests`
@@ -693,7 +694,7 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
 - **Key columns:**
   - PK `session_id`; `tenant_id` FK to `tenants`.
   - `granted_by`, `granted_by_name`, `reason` (3–500, trimmed), `started_at`, `expires_at` (after the start, at most 4 hours later: `ck_support_session_length`).
-  - `ended_at`, `ended_by`, `ended_by_name`, `end_reason` (`ENDED_BY_IT`, `EXPIRED`; `ck_support_session_ended`).
+  - `ended_at`, `ended_by`, `ended_by_name`, `end_reason` (`ENDED_BY_IT`, `EXPIRED`, and since changeset 057 (task 0118, Q-17) `ENDED_BY_SUPPORT` when Platform Operations ended it; `ck_support_session_end_reason`, which replaced 055's unnamed check; `ck_support_session_ended`), with `ended_by` whoever ended it.
 - **Indexes:** `ux_support_session_open` (`tenant_id`) unique where not ended (one open session per entity); `ix_support_session_recent` (`tenant_id`, `started_at desc`); `ix_support_session_due` (`expires_at`) where not ended.
 - **Writes:** `PER/grants/JdbcSupportSessionRepository` insert and `end` (`SupportSessionService.grant`, `end`, `expireDue`; a session past its time and not yet swept is ended before a new one).
 - **Reads:** `lockUnended` (`for update`), `findOpen` (every capability check of Platform Operations, via `SupportSessionGate.open`), `recent` (max 50), `due`.

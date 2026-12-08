@@ -17,7 +17,7 @@ gives support a diagnostic bundle without secrets. It also holds the one error b
 
 | Role | What they see |
 |---|---|
-| Platform Operations Admin (`PLATFORM_OPERATIONS_ADMIN`) | Platform operations area: Overview, Problems, Storage (read-only), Health (services, cleanup), Checks, Audit log, About (task 0116; a session bar on top, and a no-session page when none is open). Task 0110b: only in an entity whose IT Admin has a support session open (`SupportSessionGate`); otherwise nothing there but `GET /api/v1/support-session` |
+| Platform Operations Admin (`PLATFORM_OPERATIONS_ADMIN`) | Platform operations area: Overview, Problems, Storage (read-only), Health (services, cleanup), Checks, Audit log, About (task 0116; a session bar on top, and a no-session page when none is open; task 0118: the bar shows the session's reason and End session, Platform Operations' early end of its own session). Task 0110b: only in an entity whose IT Admin has a support session open (`SupportSessionGate`); otherwise nothing there but `GET /api/v1/support-session` |
 | IT Admin (`IT_ADMIN`) | IT › Problems (with the Checks list and the diagnostic bundle), IT › About (with the licence) |
 | Every signed-in person | `GET /api/v1/system/info` (version and status; profiles and database state only with `VIEW_TECHNICAL_FAILURES`) |
 | Load balancers, orchestrators (no sign-in) | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info` |
@@ -202,6 +202,7 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-HLD-010` | No sealed original of this document has this reference, or it was destroyed (404). | - |  |
 | `SDV-HLD-011` | The sealed original of a held document is for Restricted Stewards only (403). | - |  |
 | `SDV-HLD-012` | The Business Admin who placed a hold doesn't decide its release; another one does (403). | - |  |
+| `SDV-HLD-013` | Task 0118: a page of the list of holds (`after`) isn't one Vero gave (400). | INFO line |  |
 | `SDV-APR-001` | Asking to print or download a Highly Confidential document needs REQUEST_SENSITIVE_ACCESS (403). | - |  |
 | `SDV-APR-002` | A request's reason is missing, shorter than 3 or longer than 500 characters (400). | - |  |
 | `SDV-APR-003` | The document isn't Highly Confidential, so printing or downloading it needs no approval (409). | - |  |
@@ -216,12 +217,12 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-APR-012` | The request kind is missing or unknown (400). | - |  |
 | `SDV-APR-013` | No document of this tenant has this reference (404). | - |  |
 | `SDV-APR-014` | The document isn't available, so it can't be printed or downloaded (409). | - |  |
-| `SDV-APR-015` | A person's own requests are listed for Stewards only (CHANGE_SENSITIVITY_LEVEL) (403). | - |  |
+| `SDV-APR-015` | A person's own requests are listed only for someone who can ask: Stewards (CHANGE_SENSITIVITY_LEVEL) or, task 0118, whoever may redact (PERMANENT_REDACTION) (403). | - |  |
 | `SDV-APR-017` | The redaction no longer applies: the document changed since it was asked for, or is gone (409). | - |  |
 | `SDV-APR-018` | Task 0110b: an approved print or download can be ended early only by the Business Admin who approved it, while it is unused and valid (409). | INFO line |  |
 | `SDV-SUP-001` | Task 0110b: a support session needs a reason of 3 to 500 characters and a length of 1 to 240 minutes (400). | INFO line |  |
 | `SDV-SUP-002` | Task 0110b: a support session is open for this entity already; end it first (409). | INFO line |  |
-| `SDV-SUP-003` | Task 0110b: no open support session with this reference in this entity (404). | INFO line |  |
+| `SDV-SUP-003` | Task 0110b: no open support session with this reference in this entity (404). Task 0118: also Platform Operations' end of its own session (`POST /api/v1/support-session/{sessionId}/end`), and anyone without that role at that address. | INFO line |  |
 | `SDV-ITL-001` | Task 0110b: "Let IT look" needs 15, 30 or 60 minutes, a ticket reference or reason of 3 to 200 characters and an IT Admin's user ID (400). | INFO line |  |
 | `SDV-ITL-002` | Task 0110b: "Let IT look" is never given for a Highly Confidential document (403). | INFO line | audited `IT_LOOK_REFUSED` |
 | `SDV-ITL-003` | Task 0110b: the person named isn't an IT Admin of this entity, or an IT Admin tried to grant it (403). | INFO line | audited `IT_LOOK_REFUSED` |

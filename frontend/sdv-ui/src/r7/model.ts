@@ -32,7 +32,9 @@ export const KNOWN_CAPABILITIES: readonly Capability[] = [
 /** Each role the server can name (code) and the areas it opens. */
 export type RoleDef = { id: RoleId; code: string; areas: AreaId[] }
 export const ROLES: RoleDef[] = [
-  { id: 'business', code: 'BUSINESS_USER', areas: ['workspace'] },
+  // Task 0118 (0117c): a Business user's For you holds their own requests; the bar shows it only when they may have
+  // some (store.tsx, forYouRules.mayUseForYou: a Business admin let them redact).
+  { id: 'business', code: 'BUSINESS_USER', areas: ['foryou', 'workspace'] },
   // Task 0114 (SPEC §3, §6): For you holds a Steward's updates (their decided requests, corrected documents sent again)
   // and the Business admin's approvals.
   { id: 'steward', code: 'DOCUMENT_STEWARD', areas: ['foryou', 'workspace', 'quarantine'] },

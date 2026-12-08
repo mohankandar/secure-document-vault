@@ -33,12 +33,13 @@ import java.util.Map;
 /**
  * Task 0048: quarantine for Stewards (QUARANTINE_DOCUMENTS; anyone else gets SDV-QUA-002, audited as
  * AUTHORIZATION_DENIED). Quarantine by filter needs QUARANTINE_BY_FILTER, a Restricted Steward's (SDV-QUA-003). The
- * service checks every level against the person's clearance. No screen uses these yet (task 0049).
+ * service checks every level against the person's clearance. The Quarantine tab (Quarantine.tsx) uses every endpoint.
  * <ul>
  *   <li>{@code POST /documents}: quarantine one document, into a new incident or an open one (201);</li>
  *   <li>{@code POST /documents/{documentId}/release}: release one document;</li>
  *   <li>{@code POST /filter/count}, {@code POST /filter}: count, then quarantine every matching document (201);</li>
  *   <li>{@code GET /incidents}, {@code GET /incidents/{id}}: incidents for review;</li>
+ *   <li>{@code GET /summary}: the tile counts (task 0118);</li>
  *   <li>{@code POST /incidents/{id}/release-request}: ask a Business Admin to release the whole incident;</li>
  *   <li>{@code GET /incidents/{id}/exposure} and {@code /exposure/export}: the exposure report and its CSV.</li>
  * </ul>
@@ -91,6 +92,13 @@ public class QuarantineController {
     public ResponseEntity<QuarantineService.IncidentPage> incidents(@RequestParam(name = "after", required = false) String after) {
         QuarantineService.Actor actor = actor(Capability.QUARANTINE_DOCUMENTS, SdvErrorCode.QUA_002, REFUSED);
         return noStore(HttpStatus.OK, quarantine.incidentPage(actor, after));
+    }
+
+    /** Task 0118 (0115b, Q-13): the four tile counts, with the list's role check and visibility rule; not audited. */
+    @GetMapping("/summary")
+    public ResponseEntity<QuarantineService.QuarantineSummary> summary() {
+        QuarantineService.Actor actor = actor(Capability.QUARANTINE_DOCUMENTS, SdvErrorCode.QUA_002, REFUSED);
+        return noStore(HttpStatus.OK, quarantine.summary(actor));
     }
 
     @GetMapping("/incidents/{incidentId}")

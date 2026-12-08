@@ -293,6 +293,12 @@ class AccessRequestPostgresTest {
         clock.advance(Duration.ofSeconds(1));
         ask(T1, "rs-1", H2, "DOWNLOAD");
         ask(T2, "rs-9", X, "PRINT");
+        // Task 0118 (0117c): a person's own list (real SQL) holds only their requests in that entity.
+        assertEquals(List.of(), approvals.mine(T1, "rs-9", "c"), "rs-9 asked only in tenant 2");
+        assertEquals(1, approvals.mine(T2, "rs-9", "c").size());
+        assertTrue(approvals.mine(T1, "rs-1", "c").stream().noneMatch(r -> X.equals(r.documentId())), "never tenant 2's request");
+        assertTrue(approvals.mine(T2, "rs-9", "c").stream().allMatch(r -> X.equals(r.documentId())), "never another person's");
+        assertEquals(List.of(), approvals.mine(T1, "ba-1", "c"), "someone who asked nothing has an empty list");
         var list = approvals.pending(T1, null, null, "c");
         assertEquals(2, list.requestCount(), "tenant 2's request is not listed");
         var first = list.groups().getFirst().requests().getFirst();

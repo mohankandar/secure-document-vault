@@ -16,6 +16,7 @@ Vero tells people about events by e-mail, Teams or Slack: approvals waiting, dec
 | Business Admin (role `BUSINESS_ADMIN`) | Picks the entity's business events, sets the entity time zone, keeps the per-role e-mail lists | `frontend/sdv-ui/src/r7/NotificationsBusiness.tsx` (Admin › Notifications, in `Governance.tsx`) |
 | Business Admin (`APPROVE_SENSITIVE_ACCESS`) | Opens an Approve or Decline link from an e-mail and confirms it | `ForYou.tsx` (`LinkNotice`, area For you), calls `/api/v1/approval-links/*` |
 | Document and Restricted Stewards (`CHANGE_SENSITIVITY_LEVEL`) | See and mark read the stored intake notices; see notices about their decided requests | `frontend/sdv-ui/src/r7/Notices.tsx` (`IntakeNotices`, `RequestNotices`, shown by `Shell.tsx`) |
+| Business user who may redact (`PERMANENT_REDACTION`, task 0118) | Sees notices on their own requests (decided with the reason, about to expire, expired) and marks them read in For you; the `RequestNotices` pop-up for decisions | `frontend/sdv-ui/src/r7/ForYouOwn.tsx`, `Notices.tsx` (`ownUpdates`, `unreadOwnUpdates`, `markOwnUpdatesRead`, `updateLine`) |
 | Any signed-in person | Each request records which list roles they hold (`role_holders`) | none (`RoleHolderFilter`) |
 | System | Watches technical conditions every 5 minutes; publishes events after each business change commits | none |
 
@@ -50,6 +51,7 @@ Shared screen parts: `frontend/sdv-ui/src/r7/NotificationParts.tsx`, `frontend/s
 | Only a signed-in person with `APPROVE_SENSITIVE_ACCESS` in that entity and customer counts as the link's approver | `SignedInApprover.holdsRole` (platform-core `ApproverCheck`) | none | none | none |
 | Show a steward's unread intake notices and mark them read | `IntakeNoticeController` › `StewardNoticeService` › `JdbcStewardNoticeRepository` (reports area); `Notices.tsx` (`IntakeNotices`) | `GET /api/v1/business/intake-notices`, `POST /api/v1/business/intake-notices/read` | `steward_notices` (rows written by `JdbcSecureIngestionRepository`) | `STEWARD_NOTICE_READ` |
 | Tell a requester their request was decided (in this browser only) | `Notices.tsx` (`RequestNotices`, `unseenDecisions`, `markViewed`) over `myRequests` | approvals area endpoint | none (browser `localStorage` key `vero.requests.seen.<subject>`) | none |
+| Task 0118 (0117c): a Business user's notices on their own requests, derived from their own list only (nothing stored on the server, no changeset): decided (approved; declined with `declineReason`), about to expire (`PENDING`, `expiresAt` within `EXPIRING_SOON_HOURS` 24), expired; decisions of the last 30 days. Mark as read per notice or all, kept per person (`viewed[requestId] = state`; "about to expire" counts once, the expiry is a new notice), so it changes nothing for anyone else. The For you count adds the unread ones | `Notices.tsx` (`expiringSoon`, `ownUpdates`, `unreadOf`, `unreadOwnUpdates`, `markOwnUpdatesRead`, `updateLine`, `requestNoun`); `ForYouOwn.tsx`; `ForYou.tsx` (`useForYouCount`) | `GET /api/v1/business/access-requests` | none (same `localStorage` key) | none |
 
 ### The events (`VeroEvent`)
 
@@ -112,7 +114,7 @@ Shared screen parts: `frontend/sdv-ui/src/r7/NotificationParts.tsx`, `frontend/s
 ## Tests
 
 - Backend: `RecipientListServiceTest`, `RoleHolderServiceTest`, `ListRecipientsTest`, `RoleHolderFilterTest`, `RoleHoldersPostgresTest`, `NotificationSettingsTest`, `NotificationContentTest`, `MailSinkTest`, `PublicUrlTest`, `VaultSecretsTest` (also covers `VeroSecretsCheck`), `SignedInApproverTest`, `ApprovalLinkControllerTest`, `ApprovalLinksTest` (also `LinkAudit`), `StewardNoticeServiceTest`; helper `NotificationKit`.
-- Frontend: `frontend/sdv-ui/src/r7/notificationWords.test.ts`.
+- Frontend: `frontend/sdv-ui/src/r7/notificationWords.test.ts`; `forYouOwn.test.tsx` (task 0118: a Business user's notices, mark as read per person).
 - `TechnicalWatchTest` (task 0108): the work gate and the first window. No test found for `NotificationsController` or `VeroEvent`/`VeroNotice` on their own (covered only through `NotificationContentTest`).
 
 ## Source files
