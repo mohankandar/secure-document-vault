@@ -1,6 +1,6 @@
 # 0118 report: UI v2 server follow-ups (0115b, 0116b, 0117c)
 
-Branch `feat/ui-v2-server-followups` from `release/vero-v2` (af9df6a); `release/vero-r7` had not moved (3ff33c9). One commit per part. **No changeset** in any part, so the schema upgrade check was not needed. The owner test run was left alone (Q-15).
+Branch `feat/ui-v2-server-followups` from `release/vero-v2` (af9df6a); `release/vero-r7` had not moved (3ff33c9). One commit per part, plus one for Q-17 (changeset 057, answered while the PR was open). The owner test run was left alone (Q-15).
 
 ## Part 1: 0115b, exact quarantine counts (Q-13 A), commit c2f6d36
 - `GET /api/v1/quarantine/summary` → `{documentsHeld, openIncidents, releaseRequested, releasedLast30Days}`.
@@ -24,7 +24,7 @@ Branch `feat/ui-v2-server-followups` from `release/vero-v2` (af9df6a); `release/
     Platform Operations can never grant, list, extend or use IT's end (all need `CONFIGURE_TENANT_AUTH`, which it never holds).
   - Audited `SUPPORT_SESSION_ENDED`, with `endReason` (`ENDED_BY_SUPPORT` / `ENDED_BY_IT`), `endedBy`, `endedByRole`, `grantedBy`.
   - The Operations bar shows the reason and End session (asks first; then the no-session page). `ROLES-AND-ACCESS.md` section 6 has one line for the rule.
-  - **Open, Q-17:** the table's check (changeset 055) allows only `ENDED_BY_IT` or `EXPIRED`, so a session support ends is stored as `ENDED_BY_IT` (with `ended_by` the right person). The audit is truthful. A small additive changeset would fix it; it is asked, not done.
+  - **Q-17 (answered A, done here):** changeset 057 lets `end_reason` be `ENDED_BY_SUPPORT` (055's unnamed check replaced by `ck_support_session_end_reason`; additive, no data changed), and the service stores it. IT's ended list says "Ended by support (name)". Schema upgrade check: see Commands.
 - **Legal holds**
   - `GET /api/v1/admin/legal-holds?after=` → `{items, next, total}`: 50 a page, newest first (`placed_at desc, hold_id`), with the page cut in the query.
   - A cursor Vero didn't give gets the new `SDV-HLD-013` (documented in error-codes.md, OPERATIONS-MAP, `problemWords.ts` and the business admin guide).
@@ -46,7 +46,7 @@ Branch `feat/ui-v2-server-followups` from `release/vero-v2` (af9df6a); `release/
   - For you shows on the bar for a Business user who may redact; the count adds their unread notices.
   - The opening pop-up tells them when their requests were decided.
   - Other roles are unchanged.
-- **Open, Q-18:** whether every Business user should get For you (B) or only those who may redact (A, as built).
+- **Q-18 answered A, as built.** Server-side read state is BACKLOG.md item 7.
 - **Left:** waiting-first and the 30-day cut are applied to the server's 100 newest requests. Waiting requests expire within days, so losing one needs over 100 newer requests in that time.
 
 ## Tests
@@ -72,6 +72,7 @@ Branch `feat/ui-v2-server-followups` from `release/vero-v2` (af9df6a); `release/
 - `cd frontend/sdv-ui; npm test`: 41 files, 374 tests passed. `npm run typecheck`: passed. `npm run build`: built (the usual large-chunk warning).
 - `pwsh ./scripts/Test-SDV-MapCoverage.ps1`: 485 of 485 mapped.
 - `pwsh ./Build-SDV-All.ps1`: BUILD SUCCESS; sdv-web 899 tests, 0 failures, 67 skipped (PostgreSQL, CI only).
-- Not run: `Test-SDV-SchemaUpgrade.ps1` (no changeset); e2e (the app can't start while the owner test holds port 8280, Q-15).
+- `pwsh ./Test-SDV-SchemaUpgrade.ps1 -From 057`: PASS in 393 s (status shows only 057; the reviewable SQL holds only 057; update applied; 4zi end_reason allows `ENDED_BY_SUPPORT`, no data changed; 4f PostgreSQL tests passed; nothing else changed). The first run failed only because the script expected one test in `LegalHoldPostgresTest` (now two) and two in `QuarantinePostgresTest` (now three); the expected counts were corrected and the second run passed.
+- Not run: e2e (the app can't start while the owner test holds port 8280, Q-15).
 
 0118 done

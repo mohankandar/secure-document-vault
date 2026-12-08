@@ -48,11 +48,6 @@ public class SupportSessionService implements SupportSessionGate {
     /** Task 0118: who ended a session early, by the role that let them ({@link #end}); in the audit's details. */
     public static final String BY_IT_ADMIN = "IT_ADMIN";
     public static final String BY_PLATFORM_OPERATIONS = "PLATFORM_OPERATIONS_ADMIN";
-    /**
-     * The stored end_reason of an early end, whoever ended it: changeset 055's check allows only ENDED_BY_IT and
-     * EXPIRED (no schema change in task 0118). Who ended it is ended_by, and the audit's endReason and endedByRole.
-     */
-    static final String ENDED_EARLY_STORED = "ENDED_BY_IT";
 
     private final SupportSessionRepository sessions;
     private final AuditEventPort audit;
@@ -128,7 +123,7 @@ public class SupportSessionService implements SupportSessionGate {
      */
     public SessionView end(UUID tenantId, String sessionId, String actorId, String actorName, String actorRole,
                            String correlationId) {
-        String auditReason = switch (actorRole == null ? "" : actorRole) {
+        String endReason = switch (actorRole == null ? "" : actorRole) {
             case BY_IT_ADMIN -> "ENDED_BY_IT";
             case BY_PLATFORM_OPERATIONS -> "ENDED_BY_SUPPORT";
             default -> throw new IllegalArgumentException("Unknown role ending a support session."); // fail closed
@@ -139,16 +134,17 @@ public class SupportSessionService implements SupportSessionGate {
             Session s = sessions.lockUnended(tenantId).filter(found -> found.sessionId().equals(id) && found.openAt(now))
                     .orElseThrow(() -> new CodedRefusal.NotFound(SdvErrorCode.SUP_003,
                             "No open support session has this reference in this entity.", "session=" + sessionId));
-            sessions.end(tenantId, s.sessionId(), actorId, actorName, ENDED_EARLY_STORED, now);
+            // Q-17 (changeset 057): the stored end_reason says who ended it, as the audit does.
+            sessions.end(tenantId, s.sessionId(), actorId, actorName, endReason, now);
             ObjectNode d = VeroJson.mapper().createObjectNode();
             d.put("sessionId", s.sessionId().toString());
-            d.put("endReason", auditReason);
+            d.put("endReason", endReason);
             d.put("endedBy", actorId);
             d.put("endedByRole", actorRole);
             d.put("grantedBy", s.grantedBy());
             append(tenantId, "USER", actorId, actorName, ENDED_ACTION, s.sessionId(), now, correlationId, d);
             return SessionView.of(new Session(s.sessionId(), s.tenantId(), s.grantedBy(), s.grantedByName(), s.reason(),
-                    s.startedAt(), s.expiresAt(), now, actorId, actorName, ENDED_EARLY_STORED), now);
+                    s.startedAt(), s.expiresAt(), now, actorId, actorName, endReason), now);
         });
     }
 

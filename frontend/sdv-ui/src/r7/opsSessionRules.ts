@@ -64,6 +64,8 @@ export const grantedByWords = (s: { grantedByName: string | null; grantedBy?: st
 /** How an ended session ended. */
 export function sessionEndWords(s: Pick<SupportSession, 'endReason' | 'endedByName' | 'endedBy'>): string {
   if (s.endReason === 'ENDED_BY_IT') return `Ended early by ${s.endedByName?.trim() || s.endedBy || 'IT'}`
+  // Q-17 (changeset 057): Platform operations ended its own session.
+  if (s.endReason === 'ENDED_BY_SUPPORT') return `Ended by support${s.endedByName?.trim() ? ` (${s.endedByName.trim()})` : ''}`
   if (s.endReason === 'EXPIRED' || !s.endReason) return 'Time ran out'
   return 'Ended'
 }

@@ -167,6 +167,8 @@ class SupportSessionServiceTest {
         assertThat(ended.open()).isFalse();
         assertThat(ended.endedBy()).isEqualTo("po.max");
         assertThat(ended.endedByName()).isEqualTo("Max");
+        assertThat(ended.endReason()).isEqualTo("ENDED_BY_SUPPORT"); // Q-17: stored as support ended it
+        assertThat(service.recent(ENTITY).getFirst().endReason()).isEqualTo("ENDED_BY_SUPPORT");
         assertThat(service.open(ENTITY)).isFalse();
         AuditEvent end = events.get(1);
         assertThat(end.action()).isEqualTo(SupportSessionService.ENDED_ACTION);

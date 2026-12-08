@@ -54,6 +54,8 @@ describe('the IT list', () => {
   })
   it('says how it ended and how long it was given for', () => {
     expect(sessionEndWords(ended)).toBe('Ended early by Sam Ito')
+    expect(sessionEndWords({ ...ended, endReason: 'ENDED_BY_SUPPORT', endedByName: 'Max' })).toBe('Ended by support (Max)')
+    expect(sessionEndWords({ ...ended, endReason: 'ENDED_BY_SUPPORT', endedByName: null })).toBe('Ended by support')
     expect(sessionEndWords(old)).toBe('Time ran out')
     expect(lengthWords(iso(0), iso(240))).toBe('4 hours')
     expect(lengthWords(iso(0), iso(60))).toBe('1 hour')

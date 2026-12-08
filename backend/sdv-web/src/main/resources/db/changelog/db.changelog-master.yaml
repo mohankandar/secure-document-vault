@@ -160,3 +160,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/056-decline-reasons.yaml
+
+  - include:
+      file: db/changelog/057-support-session-end-by-support.yaml

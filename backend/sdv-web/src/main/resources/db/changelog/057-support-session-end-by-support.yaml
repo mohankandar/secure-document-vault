@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 057-support-session-end-by-support
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/057-support-session-end-by-support.sql
+            relativeToChangelogFile: false

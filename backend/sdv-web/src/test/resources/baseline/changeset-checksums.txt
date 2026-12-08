@@ -54,3 +54,4 @@
 054-usage-active-seats sdv 9:c76e50897c0e2ae4e7ddc5dcd7ecf7e4
 055-it-look-support-sessions sdv 9:cd23d7def76705e133840bebe25cad2b
 056-decline-reasons sdv 9:965bd7fccbd3f92fb23a87865e84664a
+057-support-session-end-by-support sdv 9:269191bf6ad9fcaa794cab5b136b7fdf
