@@ -1279,7 +1279,8 @@ async function viewerChecks(page: Page, testInfo: TestInfo, role: string) {
     await capture(page, testInfo, 'viewer-read-only')
   } else {
     // Document steward: actions carry words.
-    for (const name of ['Find', 'Download', 'Print', 'Redact']) {
+    // Task 0113: narrower screens keep Redact (with Quarantine, Level and Let IT look) under More, checked below.
+    for (const name of ['Find', 'Download', 'Print', ...(isDesktop(testInfo) ? ['Redact'] : [])]) {
       const button = v.locator('.vw-bar').first().getByRole('button', { name: new RegExp(`^${name}`) }).or(page.getByRole('dialog', { name: 'Document information' }).getByRole('button', { name, exact: true }))
       await expect(button.first()).toBeVisible()
       await expect(button.first()).toContainText(name)
@@ -1300,21 +1301,37 @@ async function viewerChecks(page: Page, testInfo: TestInfo, role: string) {
     await page.unroute('**/api/v1/business/documents/*/download')
   }
   if (!isDesktop(testInfo)) await page.getByRole('dialog', { name: 'Document information' }).getByRole('button', { name: 'Close' }).click()
+  if (!isDesktop(testInfo) && role !== 'Business User') {
+    await v.getByRole('button', { name: 'More actions' }).click()
+    await expect(v.getByRole('group', { name: 'More actions' }).getByRole('button', { name: 'Redact', exact: true })).toBeVisible()
+    await v.getByRole('button', { name: 'More actions' }).click()
+  }
 
   if (isDesktop(testInfo)) {
-    // Real page previews (decoded images), and the left column fold is remembered across a reload.
+    // Real page previews (decoded images) with their page numbers; the page and zoom bar floats under the pages.
     const preview = page.locator('.vw-pagethumb img').first()
     await expect(preview).toBeVisible({ timeout: 15000 })
     expect(await preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    await expect(page.getByRole('toolbar', { name: 'Page and zoom' })).toBeVisible()
+    // Task 0113: the rail ⇤ and the details ⇥ fold; Reading view hides both; the viewer opens with all three each time.
     await page.getByRole('button', { name: 'Hide document list' }).click()
     await expect(page.getByRole('navigation', { name: 'Record documents' })).toHaveCount(0)
-    await reloadApp(page)
-    await openViewerFor(page, demoRecord)
     await expect(page.getByRole('button', { name: 'Show document list' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Record documents' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Hide details' }).click()
+    await expect(page.locator('.vw-panel')).toHaveCount(0)
     await capture(page, testInfo, 'viewer-folded')
+    await page.getByRole('button', { name: 'Show details' }).click()
     await page.getByRole('button', { name: 'Show document list' }).click()
+    await page.getByRole('button', { name: 'Reading view', exact: true }).click()
+    await expect(page.getByRole('navigation', { name: 'Record documents' })).toHaveCount(0)
+    await expect(page.locator('.vw-panel')).toHaveCount(0)
+    await capture(page, testInfo, 'viewer-reading')
+    await page.getByRole('button', { name: 'Exit reading view' }).click()
+    await page.getByRole('button', { name: 'Hide document list' }).click()
+    await viewer(page).getByRole('button', { name: /^Back to/ }).click()
+    await openViewerFor(page, demoRecord)
     await expect(page.getByRole('navigation', { name: 'Record documents' })).toBeVisible()
+    await expect(page.locator('.vw-panel')).toBeVisible()
   }
 }
 
@@ -3034,6 +3051,8 @@ test.describe('SDV role-based screen capture', () => {
       'Integrations',
       'Notifications',
       'Problems',
+      // Task 0113: the looks someone let this IT admin have at a document (Let IT look).
+      'Access granted',
       'About',
     ])
     // IT has no Audit (event list) tab; its Audit report tab (task 0050) is a different tab, so match the name exactly.

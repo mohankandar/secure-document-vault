@@ -588,82 +588,130 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 }
 :root[data-theme='dark'] .rc-card { box-shadow: none; }
 
-/* ---------- Viewer ---------- */
-/* The Ask tab's development marker (was styled as Home's Ask card until task 0112). */
-.vw-ask { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--surface); }
-.vw-ask h2 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-card); }
-.vw-ask p { font-size: var(--fs-body); line-height: 1.5; }
+/* ---------- Viewer (task 0113, SPEC §5: boards ViewerV2, ViewerDark, IpadV2) ----------
+   Under the app's top bar: the document toolbar, then the rail, the pages and the details. The pages stay light in the
+   dark theme (--paper). Viewer.tsx, ViewerRail.tsx, ViewerPages.tsx, ViewerInfo.tsx, ItLook.tsx. */
 .vw { position: fixed; z-index: 50; inset: 0; display: flex; flex-direction: column; background: var(--canvas); }
 @media (min-width: 768px) { .vw { left: 0; top: var(--top); } }
 .vw-bar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.vw-title { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; padding: 0 4px; }
+.vw-title { min-width: 0; flex: 0 1 auto; display: flex; flex-direction: column; line-height: 1.25; padding: 0 4px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); font: inherit; }
 .vw-title strong { font-size: var(--fs-lede); font-weight: 600; }
-.vw-title span { font-size: var(--fs-small); color: var(--ink-3); }
+.vw-title span { font-size: var(--fs-small); color: var(--muted); }
 .vw-title span.mono { font-size: var(--fs-meta); }
 .vw-sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; flex: none; }
 .vw-group { display: flex; align-items: center; gap: 6px; }
-.vw-page { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.vw-page input { width: 44px; min-height: 32px; text-align: center; font: inherit; font-size: 16px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.vw-small { font-size: 13px; }
 .vw-hide-sm { display: none !important; }
-.vw-body { flex: 1; min-height: 0; display: flex; }
-.vw-docs { display: none; }
-.vw-canvas { flex: 1; min-width: 0; overflow: auto; padding: 16px 12px 120px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.vw-sheet { position: relative; width: 100%; max-width: var(--sheet-w, 820px); aspect-ratio: 8.5 / 11; background: var(--paper); color: #1d2326; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18), 0 8px 24px -12px rgb(0 0 0 / 0.35); container-type: inline-size; flex: none; user-select: none; touch-action: pan-y; }
-.vw-sheet.drawing { cursor: crosshair; touch-action: none; }
-.vw-sheet-inner { position: absolute; inset: 0; padding: 9cqw 10cqw; font-family: Georgia, 'Times New Roman', serif; font-size: 2.05cqw; line-height: 1.55; display: flex; flex-direction: column; gap: 1.6cqw; }
-.vw-sheet-inner h4 { font-family: var(--font-sans); font-size: 3.4cqw; letter-spacing: 0.02em; font-weight: 700; margin: 0; }
-.vw-sheet-inner .sub { font-family: var(--font-sans); font-size: 1.7cqw; color: #59646a; display: flex; justify-content: space-between; border-bottom: 0.15cqw solid #1d2326; padding-bottom: 1.4cqw; }
-.vw-sheet-inner p { margin: 0; }
-.vw-sheet-inner .sig { margin-top: auto; display: flex; gap: 8cqw; font-family: var(--font-sans); font-size: 1.6cqw; color: #59646a; }
-.vw-sheet-inner .sig div { flex: 1; border-top: 0.15cqw solid #59646a; padding-top: 1cqw; }
-.vw-sheet-inner .foot { font-family: var(--font-sans); font-size: 1.5cqw; color: #8a959a; display: flex; justify-content: space-between; }
-.vw-sheet mark { background: #ffe58a; color: inherit; padding: 0 0.2em; border-radius: 2px; }
-.vw-mark { position: absolute; border: 2px solid var(--danger); background: color-mix(in oklab, var(--danger) 18%, transparent); border-radius: 2px; }
-.vw-mark button { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--danger); color: #fff; cursor: pointer; }
-.vw-redacted { position: absolute; background: var(--redact); display: grid; place-items: center; }
-.vw-redacted span { font-family: var(--font-mono); font-size: 1.2cqw; letter-spacing: 0.1em; color: #e3a24b; }
-.vw-panel { display: none; }
-.vw-redact-bar { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow-2); }
-.vw-redact-bar .v-btn:not(.primary):not(.danger) { background: transparent; color: var(--bg); border-color: color-mix(in oklab, var(--bg) 30%, transparent); }
-.vw-thumbs { display: flex; flex-direction: column; gap: 10px; }
-/* Worded actions; on narrow screens Find, Redact and Back keep only their icon (the accessible name stays). */
 .vw-label { display: none; }
 .vw-back { flex: none; }
-/* Canvas board 4: Redact in red because it is permanent (.r7 .v-btn raises it above ".r7 button { color: inherit }"). */
+.vw-findbar { min-height: 52px; }
+.vw-findbar > svg { margin-left: 8px; }
+.vw-findbar .v-input { border: 0; box-shadow: none; background: transparent; }
+.vw-findbar .vw-small { white-space: nowrap; }
+.vw-redacting { min-height: 48px; background: var(--bad-bg); border-color: var(--danger-line); }
+.vw-redacting > svg { color: var(--bad-ink); margin-left: 8px; flex: none; }
+/* Redact in red because it is permanent (.r7 .v-btn raises it above ".r7 button { color: inherit }"). */
 .r7 .v-btn.vw-redact { color: var(--danger); border-color: var(--danger-line); }
 .r7 .v-btn.vw-redact svg { color: var(--danger); }
-.r7 .v-btn.vw-redact:hover { background: var(--danger-soft); }
+@media (hover: hover) and (pointer: fine) { .r7 .v-btn.vw-redact:hover { background: var(--danger-soft); } }
 .r7 .v-btn.vw-redact[aria-pressed='true'], .r7 .v-btn.vw-redact[aria-pressed='true'] svg { background: var(--danger); border-color: var(--danger); color: #fff; }
-/* Page previews (canvas board 4): 62px pages in a row, the current one outlined. */
-.vw-pages { display: flex; flex-wrap: wrap; gap: 10px; }
-.vw-pagethumb { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 62px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-2); font-size: var(--fs-meta); }
-.vw-pagethumb img, .vw-pagebox { width: 62px; height: 80px; object-fit: cover; object-position: top; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 3px; display: grid; place-items: center; color: #59646a; font-size: 11px; }
-.vw-pagethumb:hover img, .vw-pagethumb:hover .vw-pagebox { border-color: var(--ink-3); }
-.vw-pagethumb[aria-current='true'] img, .vw-pagethumb[aria-current='true'] .vw-pagebox { border: 2px solid var(--primary); }
-.vw-docs-rail { display: none; }
-.vw-thumb { display: flex; gap: 10px; align-items: center; width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; text-align: left; font: inherit; font-size: var(--fs-meta); color: var(--ink-3); }
+/* More (narrower screens): the less used actions in a small panel under the button. */
+.vw-more { position: relative; }
+.vw-more-menu { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 260px; }
+.vw-more-menu .v-btn { justify-content: flex-start; min-height: 44px; }
+
+/* The three panels. */
+.vw-body { flex: 1; min-height: 0; display: flex; }
+.vw-docs { display: flex; flex-direction: column; gap: 16px; width: 264px; flex: none; padding: 16px; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); }
+.vw-rail-sheet { display: flex; flex-direction: column; gap: 16px; }
+.vw-rail-top { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.vw-doclist { display: flex; flex-direction: column; gap: 6px; }
+.vw-thumb { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; text-align: left; font: inherit; font-size: var(--fs-meta); color: var(--muted); }
 .vw-thumb strong { display: block; font-size: var(--fs-small); font-weight: 500; color: var(--ink); }
-.vw-thumb[aria-current='true'] { border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
-@media (min-width: 640px) { .vw-label { display: inline; } .vw-hide-sm { display: inline-flex !important; } .vw-redact-bar { left: 50%; right: auto; transform: translateX(-50%); width: min(620px, calc(100% - 24px)); } }
-@media (min-width: 1024px) {
-  .vw-docs-rail { display: flex; flex-direction: column; align-items: center; padding: 10px 6px; background: var(--surface); border-right: 1px solid var(--line); flex: none; }
-  .vw-docs { display: flex; flex-direction: column; gap: 16px; width: 250px; flex: none; padding: 16px; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); }
-  .vw-canvas { padding: 24px 24px 120px; }
-  .vw-bar { gap: 14px; padding: 0 16px; }
-}
-@media (min-width: 1280px) {
-  .vw-panel { display: flex; flex-direction: column; width: 380px; flex: none; background: var(--surface); border-left: 1px solid var(--line); min-height: 0; }
-  .vw-panel-toggle { display: none !important; }
-}
-.vw-panel .v-tabs { margin-top: 0; padding: 0 12px; height: 48px; align-items: flex-end; }
+.vw-thumb[aria-current='true'] { border-color: var(--ink); background: var(--surface-2); color: var(--ink); }
+.vw-alldocs { justify-content: space-between; }
+.vw-alldocs-list { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.vw-alldocs-scroll { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.vw-rail-pages { display: flex; flex-direction: column; gap: 8px; flex: 1 0 320px; min-height: 320px; }
+.vw-thumbscroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.vw-rail-sheet .vw-thumbscroll { max-height: 60dvh; }
+.vw-thumbgrid { display: grid; column-gap: 12px; row-gap: 0; align-items: start; justify-items: center; }
+.vw-pagethumb { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; padding: 2px 0 0; border: 0; background: none; cursor: pointer; color: var(--muted); font-size: var(--fs-meta); }
+.vw-pagepic { position: relative; display: block; width: 96px; height: 124px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); background: var(--paper); overflow: hidden; }
+.vw-pagepic img, .vw-pagebox { width: 100%; height: 100%; object-fit: cover; object-position: top; display: grid; place-items: center; color: var(--paper-ink); font-size: 11px; }
+.vw-pagethumb[aria-current='true'] .vw-pagepic { box-shadow: none; outline: 2px solid var(--ink); outline-offset: 1px; }
+.vw-pagethumb[aria-current='true'] .vw-pagenum { color: var(--ink); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { .vw-pagethumb:hover .vw-pagepic { box-shadow: 0 0 0 1px var(--muted); } }
+.vw-tmark-find { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--needs); color: var(--needs-ink); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+.vw-tmark-red { position: absolute; left: 12%; right: 30%; top: 30%; height: 8px; background: var(--paper-ink); border-radius: 1px; }
+.vw-fold-rail { display: flex; flex-direction: column; align-items: center; padding: 10px 6px; background: var(--surface); border-right: 1px solid var(--line); flex: none; }
+.vw-fold-rail.right { border-right: 0; border-left: 1px solid var(--line); }
+.vw-panel { display: flex; flex-direction: column; width: 360px; flex: none; background: var(--surface); border-left: 1px solid var(--line); min-height: 0; }
+.vw-info-head { display: flex; align-items: flex-end; gap: 4px; padding-right: 8px; border-bottom: 1px solid var(--line); }
+.vw-info-head .v-tabs { flex: 1; min-width: 0; margin-top: 0; padding: 0 12px; height: 48px; align-items: flex-end; overflow-x: auto; border-bottom: 0; }
+.vw-info-head .vw-fold { margin-bottom: 6px; }
 .vw-panel .v-tab { height: 47px; font-weight: 400; }
 .vw-panel .v-tab[aria-selected='true'] { font-weight: 600; }
 .vw-panel-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+.vw-h3 { font-size: var(--fs-body); font-weight: 600; margin: 0; }
+.vw-looks { display: flex; flex-direction: column; gap: 8px; }
+.vw-ask { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--surface); }
+.vw-ask h2 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-card); }
+.vw-ask p { font-size: var(--fs-body); line-height: 1.5; }
 .v-comment { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
-.v-comment header { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-3); }
+.v-comment header { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
 .v-comment header strong { color: var(--ink); font-weight: 500; }
 .v-comment p { font-size: 14px; }
 .v-tagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The reading area: pages one under the next; the page and zoom bar floats at its foot, always visible. */
+.vw-stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
+.vw-canvas { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 16px 12px 104px; }
+/* As wide as the widest page or the area: a page zoomed past the area scrolls sideways from its left edge. */
+.vw-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; width: max-content; min-width: 100%; }
+.vw-sheet { position: relative; flex: none; max-width: none; background: var(--paper); color: var(--paper-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18), 0 8px 24px -12px rgb(0 0 0 / 0.35); user-select: none; }
+.vw-sheet-body { width: 100%; min-height: inherit; }
+.vw-sheet-img { position: relative; width: 100%; line-height: 0; }
+.vw-sheet-img.drawing { cursor: crosshair; touch-action: none; }
+.vw-sheet-img img { display: block; width: 100%; height: auto; }
+.vw-mark { position: absolute; pointer-events: none; border: 2px solid var(--danger); background: color-mix(in oklab, var(--danger) 18%, transparent); border-radius: 2px; }
+.vw-hit { position: absolute; pointer-events: none; background: color-mix(in oklab, var(--needs) 55%, transparent); }
+.vw-note { position: absolute; z-index: 4; top: 24px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); }
+.vw-float { position: absolute; z-index: 5; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); }
+.vw-zoombar { display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow-2); font-size: var(--fs-small); }
+.vw-zoombar .v-btn { border-color: transparent; }
+.vw-zoombar .vw-sep { background: var(--line); }
+.vw-page { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vw-page input { width: 44px; min-height: 32px; text-align: center; font: inherit; font-size: 16px; border: 1px solid var(--field); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.vw-zoom { min-height: 32px; padding: 0 6px; font: inherit; font-size: 13px; border: 1px solid var(--control); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+.vw-redact-bar { display: flex; align-items: center; gap: 10px; width: min(620px, calc(100vw - 48px)); padding: 10px 10px 10px 14px; border-radius: var(--radius); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-2); font-size: 14px; }
+.vw-redact-bar .v-btn:not(.primary):not(.danger) { background: transparent; color: var(--on-ink); border-color: color-mix(in oklab, var(--on-ink) 30%, transparent); }
+
+/* IT's read-only look (board RoleScreens view 4): a dark banner with the time left and Done. */
+.vw-itbanner { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; background: var(--ink); color: var(--on-ink); font-size: 14px; }
+.vw-itbanner .v-btn { background: var(--on-ink); color: var(--ink); border-color: var(--on-ink); }
+.vw-itpill { flex: none; padding: 2px 10px; border-radius: 999px; background: var(--needs); color: var(--needs-ink); font-size: 12px; font-weight: 600; }
+.vw-itclock { flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.vw-itsheet { background: var(--surface); border-top: 1px solid var(--line); padding: 8px 16px 12px; }
+.vw-itsheet summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.it-looks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.it-look { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); }
+.it-look:first-child { border-top: 0; }
+.it-look .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* Reading view: the sides are hidden; the page keeps its reading width. */
+.vw.reading .vw-bar:first-child { border-bottom-color: transparent; }
+
+@media (min-width: 640px) { .vw-label { display: inline; } .vw-hide-sm { display: inline-flex !important; } }
+@media (min-width: 1024px) {
+  .vw-canvas { padding: 24px 24px 104px; }
+  .vw-bar { gap: 14px; padding: 0 16px; }
+}
+@media (max-width: 899px) {
+  /* iPad and phones: 44 px targets in the bars. */
+  .vw-bar .v-btn, .vw-zoombar .v-btn { min-height: 44px; min-width: 44px; }
+  .vw-itbanner { flex-wrap: wrap; }
+}
 
 /* ---------- Design system page ---------- */
 .ds-swatches { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -674,17 +722,6 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .ds-type > div { display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) { .r7 *, .r7 *::before, .r7 *::after { animation: none !important; transition: none !important; } }
-
-/* Connected R7 viewer: preserve the prototype toolbar while making controls readable. */
-.vw-redact-bar[role="toolbar"] { border-radius: 10px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); font-size: var(--fs-small); }
-.vw-redact-bar[role="toolbar"] .v-btn:not(.primary):not(.danger) { color: var(--ink); border-color: transparent; }
-.vw-redact-bar[role="toolbar"] .vw-page { color: var(--ink); }
-.vw-redact-bar[role="toolbar"] .vw-sep { background: var(--line-strong); }
-
-/* R7 integration adjustments: stable bottom toolbar and fully readable native dates. */
-.vw-stage { position:relative; flex:1; min-width:0; min-height:0; display:flex; }
-.vw-stage > .vw-canvas { flex:1; min-width:0; min-height:0; }
-.vw-stage > .vw-redact-bar { position:absolute; left:50%; right:auto; bottom:calc(12px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); margin:0; }
 
 /* Business administration uses the available desktop width for section guidance. */
 @media (min-width: 900px) {
@@ -997,7 +1034,6 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .v-pop-info { background: var(--bg); border-radius: var(--radius-sm); padding: 10px 12px; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
 
 /* A Steward's own requests (viewer Details and Requests). */
-.vw-h3 { font-size: var(--fs-body); font-weight: 600; margin: 0; }
 .v-reqs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .v-req { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-small); }
 .v-req b { font-size: var(--fs-body); font-weight: 500; }
