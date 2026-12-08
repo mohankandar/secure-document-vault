@@ -231,7 +231,9 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
     public boolean endGrant(UUID tenantId, UUID requestId, Instant now) {
         return jdbc.update("""
                 update access_requests
-                   set status='EXPIRED', expires_at=:now
+                   set status='EXPIRED',
+                       -- The table keeps expires_at after requested_at; a grant ended in the same instant it was asked moves one microsecond on.
+                       expires_at=greatest(:now, requested_at + interval '1 microsecond')
                  where tenant_id=:tenantId and request_id=:requestId and status='APPROVED'
                    and kind in ('PRINT', 'DOWNLOAD') and expires_at>:now
                 """, new MapSqlParameterSource()
