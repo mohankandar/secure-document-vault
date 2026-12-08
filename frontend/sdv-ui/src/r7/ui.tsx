@@ -177,16 +177,18 @@ export type TileKind = 'blue' | 'green' | 'grey' | 'red' | 'orange'
 export function Tiles({ label, children }: { label: string; children: ReactNode }) {
   return <div className="v-tiles" role="group" aria-label={label}>{children}</div>
 }
-export function Tile({ label, count, kind = 'grey', on, onClick, note }: { label: string; count: number | string; kind?: TileKind; on?: boolean; onClick?: () => void; note?: ReactNode }) {
+/** title (task 0115): a hover note, e.g. that the count covers only what is loaded ("50+"). */
+export function Tile({ label, count, kind = 'grey', on, onClick, note, title }: { label: string; count: number | string; kind?: TileKind; on?: boolean; onClick?: () => void; note?: ReactNode; title?: string }) {
   const body = <><b>{count}</b><span>{label}</span>{note && <small>{note}</small>}</>
   return onClick
-    ? <button type="button" className={`v-tile k-${kind}`} aria-pressed={!!on} onClick={onClick}>{body}</button>
-    : <div className={`v-tile k-${kind}`}>{body}</div>
+    ? <button type="button" className={`v-tile k-${kind}`} aria-pressed={!!on} onClick={onClick} title={title}>{body}</button>
+    : <div className={`v-tile k-${kind}`} title={title}>{body}</div>
 }
 
 /** Task 0111 (SPEC §6, §7): a folding group header with its count; open or folded from the start. */
 /** meta (task 0114): a short line after the count ("waiting for your decision · oldest 2 days"). */
-export function FoldGroup({ title, count, defaultOpen = true, tone, meta, children }: { title: string; count?: number; defaultOpen?: boolean; tone?: 'needs'; meta?: ReactNode; children: ReactNode }) {
+/** count (task 0115): a number, or words such as "50+" when more may follow. */
+export function FoldGroup({ title, count, defaultOpen = true, tone, meta, children }: { title: string; count?: number | string; defaultOpen?: boolean; tone?: 'needs'; meta?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen)
   const id = useId()
   return (
@@ -339,7 +341,7 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
  * wide: the wider panel (Add a sending system, All filters). full (task 0112): as a sheet it takes the full height
  * (All filters on iPad).
  */
-export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet, full }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sheet?: boolean; full?: boolean }) {
+export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet, full, className }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sheet?: boolean; full?: boolean; /** task 0115: a screen's own width or layout (the quarantine incident panel) */ className?: string }) {
   const [leaving, setLeaving] = useState(false)
   const ref = useRef<HTMLElement>(null)
   const closeNow = onClose
@@ -354,7 +356,7 @@ export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet,
   return (
     <>
       <div className={`v-scrim v-panel-scrim${leaving ? ' leaving' : ''}`} onClick={close} aria-hidden />
-      <aside ref={ref} className={`v-drawer${wide ? ' wide' : ''}${sheet ? ' sheet' : ''}${full ? ' full' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
+      <aside ref={ref} className={`v-drawer${wide ? ' wide' : ''}${sheet ? ' sheet' : ''}${full ? ' full' : ''}${className ? ` ${className}` : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
         <header className="v-drawer-head">
           <div className="grow">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2 id={id}>{title}</h2></div>
           <button type="button" className="v-btn quiet icon sm" onClick={close} aria-label="Close"><X size={18} /></button>

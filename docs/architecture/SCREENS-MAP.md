@@ -94,6 +94,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
   - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`, `Pager` (Next page and First page; task 0108 moved it here from `Restrictions.tsx`; task 0114: "Next page", not a fixed "Next 50")
   - task 0111 (SPEC §4): `SkeletonRows`, `EmptyCard`, `ErrorCard`, `Tiles` and `Tile`, `FoldGroup`, `FilterRow` and `FilterButton`, `GroupTabs`, `CenterCard`
   - task 0112: `useMediaQuery` (moved from the old `Workspace.tsx`); `FilterButton` `expanded` (a button that opens a small panel: `aria-expanded`, not `aria-pressed`); `Drawer` `full` (a full-height sheet below 900 px, used by All filters)
+  - task 0115: `Tile` `title` (a hover note, e.g. a count of loaded items only); `FoldGroup` `count` may be words ("50+"); `Drawer` `className` (a screen's own width: the quarantine incident panel)
   - task 0114: `FoldGroup` `meta` (a short line after the count); Esc closes only the panel or dialog on top (`useEscape` checks the last `aria-modal` on the page), so Esc in the decline dialog doesn't also close the decision panel
   - `Drawer` is the overlay panel from the right (480 px, `wide` 720 px) from 900 px up and a bottom sheet below it or with `sheet`; it slides out in 160 ms on × or the scrim (Esc closes at once) and no longer moves the page aside. `Drawer` and `Dialog` keep focus inside (`useFocusInside`) and give it back on close.
 - `r7.css` holds the colour, type and spacing tokens. Since task 0111 they are the v2 tokens of `docs/design/vero-v2/SPEC.md` §2 (`--page`, `--surface`, `--ink`, `--on-ink`, `--muted`, `--line`, `--field`, `--needs`, `--warn-*`, `--ok-*`, `--bad-*`, `--tab-on`, `--kind-*`; light and dark), with the older names pointing at them; 6 px radius, 24 px `--gutter`, the motion values (`--ease-out`, `--press`, `--panel-in` 220 ms, `--panel-out` 160 ms). Motion rules: press scales to .97; hover only on a fine pointer; under reduced motion only opacity moves. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
@@ -138,7 +139,7 @@ One page for finding records (it replaced Home and the Records workspace). Route
 
 SPEC §5, boards ViewerV2, ViewerDark, IpadV2.
 
-- **Who:** `VIEW_PDF`. Opened from Records and from a quarantine incident (`Quarantine.tsx`). It sits under the app's top bar (`.vw`, fixed below `--top` from 768 px). Its back button reads "Records" when opened from Records, "Incident" from a quarantine incident.
+- **Who:** `VIEW_PDF`. Opened from Records and from a quarantine incident (`QuarantinePanel.tsx`). It sits under the app's top bar (`.vw`, fixed below `--top` from 768 px). Its back button reads "Records" when opened from Records, "Incident" from a quarantine incident.
 - **Toolbar** (`Viewer.tsx`): ← back, the document switch (kind · title, identifier · file name · "N of M documents"; it opens the rail's sheet when the rail is not beside the pages), the level badge, Find, **Reading view** (button and key F, `aria-keyshortcuts`; F is ignored while a field has the focus, `viewerRules.ts` `typingIn`, and while a dialog, sheet or More is open), then by role (today's rules): Download, Print (Standard and Confidential, not quarantined); greyed Download, Print and Quarantine with "Ask a Document steward" for the Business admin (`readOnlyActions.ts`); Request download and Request print, "… (approved, use by …)" or "… requested" for Highly Confidential (`REQUEST_SENSITIVE_ACCESS`); **Let IT look** (below); Quarantine (`QUARANTINE_DOCUMENTS`, not quarantined, not in a quarantine review); Level ▾ (`CHANGE_SENSITIVITY_LEVEL`, not quarantined); Redact (`PERMANENT_REDACTION`). Below 1024 px everything after Download sits under **More** (`aria-label` "More actions", a small group under the button; Esc or a click elsewhere closes it); below 640 px Download is only in the details sheet, as before.
 - **Panels:** three, all open each time the viewer opens: the rail (`nav` "Record documents"), the pages, the details (`aside.vw-panel`). The rail folds with ⇤ ("Hide document list"; a slim strip with "Show document list"), the details with ⇥ ("Hide details" / "Show details"). Folding lasts while the person moves through the record (documents, pages) and is undone when another record opens (`record.ref` changes); it is not kept in the browser any more (task 0113 removed `sdv.r7.viewer.docsFolded`). Reading view hides both without changing the folds. From 1200 px all three are side by side; from 900 px the rail is beside the pages and the details open over them (`Drawer`, "Document information" button); below 900 px (iPad portrait, phones) the rail and the details are bottom sheets (`Drawer` `sheet`).
 - **Esc** closes what is on top first (a dialog, a sheet, More), then Reading view, then redaction mode, then the viewer (task 0029, 0113).
@@ -231,32 +232,33 @@ SPEC §6, boards `ForYouV2` (+`ForYouDark`), `IpadV2` "For you · decision sheet
 - **Error:** `FailureNotice` cards ("Requests didn't load", "Incident release requests didn't load", "Recent decisions didn't load"); a `Callout` for a release's documents and a Steward's requests; decision refusals in the panel or above the list.
 - **CSS:** `.fy-*` in `r7.css` (tokens only; rows become two lines and the panel a sheet below 900 px, targets at least 44 px).
 
-### Quarantine (`Quarantine.tsx`, `quarantineWords.ts`)
+### Quarantine (`Quarantine.tsx`, `QuarantinePanel.tsx`, `QuarantineExposure.tsx`, `quarantineRules.ts`, `quarantineWords.ts`; task 0115)
 
-- **Who:** `QUARANTINE_DOCUMENTS` (stewards). Filter incidents are for the Restricted steward only.
-- **Shows:**
-  - open and released incidents
-  - `IncidentDetail`, with paging and a 3-second poll while an incident is preparing or releasing
-  - single releases
-  - `ExposureDrawer`
+SPEC §7, boards `QuarantineV2` (tweak `view`), `IpadV2` "Quarantine". It replaced the task 0049 screens (list, incident page, `ExposureDrawer`) outright.
+
+- **Who:** `QUARANTINE_DOCUMENTS` (stewards); anyone else in the area gets the warn callout "Only a Document steward or a Restricted steward reviews quarantined documents". New incident by filter is for the Restricted steward only (`QUARANTINE_BY_FILTER`).
+- **Page head:** "Quarantine", lede "Documents pulled from use while you review them. Everyone else sees them as temporarily unavailable. Nothing is deleted while a document is quarantined."; **New incident by filter** (primary, Restricted steward).
+- **Tiles** (`Tiles`/`Tile`, group "Quarantine at a glance"; `quarantineRules.ts` `QUARANTINE_TILES`, `quarantineTileCounts`): Documents held now (red: the open incidents' `inQuarantineCount`, so a filter incident being prepared counts every document caught), Open incidents (orange), Release requested (blue: open with `releaseRequested`), Released, last 30 days (green: `status` RELEASED and `closedAt` within `RELEASED_WINDOW_DAYS` 30, `releasedRecently`). There is no server summary (open question Q-13): the counts come from the list's **first page** only, in one function to replace later. With a next page the count reads "N+" (`tileCountWords`) and the tile's title says `TILE_PARTIAL_NOTE` "Counts only the incidents loaded so far; more follow on the next pages."; the open counts are whole once the first page holds a released incident (the list comes open first), the released count never is while a next page exists. A tile filters the list (`tileMatches`); pressed again it shows all; Released opens the Released group.
+- **Groups** (`IncidentList`): **Open** (`FoldGroup`, open; count with "+" while this page holds only open incidents and more follow; meta `startHint`: "Start one with New incident by filter, or from a document" / "Start one from a document, in its record or the viewer"; region "Open incidents"; empty: "No open incident you can review.", with a tile: "No open incident matches this tile.") and **Released** (`FoldGroup`, folded, count with "+" when more follow, meta `RELEASED_HINT` "Kept as history, with who released each document"; region "Released incidents"; shown when this page holds one). The list is 50 a page with `Pager` (Next page, First page) under the groups.
+- **Rows** (`IncidentRow`, one button each, no other buttons): name, `incidentLine` "14 documents · chosen documents · Sam Lee" (open: `inQuarantineCount`, with `progressWords` while prepared and `releaseWords` while released; released: `documentCount`; `howShort`; "A Steward" when no name), started date (`fmtShortDate`), status chips (`incidentChips`: Release requested, Being prepared, Being released, else Open; a released one "Released <date>"), ›. The open row is marked (`aria-current`). iPad and phone: two lines.
+- **Incident panel** (`QuarantinePanel.tsx` `IncidentPanel`, a `Drawer` with `wide` and `className` `qa-panel`, 780 px from 1024 px, a sheet below 900 px; × and Esc close; eyebrow "Quarantine incident", title the incident's name): `IncidentBody` (drawn without loading):
+  - summary (region "Incident <name>"): Open / Released badge, Being prepared, Being released; **Exposure report**; **Request release of whole incident** (the only filled button; `mayAskRelease`: open, not preparing or releasing, no request waiting, something in force, `hiddenCount` 0); facts In quarantine (`inQuarantineWords`), Started (who · `whenWords`), How (`scopeWords`: "Chosen documents" / "By filter"), Reason, Prepared, Released.
+  - banners: Being prepared (progress; "The whole incident can be released once it is ready."), Being released, **Release declined:** (task 0114b `declinedRelease`, sent by the server to the person who asked only; `declinedWords` "… declined your request to release the whole incident <when>: “reason”"), **Release requested:** (`pendingWords`, "A Business admin decides it under For you; it expires … if nobody does."), "N documents not shown:" (`hiddenLead`, `hiddenWords`); a refusal as "Not done" with the catalog's words (`refusalText`).
+  - **Documents to review · N** (region; table "Quarantined documents", oldest first `oldestFirst`): Number, Level, Received · pages, Quarantined (who, date), Status (Quarantined / Released by …, date), **Open** (`VIEW_PDF`; the viewer with `reviewRecord`, back label "Incident"; the panel steps aside and comes back) and **Release…** (in force). Header line `oneByOneLine()` "Releases one by one: up to 25 a day" (`SINGLE_RELEASES_A_DAY`; the incident view carries no count yet, Q-13; `oneByOneLine(n)` gives "today: n of 25" once it does); `SDV-QUA-012` keeps its catalog words. Page note (`pageNote`) "· Oldest first · you can read and correct them; print and download wait until release"; paging First page / Next {listLimit} (100). Empty: "No document here that you can open." Below 900 px the table becomes rows.
+  - **Released one by one · N** (`singleReleases`, only for who started the incident): Number, Released by, When.
+  - reads again every 3 s while preparing or releasing; after a release or request the list behind reloads.
+  - dialogs: `ReleaseDialog` "Release this document?" (why, 3–500 characters, `reasonReady`; toast "Released"); `AskReleaseDialog` "Request release of the whole incident" (N documents "would be released at once, after a Business admin approves"; why, 3–500; "The Business admin sees the incident's name, counts, levels and dates, not your reason. Someone else must decide it."; toast "Release requested … under For you").
+- **Exposure report** (`QuarantineExposure.tsx` `ExposureView` in the same panel, title "Exposure: <name>", **← Incident** back; `ExposureBody` drawn without loading): the sentence "Who opened, printed or downloaded each document before it was quarantined, from the audit. Never a file name, title, content or reason."; tiles by level (group "Documents by level"); hidden documents counted; page note "… Export CSV has every one."; per document who/what/when or "Nobody opened, printed or downloaded it before."; First page / Next {listLimit}; **Export CSV** (file name from the server or `vero-quarantine-exposure-<date>.csv`; the status note `exportNote` with the reference and SHA-256 fingerprint; "Not exported" with `exportFailureText`).
+- **New incident by filter** (`NewIncident`, replaces the list until done; ← All incidents): Received from / to (whole UTC days), Sending system, the system's fields (`wholeHint`, at most `FIELD_VALUE_MAX`), "Received dates are whole days in UTC. Field values must match in full; capitals don’t matter."; the count first (`FilterCount`: `filterProblem`, "Counting the matching documents…", "Not counted", "No document matches this filter", or "N documents match" with **Select all N matching documents** and "You won't see their titles or contents here"; recounted 400 ms after a change, a new count unticks); Incident name (≤ 200), Reason; **Quarantine N documents** (needs the tick, `nameReady`, `reasonReady`), Cancel. A refusal: "Not quarantined" (and a recount, e.g. `SDV-QUA-009`). Done: toast, the list reloads and the new incident's panel opens.
+- **`QuarantineDialog`** (in `Quarantine.tsx`, unchanged; opened by the record panel and Viewer): document, Into a new incident (name, reason) or an open one (`openQuarantineIncidents`), the "temporarily unavailable" sentence; "Not quarantined" on refusal.
 - **Calls:**
-  - incidents:
-    - list, 50 a page with `Pager`: `GET /api/v1/quarantine/incidents?after=`; the counts say "N+" when more follow
-    - one incident: `GET /api/v1/quarantine/incidents/{id}?after=`
-  - quarantining:
-    - `QuarantineDialog`, also used by the record panel and Viewer: `POST /api/v1/quarantine/documents`
-    - by filter: `POST /api/v1/quarantine/filter/count`, then `POST /api/v1/quarantine/filter`
-  - releasing:
-    - one document: `POST /api/v1/quarantine/documents/{id}/release`
-    - the whole incident: `POST /api/v1/quarantine/incidents/{id}/release-request`
-  - exposure:
-    - report: `GET .../incidents/{id}/exposure?after=`
-    - CSV: `GET .../exposure/export`
-  - Open a document: `Viewer`
-- **Limits:** name at most 200 characters; reason 3 to 500. `filterProblem` checks the filter.
-- **Loading:** `Skeleton` / "Loading…".
-- **Empty:** no incidents.
-- **Error:** `FailureNotice`.
+  - incidents: list `GET /api/v1/quarantine/incidents?after=` (first page always, for the tiles, and the page shown); one incident `GET /api/v1/quarantine/incidents/{id}?after=`
+  - quarantining: `POST /api/v1/quarantine/documents` (`QuarantineDialog`); by filter `POST /api/v1/quarantine/filter/count`, then `POST /api/v1/quarantine/filter`
+  - releasing: `POST /api/v1/quarantine/documents/{id}/release`; the whole incident `POST /api/v1/quarantine/incidents/{id}/release-request`
+  - exposure: `GET .../incidents/{id}/exposure?after=`; CSV `GET .../exposure/export`
+- **Limits:** name 1–200 characters, reason 3–500 (`quarantineWords.ts`); 25 single releases a day per person and incident (server, `SDV-QUA-012`).
+- **Loading:** `SkeletonRows` (list, incident, exposure). **Error:** `FailureNotice` cards "Quarantine incidents didn't load", "The incident didn't load", "The exposure report didn't load". Screens show only the catalog's words by code (`problemWords.ts`), never the server's message.
+- **CSS:** `.qa-*` in `r7.css` (tokens only, light and dark; rows of two lines, the panel a sheet and tables as rows below 900 px, targets at least 44 px). `.q-into` (the dialog) and `.q-note` (also audit reports) stay.
 
 ## Business administration (`Governance.tsx`)
 
@@ -580,6 +582,9 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - `frontend/sdv-ui/src/r7/Problems.tsx`
 - `frontend/sdv-ui/src/r7/problemWords.ts`
 - `frontend/sdv-ui/src/r7/Quarantine.tsx`
+- `frontend/sdv-ui/src/r7/QuarantineExposure.tsx`
+- `frontend/sdv-ui/src/r7/QuarantinePanel.tsx`
+- `frontend/sdv-ui/src/r7/quarantineRules.ts`
 - `frontend/sdv-ui/src/r7/quarantineWords.ts`
 - `frontend/sdv-ui/src/r7/quickSearchRules.ts`
 - `frontend/sdv-ui/src/r7/r7.css`

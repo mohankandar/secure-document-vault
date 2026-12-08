@@ -1057,6 +1057,94 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .hold-form { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
 .hold-fields { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
 .hold-fields .v-field { display: flex; flex-direction: column; gap: 6px; }
+/* Task 0115 (SPEC §7, boards QuarantineV2, IpadV2): the Quarantine page and its incident panel. Every colour from the
+   tokens (light and dark); rows of two lines, the panel a sheet and tables as rows below 900 px; targets 44 px. */
+.qa { gap: 18px; }
+.qa-list { overflow: hidden; }
+.qa-none { padding: 12px 16px; margin: 0; }
+.qa-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) 70px 180px 12px; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 8px 16px 8px 22px; border: 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; transition: transform var(--press) var(--ease-out); }
+.qa-list > .qa-row:first-child { border-top: 0; }
+.qa-row:active { transform: scale(.995); }
+.qa-row.current { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--ink); }
+.qa-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.qa-line { min-width: 0; }
+.qa-date { font-size: 13px; }
+.qa-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.qa-p { margin: 0; font-size: var(--fs-small); }
+/* New incident by filter. */
+.qa-new { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.qa-new h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; }
+.qa-fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.qa-day { width: 170px; }
+.qa-wide { min-width: 220px; }
+.qa-name-field { width: 300px; max-width: 100%; }
+.qa-grow { flex: 1; min-width: 240px; }
+.qa-count { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: var(--radius); background: var(--warn-bg); color: var(--ink); font-size: var(--fs-body); }
+.qa-count.none { color: var(--warn-ink); }
+.qa-count-note { margin-left: auto; color: var(--warn-ink); font-size: var(--fs-small); }
+.qa-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The incident panel (wider than the default panel: the board's 760 px). */
+@media (min-width: 1024px) { .r7 .v-drawer.qa-panel:not(.sheet) { width: min(780px, 92vw); } }
+.qa-panel .v-drawer-body { background: var(--surface-2); }
+.qa-summary, .qa-docs-card, .qa-view { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-1); }
+:root[data-theme='dark'] .qa-summary, :root[data-theme='dark'] .qa-docs-card, :root[data-theme='dark'] .qa-view { box-shadow: none; border: 1px solid var(--line); }
+.qa-summary { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.qa-summary-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qa-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 16px; font-size: var(--fs-small); }
+.qa-facts dt { color: var(--muted); }
+.qa-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.qa-docs-card { overflow: hidden; }
+.qa-docs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 14px 16px 4px; font-size: var(--fs-small); }
+.qa-docs-head h3 { margin: 0; font-size: var(--fs-card); font-weight: 600; }
+.qa-limit { color: var(--muted); }
+.qa-docs-note { margin: 0; padding: 0 16px 10px; font-size: var(--fs-small); }
+.qa-docs { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.qa-docs th { text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 12px; border-top: 1px solid var(--line); }
+.qa-docs td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+.qa-docs th:first-child, .qa-docs td:first-child { padding-left: 16px; }
+.qa-docs .act { width: 1%; white-space: nowrap; text-align: right; padding-right: 16px; }
+.qa-acts { display: inline-flex; gap: 6px; justify-content: flex-end; }
+.qa-paging { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px; }
+/* The exposure report, in the panel. */
+.qa-view { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.qa-view-bar { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.qa-view .qa-paging { padding: 0; }
+.qa-note { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--ok-bg); color: var(--ok-ink); font-size: var(--fs-small); }
+.qa-note span { overflow-wrap: anywhere; }
+.qa-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.qa-levels > div { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.qa-levels span { font-size: 13px; color: var(--muted); }
+.qa-levels b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.qa-exposure { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.qa-exposure > li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-small); }
+.qa-exp-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qa-entries { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; color: var(--ink-2); }
+.qa-entries b { font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .qa-row:hover { background: var(--surface-2); } }
+@media (prefers-reduced-motion: reduce) { .qa-row:active { transform: none; } }
+@media (pointer: coarse) { .qa-row { min-height: 64px; } }
+/* iPad and phone (SPEC §10): rows of two lines, the panel a sheet (Drawer), tables as rows, targets at least 44 px. */
+@media (max-width: 899px) {
+  .qa-row { grid-template-columns: minmax(0, 1fr) auto 12px; grid-template-areas: 'name date chev' 'line line line' 'chips chips chips'; row-gap: 4px; padding-left: 16px; }
+  .qa-name { grid-area: name; }
+  .qa-date { grid-area: date; }
+  .qa-line { grid-area: line; }
+  .qa-chips { grid-area: chips; }
+  .qa-row > :last-child { grid-area: chev; }
+  .qa-docs thead { display: none; }
+  .qa-docs, .qa-docs tbody, .qa-docs tr, .qa-docs td { display: block; width: 100%; }
+  .qa-docs tr { padding: 10px 16px; border-top: 1px solid var(--line); }
+  .qa-docs td, .qa-docs td:first-child { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
+  .qa-docs td::before { content: attr(data-label); color: var(--muted); text-align: left; flex: none; }
+  .qa-docs td.lead { display: block; text-align: left; font-weight: 600; }
+  .qa-docs td.lead::before, .qa-docs .act::before { display: none; }
+  .qa-docs .act { width: 100%; padding: 8px 0 0; }
+  .qa-acts { width: 100%; }
+  .qa-acts .v-btn, .qa-paging .v-btn, .qa-summary-head .v-btn, .qa-view-bar .v-btn, .qa-actions .v-btn { min-height: 44px; }
+  .qa-acts .v-btn { flex: 1; }
+  .qa-levels { grid-template-columns: 1fr; }
+  .qa-count-note { margin-left: 0; }
+}
 .hold-fields .v-field > span { font-size: var(--fs-small); font-weight: 500; }
 .hold-fields .v-input { height: 40px; }
 .hold-found { display: flex; align-items: center; gap: 12px; background: color-mix(in oklab, var(--primary-soft) 45%, var(--surface)); border: 1px solid color-mix(in oklab, var(--primary) 22%, var(--line)); border-radius: 9px; padding: 9px 12px; font-size: 14px; flex-wrap: wrap; }
@@ -1139,20 +1227,7 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .v-notice ~ .v-notice { bottom: 230px; }
 @media (max-width: 900px) { .v-notice ~ .v-notice { bottom: 290px; } }
 
-/* Task 0049: quarantine screens, built from Legal holds and Approvals (no canvas board yet). */
-.q-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
-.q-toggle h2 { font-size: 15px; font-weight: 600; }
-.q-incident .v-kv { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); column-gap: 24px; }
-.q-incident .v-kv > div { border-bottom: 0; }
-.q-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.q-tiles > div { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
-.q-tiles span { font-size: 12px; color: var(--ink-3); font-weight: 500; }
-.q-tiles strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.q-exposure { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.q-exposure > li { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-small); }
-.q-exposure > li:last-child { border-bottom: 0; }
-.q-entries { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
-.q-entries b { font-weight: 500; }
+/* Task 0049: the Quarantine a document dialog (record panel, viewer); q-note also wraps long lines in audit reports. */
 .q-note { overflow-wrap: anywhere; }
 .q-into { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; }
 .q-into legend { margin-bottom: 6px; }
