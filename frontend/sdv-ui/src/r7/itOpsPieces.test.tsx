@@ -9,7 +9,7 @@ import type { SupportSession } from './opsSessionRules'
 import { KindChips, ProblemBody, ProblemList, ProblemNotes, UnidentifiedAttempts } from './Problems'
 import { AccessRows, EndedAccess, GrantSessionDialog } from './ItAccess'
 import { ItTiles } from './ItStatus'
-import { SessionBarView } from './OpsSession'
+import { EndSessionDialog, SessionBarView } from './OpsSession'
 
 const NOW = new Date('2026-12-08T12:00:00Z').getTime()
 const iso = (minutesFromNow: number) => new Date(NOW + minutesFromNow * 60000).toISOString()
@@ -130,12 +130,28 @@ describe('access granted to you and to support', () => {
 })
 
 describe('Operations’ session bar', () => {
-  it('customer, granted by, time left; no reason and no End session (the server keeps both from Platform operations)', () => {
-    const html = renderToStaticMarkup(<SessionBarView status={{ open: true, sessionId: 's1', expiresAt: iso(192), grantedByName: 'Jordan Lee' }} customer="Acme Lending" now={NOW} />)
+  it('customer, granted by, the reason (task 0118), time left and End session', () => {
+    const html = renderToStaticMarkup(<SessionBarView status={{ open: true, sessionId: 's1', expiresAt: iso(192), grantedByName: 'Jordan Lee', reason: 'INC-20431 slow search' }} customer="Acme Lending" now={NOW} onEnd={() => {}} />)
     expect(html).toContain('Support session')
-    expect(html).toContain('Acme Lending · granted by Jordan Lee (IT) · technical only, no document content')
+    expect(html).toContain('Acme Lending · granted by Jordan Lee (IT) · <span class="ops-session-reason">“INC-20431 slow search”</span> · technical only, no document content')
     expect(html).toContain('3 h 12 min left')
+    expect(html).toContain('>End session</button>')
+    expect(html).not.toContain('The customer’s IT ends it')
+  })
+  it('without a way to end it (or a reference), the bar says IT ends it', () => {
+    const html = renderToStaticMarkup(<SessionBarView status={{ open: true, sessionId: null, expiresAt: iso(30), grantedByName: 'Jordan Lee', reason: null }} customer="Acme" now={NOW} onEnd={() => {}} />)
     expect(html).not.toContain('End session')
+    expect(html).not.toContain('“')
+    expect(html).toContain('The customer’s IT ends it')
+  })
+  it('asks to confirm before ending; a refusal shows in the dialog', () => {
+    const html = renderToStaticMarkup(<EndSessionDialog customer="Acme Lending" busy={false} problem={null} onCancel={() => {}} onEnd={() => {}} />)
+    expect(html).toContain('End the support session now?')
+    expect(html).toContain('You leave Acme Lending now')
+    expect(html).toContain('Keep it')
+    expect(html).toContain('>End session</button>')
+    expect(renderToStaticMarkup(<EndSessionDialog customer="Acme" busy problem="This support session isn’t open any more." onCancel={() => {}} onEnd={() => {}} />))
+      .toContain('The session didn’t end')
   })
   it('ended, unknown, or not read yet', () => {
     expect(renderToStaticMarkup(<SessionBarView status={{ open: false, sessionId: null, expiresAt: null, grantedByName: null }} customer="Acme" now={NOW} />)).toContain('The support session has ended.')

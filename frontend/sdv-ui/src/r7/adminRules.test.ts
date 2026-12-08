@@ -5,7 +5,7 @@ import { AREA_TABS } from './store'
 import { groupFor } from './ui'
 import type { HoldDocument, RestrictionsOverview } from './liveApi'
 import {
-  ADMIN_GROUPS, ADMIN_LEDE, MAX_KEEP_DAYS, PEOPLE_ROLES, ROLE_ACTIONS, decidedRecord, decisionWords, documentsToHold, fromDays, heldCountWords, holdButtonWords, holdLabel, holdReady,
+  ADMIN_GROUPS, ADMIN_LEDE, MAX_KEEP_DAYS, PEOPLE_ROLES, ROLE_ACTIONS, decidedRecord, decisionWords, documentsToHold, fromDays, holdButtonWords, holdLabel, holdRangeWords, holdReady,
   keepDays, keepPeriodHint, keepPeriodValid, keepReady, levelsShown, matchWords, moveKey, policyChanged, restrictionTiles, ruleWords, setByWords, toDays,
 } from './adminRules'
 
@@ -113,8 +113,12 @@ describe('legal holds', () => {
     expect(holdReady(1, 'ab ', false)).toBe(false)
     expect(holdReady(0, 'Litigation', false)).toBe(false)
     expect(holdReady(1, 'Litigation', true)).toBe(false)
-    expect(heldCountWords(200, 200)).toBe('200 or more')
-    expect(heldCountWords(38, 200)).toBe('38')
+  })
+  it('says which holds a page shows only when there is more than one page (task 0118: no "200 or more")', () => {
+    expect(holdRangeWords(38, 0, 38)).toBe('')
+    expect(holdRangeWords(0, 0, 0)).toBe('')
+    expect(holdRangeWords(230, 0, 50)).toBe('Showing 1–50 of 230')
+    expect(holdRangeWords(230, 4, 30)).toBe('Showing 201–230 of 230')
   })
 })
 

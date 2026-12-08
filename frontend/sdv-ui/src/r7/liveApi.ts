@@ -153,13 +153,15 @@ export type TechnicalDocument = { documentId: string; status: string; sourceId: 
 export const technicalDocument = (documentId: string) => roleApi<TechnicalDocument>('/api/v1/operations/documents/' + encodeURIComponent(documentId), 'tenantIt')
 /**
  * Task 0116 item 5: the support session (server task 0110b). IT lists (newest 50), grants (reason 3–500, 1–240 minutes;
- * SDV-SUP-001, one open per entity SDV-SUP-002) and ends one (SDV-SUP-003); Platform operations reads only the status.
+ * SDV-SUP-001, one open per entity SDV-SUP-002) and ends one (SDV-SUP-003); Platform operations reads the status (with
+ * the reason, task 0118) and may end the session it works in (task 0118, Q-14 B; SDV-SUP-003; answers the status after).
  */
 const supportPath = '/api/v1/admin/support-sessions'
 export const supportSessions = () => roleApi<SupportSession[]>(supportPath, 'tenantIt')
 export const grantSupportSession = (minutes: number, reason: string) => roleApi<SupportSession>(supportPath, 'tenantIt', { method: 'POST', body: JSON.stringify({ minutes, reason }) })
 export const endSupportSession = (sessionId: string) => roleApi<SupportSession>(supportPath + '/' + encodeURIComponent(sessionId) + '/end', 'tenantIt', { method: 'POST' })
 export const supportSessionStatus = () => roleApi<SupportSessionStatus>('/api/v1/support-session', 'platform')
+export const endOwnSupportSession = (sessionId: string) => roleApi<SupportSessionStatus>('/api/v1/support-session/' + encodeURIComponent(sessionId) + '/end', 'platform', { method: 'POST' })
 
 /** status APPROVAL_REQUESTED: the document is on legal hold; a Business admin approves first (task 0066). */
 export const permanentRedaction = (id:string,reason:string,regions:CorrectionRegion[]) =>
@@ -357,10 +359,12 @@ export type HoldDocument = { documentId: string; primaryIdentifier: string | nul
 export type LegalHold = { holdId: string; documentId: string; primaryIdentifier: string | null; primaryIdentifierLabel: string | null; sensitivityLevel: SensitivityLevel | null; receivedAt: string | null; pageCount: number | null; reason: string; placedBy: string; placedByName: string | null; placedAt: string; releasedBy: string | null; releasedByName: string | null; releasedAt: string | null }
 /** The documents of the record with this primary identifier (at most 100). */
 export const holdDocuments = (identifier: string) => roleApi<HoldDocument[]>('/api/v1/admin/legal-holds/documents?identifier=' + encodeURIComponent(identifier), 'businessAdmin')
-/** Holds in place, newest first (at most 200). */
-/** The server lists at most this many holds, newest first (LegalHoldService.LIST_LIMIT). Task 0108 (#28): a full list says "or more". */
-export const HOLD_LIST_MAX = 200
-export const activeHolds = () => roleApi<LegalHold[]>('/api/v1/admin/legal-holds', 'businessAdmin')
+/**
+ * Task 0118 (0116b): holds in place, newest first, 50 a page (LegalHoldService.LIST_PAGE): `after` is the `next` of the
+ * page before (none: the first page; one Vero didn't give: SDV-HLD-013); `total` counts every hold in place.
+ */
+export type LegalHoldPage = { items: LegalHold[]; next: string | null; total: number }
+export const activeHolds = (after?: string | null) => roleApi<LegalHoldPage>('/api/v1/admin/legal-holds' + (after ? '?after=' + encodeURIComponent(after) : ''), 'businessAdmin')
 export const placeHold = (documentId: string, reason: string) => roleApi<LegalHold>('/api/v1/admin/legal-holds', 'businessAdmin', { method: 'POST', body: JSON.stringify({ documentId, reason }) })
 /** Task 0071: a request that another Business admin decides in Approvals; not the one who placed the hold. */
 export const requestHoldRelease = (holdId: string, reason: string) => roleApi<MyRequest>('/api/v1/admin/legal-holds/' + encodeURIComponent(holdId) + '/release', 'businessAdmin', { method: 'POST', body: JSON.stringify({ reason }) })

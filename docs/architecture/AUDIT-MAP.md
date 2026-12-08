@@ -155,7 +155,7 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `STORAGE_VOLUME_CREATED` | `StorageVolumeAdminService` | yes | yes |
 | `STORAGE_VOLUME_UPDATED` | `StorageVolumeAdminService` | yes | yes |
 | `SUBMISSION_CREATED` | `SubmissionService` | yes | yes |
-| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time) | yes | no |
+| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time). Details: `sessionId`, `endReason` (`EXPIRED`, `ENDED_BY_IT`, or task 0118 `ENDED_BY_SUPPORT` when Platform Operations ended its own session), `grantedBy`; for an early end also `endedBy` and `endedByRole` (`IT_ADMIN` or `PLATFORM_OPERATIONS_ADMIN`; task 0118). The audit sentence (`AuditSentences`) reads "… ended the support session" for both early ends | yes | no |
 | `SUPPORT_SESSION_GRANTED` | `SupportSessionService` | yes | no |
 | `SUPPORT_SESSION_USED` | `SupportSessionService` (written from `CapabilityPolicyService.recordSupportSessionUse`, at most once a minute per session, person and capability) | yes | no |
 | `TIME_ZONE_CHANGED` | `NotificationsController` | no | no |

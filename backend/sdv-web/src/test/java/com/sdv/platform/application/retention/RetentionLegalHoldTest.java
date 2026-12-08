@@ -141,14 +141,16 @@ class RetentionLegalHoldTest {
         Optional<?> ignored = repository.lockDocument(TENANT, DOCUMENT);
         repository.lockHold(TENANT, DOCUMENT);
         repository.findByPrimaryIdentifier(TENANT, "300000000001", 100);
-        repository.findActive(TENANT, 200);
+        repository.findActive(TENANT, null, 51);
+        repository.findActive(TENANT, new com.sdv.platform.application.port.LegalHoldRepository.HoldAfter(Instant.now(), DOCUMENT), 51);
+        repository.countActive(TENANT);
         repository.insert(new com.sdv.platform.application.port.LegalHoldRepository.LegalHold(UUID.randomUUID(), TENANT,
                 DOCUMENT, "Litigation", "admin", "Ari Admin", Instant.now(), null, null, null));
         repository.release(TENANT, DOCUMENT, "admin", "Ari Admin", Instant.now());
 
         ArgumentCaptor<String> reads = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<SqlParameterSource> readParams = ArgumentCaptor.forClass(SqlParameterSource.class);
-        verify(jdbc, times(5)).query(reads.capture(), readParams.capture(), any(RowMapper.class));
+        verify(jdbc, times(6)).query(reads.capture(), readParams.capture(), any(RowMapper.class));
         ArgumentCaptor<String> writes = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<SqlParameterSource> writeParams = ArgumentCaptor.forClass(SqlParameterSource.class);
         verify(jdbc, times(2)).update(writes.capture(), writeParams.capture());
@@ -165,5 +167,15 @@ class RetentionLegalHoldTest {
         assertTrue(lookup.contains("d.status not in ('EXPIRED_DELETED', 'RETENTION_DELETING')"), lookup);
         assertTrue(lookup.contains("order by nullif((x.value::jsonb->>'order')::int, 0) nulls last, v.field_key"), "the primary identifier: " + lookup);
         assertTrue(flat(writes.getAllValues().get(1)).contains("released_at is null"), "only an active hold is released");
+        // Task 0118: the list's pages are cut in the query, in a stable order, and the count is the tenant's.
+        assertFalse(flat(reads.getAllValues().get(4)).contains(":afterAt"), "the first page starts at the top");
+        String next = flat(reads.getAllValues().get(5));
+        assertTrue(next.contains("(h.placed_at < :afterAt or (h.placed_at = :afterAt and h.hold_id > :afterId))"), next);
+        assertTrue(next.contains("order by h.placed_at desc, h.hold_id"), next);
+        ArgumentCaptor<String> counts = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<SqlParameterSource> countParams = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(jdbc).queryForObject(counts.capture(), countParams.capture(), eq(Long.class));
+        assertTrue(flat(counts.getValue()).contains("tenant_id=:tenantId and released_at is null"), counts.getValue());
+        assertEquals(TENANT, countParams.getValue().getValue("tenantId"));
     }
 }

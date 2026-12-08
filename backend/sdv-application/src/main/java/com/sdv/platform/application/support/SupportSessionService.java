@@ -28,7 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Task 0110b (docs/product/ROLES-AND-ACCESS.md section 6, "support session"). The entity's IT Admin lets the
  * vendor's Platform Operations Admins in for at most 4 hours, with a reason; any IT Admin of the entity ends it early;
- * it ends by itself. While a session is open, PLATFORM_OPERATIONS_ADMIN's capabilities count in that entity (technical
+ * task 0118 (Q-14 B): Platform Operations may end the entity's open session (the one it works in) early too, never
+ * start or extend one; it ends by itself. A session names only the entity, not a person, so "its own" session is the
+ * entity's open one. While a session is open, PLATFORM_OPERATIONS_ADMIN's capabilities count in that entity (technical
  * view, problems, health, checks, audit list); outside one it has nothing there ({@link #open}, read by the capability
  * check). Granted, ended and every use are audited in the entity's trail.
  */
@@ -43,6 +45,14 @@ public class SupportSessionService implements SupportSessionGate {
     /** One use event per session, person and capability at most this often. */
     static final Duration USE_EVENT_EVERY = Duration.ofMinutes(1);
     static final int MAX_REMEMBERED_USES = 10_000;
+    /** Task 0118: who ended a session early, by the role that let them ({@link #end}); in the audit's details. */
+    public static final String BY_IT_ADMIN = "IT_ADMIN";
+    public static final String BY_PLATFORM_OPERATIONS = "PLATFORM_OPERATIONS_ADMIN";
+    /**
+     * The stored end_reason of an early end, whoever ended it: changeset 055's check allows only ENDED_BY_IT and
+     * EXPIRED (no schema change in task 0118). Who ended it is ended_by, and the audit's endReason and endedByRole.
+     */
+    static final String ENDED_EARLY_STORED = "ENDED_BY_IT";
 
     private final SupportSessionRepository sessions;
     private final AuditEventPort audit;
@@ -73,8 +83,11 @@ public class SupportSessionService implements SupportSessionGate {
         }
     }
 
-    /** What Platform Operations sees of the entity's session (no reason, no names beyond the granter's). */
-    public record Status(boolean open, UUID sessionId, Instant expiresAt, String grantedByName) { }
+    /**
+     * What Platform Operations sees of the entity's session: the granter's name and, task 0118 (Q-14 B), the reason
+     * the IT Admin gave, so the person in the session knows why they are there. No other names.
+     */
+    public record Status(boolean open, UUID sessionId, Instant expiresAt, String grantedByName, String reason) { }
 
     /** IT Admin grants a session (the caller checked the capability). One open session per entity. */
     public SessionView grant(UUID tenantId, String actorId, String actorName, Integer minutes, String reason,
@@ -108,22 +121,34 @@ public class SupportSessionService implements SupportSessionGate {
         });
     }
 
-    /** Any IT Admin of the entity ends the open session now (the caller checked the capability). */
-    public SessionView end(UUID tenantId, String sessionId, String actorId, String actorName, String correlationId) {
+    /**
+     * Ends the entity's open session now (the caller checked who may): any IT Admin of the entity
+     * ({@link #BY_IT_ADMIN}), or, task 0118, Platform Operations working in it ({@link #BY_PLATFORM_OPERATIONS}). Only
+     * the open session of this entity, else SDV-SUP-003. Audited SUPPORT_SESSION_ENDED with who ended it and their role.
+     */
+    public SessionView end(UUID tenantId, String sessionId, String actorId, String actorName, String actorRole,
+                           String correlationId) {
+        String auditReason = switch (actorRole == null ? "" : actorRole) {
+            case BY_IT_ADMIN -> "ENDED_BY_IT";
+            case BY_PLATFORM_OPERATIONS -> "ENDED_BY_SUPPORT";
+            default -> throw new IllegalArgumentException("Unknown role ending a support session."); // fail closed
+        };
         UUID id = parse(sessionId);
         Instant now = clock.instant();
         return transactions.execute(status -> {
             Session s = sessions.lockUnended(tenantId).filter(found -> found.sessionId().equals(id) && found.openAt(now))
                     .orElseThrow(() -> new CodedRefusal.NotFound(SdvErrorCode.SUP_003,
                             "No open support session has this reference in this entity.", "session=" + sessionId));
-            sessions.end(tenantId, s.sessionId(), actorId, actorName, "ENDED_BY_IT", now);
+            sessions.end(tenantId, s.sessionId(), actorId, actorName, ENDED_EARLY_STORED, now);
             ObjectNode d = VeroJson.mapper().createObjectNode();
             d.put("sessionId", s.sessionId().toString());
-            d.put("endReason", "ENDED_BY_IT");
+            d.put("endReason", auditReason);
+            d.put("endedBy", actorId);
+            d.put("endedByRole", actorRole);
             d.put("grantedBy", s.grantedBy());
             append(tenantId, "USER", actorId, actorName, ENDED_ACTION, s.sessionId(), now, correlationId, d);
             return SessionView.of(new Session(s.sessionId(), s.tenantId(), s.grantedBy(), s.grantedByName(), s.reason(),
-                    s.startedAt(), s.expiresAt(), now, actorId, actorName, "ENDED_BY_IT"), now);
+                    s.startedAt(), s.expiresAt(), now, actorId, actorName, ENDED_EARLY_STORED), now);
         });
     }
 
@@ -133,11 +158,11 @@ public class SupportSessionService implements SupportSessionGate {
         return sessions.recent(tenantId, RECENT).stream().map(s -> SessionView.of(s, now)).toList();
     }
 
-    /** Platform Operations' view: is there an open session now, and until when. */
+    /** Platform Operations' view: is there an open session now, until when, granted by whom and why. */
     public Status status(UUID tenantId) {
         return sessions.findOpen(tenantId, clock.instant())
-                .map(s -> new Status(true, s.sessionId(), s.expiresAt(), s.grantedByName()))
-                .orElse(new Status(false, null, null, null));
+                .map(s -> new Status(true, s.sessionId(), s.expiresAt(), s.grantedByName(), s.reason()))
+                .orElse(new Status(false, null, null, null, null));
     }
 
     @Override

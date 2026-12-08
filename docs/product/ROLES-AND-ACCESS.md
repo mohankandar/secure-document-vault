@@ -96,6 +96,7 @@ Any kind: print or download access, level lowering (document or record), quarant
 - **Time-limited** (at most **4 hours** per grant; a new grant for longer work) and **with a reason**.
 - **Technical only:** the technical view of documents, problems, health and checks, and the audit list. Never document content.
 - **Ended at any time** by any IT admin of the entity (IT works as a team). It ends by itself.
+- **Platform operations may end its own session early** (Q-14 B, task 0118): the open session of the entity it works in, never another entity's or one that isn't open. It never starts or extends one. The end is audited (`SUPPORT_SESSION_ENDED`, with who ended it and their role), and Platform operations sees the session's reason.
 - **Audited on both sides:** the grant, every use by Platform operations and the end are in the entity's audit trail. NexZenAI keeps its own record of the session outside Vero.
 - **Without an open session, `PLATFORM_OPERATIONS_ADMIN` gives nothing in that entity**, including health details and system details.
 

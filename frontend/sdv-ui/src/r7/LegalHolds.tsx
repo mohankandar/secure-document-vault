@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { useStore } from './store'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
-import { Callout, Dialog, SkeletonRows, fmtDate } from './ui'
+import { Callout, Dialog, Pager, SkeletonRows, fmtDate } from './ui'
 import { LevelBadge, refusalText } from './Sensitivity'
-import { HOLD_LIST_MAX, activeHolds, holdDocuments, holdReleaseRequests, placeHold, requestHoldRelease, type HoldDocument, type HoldReleaseWaiting, type LegalHold } from './liveApi'
-import { HOLD_REASON_MAX, HOLD_REASON_MIN, documentsToHold, heldCountWords, holdButtonWords, holdLabel, holdReady } from './adminRules'
+import { activeHolds, holdDocuments, holdReleaseRequests, placeHold, requestHoldRelease, type HoldDocument, type HoldReleaseWaiting, type LegalHold, type LegalHoldPage } from './liveApi'
+import { HOLD_REASON_MAX, HOLD_REASON_MIN, documentsToHold, holdButtonWords, holdLabel, holdRangeWords, holdReady } from './adminRules'
 
 /**
  * Task 0030 (S9a part 2), board Sens-LegalHold; task 0116 (SPEC §9, board AdminOversight "Legal holds"). A Business admin
@@ -13,7 +13,8 @@ import { HOLD_REASON_MAX, HOLD_REASON_MIN, documentsToHold, heldCountWords, hold
  * (no title, file name or content: the server sends none) and each can be left out. Holds in place are listed with
  * Request release; released holds stay in the audit. Task 0071: a release is asked for with a reason and decided by
  * another Business admin in For you. The server holds one document at a time (task 0027), so the chosen documents are
- * held one by one; each refusal is shown in the catalog's words with its code.
+ * held one by one; each refusal is shown in the catalog's words with its code. Task 0118 (0116b): the holds in place come
+ * 50 a page with Next page and First page (as Quarantine's incidents), and the heading counts every hold in place.
  */
 
 const sameDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
@@ -21,7 +22,10 @@ const pages = (n: number | null) => (n == null ? '' : ` · ${n} page${n === 1 ? 
 
 export function LegalHolds() {
   const { can, toast } = useStore()
-  const [holds, setHolds] = useState<LegalHold[] | null>(null)
+  const [list, setList] = useState<LegalHoldPage | null>(null)
+  const [pageKeys, setPageKeys] = useState<string[]>([])
+  const after = pageKeys[pageKeys.length - 1] ?? null
+  const holds = list?.items ?? null
   const [error, setError] = useState<Failure | null>(null)
   const [reload, setReload] = useState(0)
   const [number, setNumber] = useState('')
@@ -37,10 +41,10 @@ export function LegalHolds() {
 
   useEffect(() => {
     let active = true
-    activeHolds().then((h) => { if (active) { setHolds(h); setError(null) } }).catch((e) => { if (active) setError(loadFailed('Legal holds did not load', e)) })
+    activeHolds(after).then((h) => { if (active) { setList(h); setError(null) } }).catch((e) => { if (active) setError(loadFailed('Legal holds did not load', e)) })
     holdReleaseRequests().then((w) => { if (active) setWaiting(w) }).catch(() => { if (active) setWaiting([]) })
     return () => { active = false }
-  }, [reload])
+  }, [reload, after])
 
   // The documents of the record, looked up as the number is typed (a short pause first).
   useEffect(() => {
@@ -77,6 +81,7 @@ export function LegalHolds() {
     if (placed) toast({ tone: 'ok', title: `Hold placed on ${placed} document${placed === 1 ? '' : 's'}`, detail: `${label} ${found.number}. The daily cleanup won't delete ${placed === 1 ? 'it' : 'them'}.` })
     if (refused.length) setProblem(`${refused.length} document${refused.length === 1 ? ' was' : 's were'} not held: ${[...new Set(refused)].join(' ')}`)
     else { setNumber(''); setReason('') }
+    if (placed) setPageKeys([]) // the new holds are the newest: back to the first page
     setReload((x) => x + 1)
   }
   const release = async (h: LegalHold) => {
@@ -109,8 +114,9 @@ export function LegalHolds() {
       </div>
     </section>
 
-    {error && !holds ? <FailureNotice failure={error} loadTitle="Legal holds didn't load" onRetry={() => setReload((x) => x + 1)} />
-      : <HoldList holds={holds} waitingFor={waitingFor} busy={busy} onRelease={(h) => { setWhy(''); setReleasing(h) }} />}
+    {error && !holds ? <FailureNotice failure={error} loadTitle="Legal holds didn't load" onRetry={() => { setPageKeys([]); setReload((x) => x + 1) }} />
+      : <HoldList holds={holds} total={list?.total ?? null} page={pageKeys.length} next={list?.next ?? null} pages={pageKeys} onPage={(_, p) => setPageKeys(p)}
+        waitingFor={waitingFor} busy={busy} onRelease={(h) => { setWhy(''); setReleasing(h) }} />}
     <p className="faint adm-small">Release: another Business admin decides it in For you, not the one who placed the hold. Once released, the daily cleanup can delete the document when its keeping rule says so, and a sealed original is destroyed.</p>
 
     {releasing && <Dialog title="Ask to release this hold" onClose={() => { if (!busy) setReleasing(null) }} footer={<>
@@ -137,10 +143,15 @@ export function HoldChoice({ found, unticked, busy, onTick }: { found: { number:
   </div>
 }
 
-/** On hold now: newest first, at most HOLD_LIST_MAX from the server. */
-export function HoldList({ holds, waitingFor, busy, onRelease }: { holds: LegalHold[] | null; waitingFor: (h: LegalHold) => HoldReleaseWaiting | undefined; busy: boolean; onRelease: (h: LegalHold) => void }) {
+/** On hold now: newest first, 50 a page (task 0118); the heading counts every hold in place (the server's total). */
+export function HoldList({ holds, total = null, page = 0, next = null, pages: pageKeys = [], onPage, waitingFor, busy, onRelease }: {
+  holds: LegalHold[] | null; total?: number | null; page?: number; next?: string | null; pages?: string[]; onPage?: (after: string | null, pages: string[]) => void
+  waitingFor: (h: LegalHold) => HoldReleaseWaiting | undefined; busy: boolean; onRelease: (h: LegalHold) => void
+}) {
+  const count = total ?? holds?.length ?? null
+  const range = holds && count != null ? holdRangeWords(count, page, holds.length) : ''
   return <section className="v-panel flush" aria-labelledby="adm-held">
-    <header className="adm-head"><h2 id="adm-held">On hold now · {holds ? heldCountWords(holds.length, HOLD_LIST_MAX) : '…'}</h2><span className="faint">{holds && holds.length >= HOLD_LIST_MAX ? `The newest ${HOLD_LIST_MAX} shown. ` : ''}Released holds stay in the audit</span></header>
+    <header className="adm-head"><h2 id="adm-held">On hold now · {holds && count != null ? count : '…'}</h2><span className="faint">{range ? `${range}. ` : ''}Released holds stay in the audit</span></header>
     {!holds ? <SkeletonRows rows={4} columns={6} label="Loading the legal holds" />
       : holds.length === 0 ? <p className="muted adm-pad">No document is on hold.</p>
       : <table className="v-table" aria-label="Legal holds in place"><thead><tr><th>Record and document</th><th>Level</th><th>Received</th><th>Reason</th><th>Placed by</th><th>Since</th><th><span className="sr-only">Release</span></th></tr></thead>
@@ -154,5 +165,6 @@ export function HoldList({ holds, waitingFor, busy, onRelease }: { holds: LegalH
           <td className="act">{w ? <span className="faint" title={`Asked by ${w.requestedBy}`}>Release requested</span>
             : <button type="button" className="v-btn sm" disabled={busy} onClick={() => onRelease(h)}>Request release</button>}</td>
         </tr> })}</tbody></table>}
+    {holds && onPage && <Pager next={next} pages={pageKeys} onPage={onPage} />}
   </section>
 }

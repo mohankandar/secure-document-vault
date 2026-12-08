@@ -3290,9 +3290,10 @@ test.describe('SDV role-based screen capture', () => {
     await page.reload()
     await signedIn(page)
     const bar = page.getByRole('status', { name: 'Support session' })
-    await expect(bar).toContainText(/Acme Lending · granted by .+ \(IT\) · technical only, no document content/, { timeout: 15000 })
+    // Task 0118 (0116b, Q-14 B): the bar shows the reason the IT admin gave, and End session.
+    await expect(bar).toContainText(/Acme Lending · granted by .+ \(IT\) · “Screen tour” · technical only, no document content/, { timeout: 15000 })
     await expect(bar).toContainText(/\d h( \d+ min)? left|\d+ min left/)
-    await expect(bar).not.toContainText('Screen tour')
+    await expect(bar.getByRole('button', { name: 'End session', exact: true })).toBeVisible()
     await expectNoRecordsAccess(page, testInfo, 'Platform operations')
     await captureAccountMenu(page, testInfo)
     await captureSectionTabs(page, testInfo, 'Platform operations sections', [
@@ -3312,6 +3313,20 @@ test.describe('SDV role-based screen capture', () => {
     await opsTab(page, 'Checks').click()
     await checksChecks(page, OPS_HEADERS)
     await aboutChecks(page, testInfo, 'operations', 'configuration', 'Aiko Tanaka')
+    // Task 0118: Platform operations can't grant or extend a session (only IT can), and ends its own early: it asks to
+    // confirm, then the page shows that no session is open.
+    const refusedGrant = await page.request.post(SESSIONS, { headers: { ...OPS_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 240, reason: 'Longer please' } })
+    expect(refusedGrant.status()).toBe(403)
+    await bar.getByRole('button', { name: 'End session', exact: true }).click()
+    const confirm = page.getByRole('dialog', { name: 'End the support session now?' })
+    await expect(confirm).toBeVisible()
+    await capture(page, testInfo, 'operations-end-session-confirm')
+    await confirm.getByRole('button', { name: 'Keep it', exact: true }).click()
+    await expect(confirm).toBeHidden()
+    await bar.getByRole('button', { name: 'End session', exact: true }).click()
+    await page.getByRole('dialog', { name: 'End the support session now?' }).getByRole('button', { name: 'End session', exact: true }).click()
+    await signedIn(page)
+    await expect(page.getByRole('heading', { name: /^No support session is open for / })).toBeVisible({ timeout: 15000 })
     await endOpen()
   })
 

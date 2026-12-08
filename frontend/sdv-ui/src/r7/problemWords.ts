@@ -83,6 +83,7 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-HLD-010': 'This sealed original isn’t there any more. Open the document again.',
   'SDV-HLD-011': 'Only a Restricted Steward reads a sealed original.',
   'SDV-HLD-012': 'Who placed a hold doesn’t approve its release. Ask another Business admin.',
+  'SDV-HLD-013': 'This page of the list of holds isn’t known any more. Go back to the first page.',
   'SDV-QUA-001': 'This document is temporarily unavailable.',
   'SDV-QUA-002': 'Only a Steward who can open this document’s level can quarantine, review or release it. Ask a Restricted steward.',
   'SDV-QUA-003': 'Only a Restricted steward can quarantine documents by filter. Quarantine them one at a time, or ask a Restricted steward.',

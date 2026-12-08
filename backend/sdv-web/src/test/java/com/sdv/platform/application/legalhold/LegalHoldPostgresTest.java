@@ -197,8 +197,9 @@ class LegalHoldPostgresTest {
                 () -> holds.place(T2, "admin2", null, A.toString(), "Not mine", "c")).errorCode().code());
         assertEquals("SDV-HLD-007", assertThrows(CodedRefusal.NotFound.class,
                 () -> holds.release(T2, "admin2", null, holdA.holdId().toString(), "c")).errorCode().code());
-        assertTrue(holds.active(T2).isEmpty());
-        assertEquals(2, holds.active(T1).size());
+        assertTrue(holds.active(T2, null).items().isEmpty());
+        assertEquals(2, holds.active(T1, null).items().size());
+        assertEquals(2, holds.active(T1, null).total());
 
         // 5. A correction is still allowed on a held document (it changes the file, not the record).
         holds.place(T1, "admin", "Ari Admin", C.toString(), "Regulator inquiry", "c");
@@ -253,5 +254,51 @@ class LegalHoldPostgresTest {
         assertEquals(1, count("select count(*) from audit_events where tenant_id='" + T1 + "' and action='LEGAL_HOLD_RELEASED' and target_id='" + C + "'"));
         assertEquals(1, count("select count(*) from audit_events where tenant_id='" + T1 + "' and action='LEGAL_HOLD_RELEASE_REFUSED' "
                 + "and outcome='DENIED' and target_id='" + C + "' and correlation_id like 'corr-race-%' and safe_details::text like '%SDV-HLD-008%'"));
+    }
+
+    /**
+     * Task 0118 (0116b): holds in place come 50 a page, past the old 200 limit, each exactly once, in the query's order;
+     * holds placed at the same moment are ordered by hold ID so none falls between two pages.
+     */
+    @Test
+    void holdsInPlaceComeFiftyAPagePastTwoHundred() {
+        UUID t3 = UUID.fromString("10000000-0000-0000-0000-0000000000c3");
+        UUID s3 = UUID.fromString("20000000-0000-0000-0000-0000000000c3");
+        UUID sub3 = UUID.fromString("30000000-0000-0000-0000-0000000000c3");
+        sql("delete from legal_holds where tenant_id='" + t3 + "'");
+        sql("insert into tenants(tenant_id, tenant_key, display_name, status) values ('" + t3 + "', 'hold-t3', 'Hold paging', 'ACTIVE') on conflict do nothing");
+        sql("insert into ingestion_sources(source_id, tenant_id, source_key, display_name, status, auth_type) values ('"
+                + s3 + "', '" + t3 + "', 'loans', 'Loans', 'ACTIVE', 'JWT_BEARER') on conflict do nothing");
+        sql("insert into submissions(submission_id, tenant_id, source_id, source_submission_id, expected_document_count, status) values ('"
+                + sub3 + "', '" + t3 + "', '" + s3 + "', 'sub-paging', 230, 'COMPLETE') on conflict do nothing");
+        sql("insert into documents(document_id, tenant_id, submission_id, source_id, source_document_id, original_filename, media_type, "
+                + "content_sha256, content_size_bytes, status, available_at, page_count, retention_days_snapshot, expires_at) "
+                + "select md5('hold-paging-' || i)::uuid, '" + t3 + "', '" + sub3 + "', '" + s3 + "', 'paging-' || i, 'p.pdf', "
+                + "'application/pdf', repeat('a', 64), 100, 'AVAILABLE', now(), 1, 1, now() + interval '30 days' "
+                + "from generate_series(1, 230) i on conflict do nothing");
+        // Three holds share each moment.
+        sql("insert into legal_holds(hold_id, tenant_id, document_id, reason, placed_by, placed_at) "
+                + "select gen_random_uuid(), '" + t3 + "', md5('hold-paging-' || i)::uuid, 'Paging case', 'admin', "
+                + "timestamptz '2026-12-08 09:00:00+00' - ((i / 3) * interval '1 second') from generate_series(1, 230) i");
+
+        List<UUID> seen = new java.util.ArrayList<>();
+        String after = null;
+        int pages = 0;
+        do {
+            LegalHoldService.HoldPage page = holds.active(t3, after);
+            assertEquals(230, page.total());
+            page.items().forEach(h -> seen.add(h.holdId()));
+            after = page.next();
+            pages++;
+        } while (after != null && pages < 10);
+
+        assertEquals(5, pages);
+        assertEquals(230, seen.size());
+        assertEquals(230, new java.util.HashSet<>(seen).size(), "each hold exactly once");
+        List<UUID> expected = jdbc.getJdbcTemplate().queryForList("select hold_id from legal_holds where tenant_id='" + t3
+                + "' and released_at is null order by placed_at desc, hold_id", UUID.class);
+        assertEquals(expected, seen);
+        assertEquals("SDV-HLD-013", assertThrows(CodedRefusal.BadRequest.class, () -> holds.active(t3, "nonsense"))
+                .errorCode().code());
     }
 }

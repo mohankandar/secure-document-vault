@@ -52,7 +52,8 @@ public class LegalHoldService implements com.sdv.platform.application.approvals.
     public static final int REASON_MAX = 500;
     public static final int IDENTIFIER_MAX = 300;
     static final int FIND_LIMIT = 100;
-    static final int LIST_LIMIT = 200;
+    /** Task 0118 (0116b, Q-14 B): holds in place, 50 a page (the 200 limit is gone). */
+    public static final int LIST_PAGE = 50;
     /** The retention cleanup deleted these, or is deleting them: they can't be held. */
     private static final Set<String> NOT_HOLDABLE = Set.of("EXPIRED_DELETED", "RETENTION_DELETING");
 
@@ -101,12 +102,48 @@ public class LegalHoldService implements com.sdv.platform.application.approvals.
         return found.stream().map(d -> HoldDocumentView.of(d, levels.get(d.documentId()))).toList();
     }
 
-    /** Holds in place, newest first, at most 200. */
-    public List<LegalHoldView> active(UUID tenantId) {
+    /** Task 0118: a page of holds in place, where the next page starts (null: the last page), and how many in all. */
+    public record HoldPage(List<LegalHoldView> items, String next, long total) { }
+
+    /**
+     * Holds in place, newest first, {@link #LIST_PAGE} a page. Task 0118 (0116b): after is the cursor of the page before
+     * (null or blank: the first page), an opaque text the screen hands back; the order is stable (placed, then hold ID)
+     * and the page is cut in the query. A cursor Vero didn't give: SDV-HLD-013. total counts every hold in place.
+     */
+    public HoldPage active(UUID tenantId, String after) {
         requireTenant(tenantId);
-        List<LegalHoldRepository.HoldRow> rows = holds.findActive(tenantId, LIST_LIMIT);
+        LegalHoldRepository.HoldAfter from = holdAfter(after);
+        List<LegalHoldRepository.HoldRow> rows = holds.findActive(tenantId, from, LIST_PAGE + 1);
+        String next = null;
+        if (rows.size() > LIST_PAGE) {
+            rows = rows.subList(0, LIST_PAGE);
+            LegalHold last = rows.getLast().hold();
+            next = holdCursor(last.placedAt(), last.holdId());
+        }
         Map<UUID, SensitivityLevel> levels = levels(tenantId, rows.stream().map(LegalHoldRepository.HoldRow::document).toList());
-        return rows.stream().map(r -> LegalHoldView.of(r.hold(), r.document(), levels.get(r.document().documentId()))).toList();
+        List<LegalHoldView> items = rows.stream()
+                .map(r -> LegalHoldView.of(r.hold(), r.document(), levels.get(r.document().documentId()))).toList();
+        return new HoldPage(items, next, holds.countActive(tenantId));
+    }
+
+    /** Task 0118: a page position: the last row's order key, as text. */
+    static String holdCursor(Instant placedAt, UUID holdId) {
+        String raw = placedAt + "|" + holdId;
+        return java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static LegalHoldRepository.HoldAfter holdAfter(String cursor) {
+        if (cursor == null || cursor.isBlank()) return null;
+        try {
+            String raw = new String(java.util.Base64.getUrlDecoder().decode(cursor.strip()), java.nio.charset.StandardCharsets.UTF_8);
+            String[] parts = raw.split("\\|", -1);
+            if (parts.length != 2) throw new IllegalArgumentException("parts");
+            return new LegalHoldRepository.HoldAfter(Instant.parse(parts[0]), UUID.fromString(parts[1]));
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException ex) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.HLD_013,
+                    "This page of the list of holds isn't known. Start again from the first page.");
+        }
     }
 
     public LegalHoldView place(UUID tenantId, String actorId, String actorDisplayName, String documentReference,

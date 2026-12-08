@@ -90,6 +90,22 @@ class SupportSessionCapabilityTest {
         assertFalse(capabilities.onlyThroughSupportSession(it, Capability.VIEW_TECHNICAL_FAILURES));
     }
 
+    /**
+     * Task 0118 (Q-14 B): inside a session Platform Operations may end it (the check is VIEW_TECHNICAL_FAILURES, through
+     * the gate), but granting, extending and the IT Admin's end need CONFIGURE_TENANT_AUTH, which it never holds.
+     */
+    @Test
+    void platformOperationsNeverHoldsTheItAdminsSessionCapabilityEvenInsideASession() {
+        openIn.add(ENTITY);
+        SdvPrincipal po = person(ENTITY, "po.max", SdvRole.PLATFORM_OPERATIONS_ADMIN);
+
+        assertTrue(authorization.has(po, Capability.VIEW_TECHNICAL_FAILURES));
+        assertFalse(authorization.has(po, Capability.CONFIGURE_TENANT_AUTH));
+        assertThrows(CapabilityDenied.class, () -> authorization.require(po, Capability.CONFIGURE_TENANT_AUTH));
+        assertEquals(1, denied.size());
+        assertEquals("AUTHORIZATION_DENIED", denied.get(0).action());
+    }
+
     @Test
     void withoutAGateTheServiceFailsClosedForPlatformOperations() {
         CapabilityPolicyService closed = new CapabilityPolicyService(noOverrides);

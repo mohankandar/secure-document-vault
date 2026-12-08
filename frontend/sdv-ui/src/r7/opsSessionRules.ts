@@ -1,16 +1,16 @@
 // Task 0116 item 5 (SPEC §9; docs/product/ROLES-AND-ACCESS.md section 6 "support session"; server task 0110b,
 // SupportSessionService). The customer's IT admin lets Platform operations support into this entity for at most
-// 4 hours, with a reason; any IT admin of the entity ends it early; it ends by itself. Platform operations reads only
-// whether one is open, until when and who granted it (never the reason). The server checks every rule again
-// (SDV-SUP-001 to -003).
+// 4 hours, with a reason; any IT admin of the entity ends it early; it ends by itself. Platform operations reads
+// whether one is open, until when, who granted it and (task 0118, Q-14 B) why, and may end it early itself (never
+// start or extend one). The server checks every rule again (SDV-SUP-001 to -003).
 
 /** A session as IT lists it (SupportSessionService.SessionView). */
 export type SupportSession = {
   sessionId: string; grantedBy: string; grantedByName: string | null; reason: string; startedAt: string; expiresAt: string
   endedAt: string | null; endedBy: string | null; endedByName: string | null; endReason: string | null; open: boolean
 }
-/** What Platform operations sees (SupportSessionService.Status): no reason, only the granter's name. */
-export type SupportSessionStatus = { open: boolean; sessionId: string | null; expiresAt: string | null; grantedByName: string | null }
+/** What Platform operations sees (SupportSessionService.Status): the granter's name and, task 0118, the reason. */
+export type SupportSessionStatus = { open: boolean; sessionId: string | null; expiresAt: string | null; grantedByName: string | null; reason?: string | null }
 
 /** The server's limits (SupportSessionService.MAX_MINUTES; SDV-SUP-001): 1 to 240 minutes, a reason of 3 to 500. */
 export const SESSION_MAX_MINUTES = 240
@@ -81,9 +81,16 @@ export function lengthWords(startedAt: string, expiresAt: string): string {
  * session. Fail closed: a status that didn't load, or a session past its end, is "no session".
  */
 export function sessionBar(status: SupportSessionStatus | null, customer: string | null, now: number):
-  { state: 'open'; customer: string; grantedBy: string; left: string } | { state: 'none' } {
+  { state: 'open'; customer: string; grantedBy: string; left: string; reason: string | null; sessionId: string | null } | { state: 'none' } {
   if (!status || !status.open) return { state: 'none' }
   const ms = msLeft(status.expiresAt, now)
   if (ms <= 0) return { state: 'none' }
-  return { state: 'open', customer: customer?.trim() || 'This customer', grantedBy: grantedByWords(status), left: timeLeftWords(ms) }
+  return { state: 'open', customer: customer?.trim() || 'This customer', grantedBy: grantedByWords(status), left: timeLeftWords(ms),
+    reason: status.reason?.trim() || null, sessionId: status.sessionId }
 }
+
+/**
+ * Task 0118 (Q-14 B): Platform operations may end the session it works in, only while the bar shows it open and the
+ * session's reference is known (the server checks again: the open session of this entity, else SDV-SUP-003).
+ */
+export const canEndOwnSession = (bar: ReturnType<typeof sessionBar>) => bar.state === 'open' && !!bar.sessionId

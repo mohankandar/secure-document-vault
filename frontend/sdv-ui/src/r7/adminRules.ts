@@ -146,9 +146,15 @@ export const setByWords = (r: { createdBy: string; createdByDisplayName?: string
 
 // ---- Legal holds ----
 
-/** The server lists at most this many holds (liveApi HOLD_LIST_MAX); more reads "200 or more". */
-export function heldCountWords(count: number, max: number): string {
-  return count >= max ? `${max} or more` : String(count)
+/**
+ * Task 0118 (0116b): which holds this page shows, when there is more than one page: "Showing 51–100 of 230". `page`
+ * counts from 0; the server sends 50 a page and the real total.
+ */
+export const HOLD_PAGE = 50
+export function holdRangeWords(total: number, page: number, shown: number): string {
+  if (shown === 0 || (page === 0 && shown >= total)) return ''
+  const first = page * HOLD_PAGE + 1
+  return `Showing ${first}–${first + shown - 1} of ${total}`
 }
 /**
  * The name of the record's identifier for the hold form: the one the found documents or the holds in place carry

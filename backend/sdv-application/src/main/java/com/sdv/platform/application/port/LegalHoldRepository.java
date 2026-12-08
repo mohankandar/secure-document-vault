@@ -33,8 +33,17 @@ public interface LegalHoldRepository {
      */
     List<DocumentFacts> findByPrimaryIdentifier(UUID tenantId, String value, int limit);
 
-    /** Holds in place, newest first, each with its document. */
-    List<HoldRow> findActive(UUID tenantId, int limit);
+    /**
+     * Holds in place, newest first (placed_at desc, then hold_id), each with its document. Task 0118 (0116b): a page at
+     * a time; after is the last row of the page before (null: the first page), decided in the query.
+     */
+    List<HoldRow> findActive(UUID tenantId, HoldAfter after, int limit);
+
+    /** Task 0118: how many holds are in place in the tenant (uq_legal_holds_active covers it). */
+    long countActive(UUID tenantId);
+
+    /** Task 0118: where a page of {@link #findActive} starts: after this hold, in the list's order. */
+    record HoldAfter(Instant placedAt, UUID holdId) { }
 
     /**
      * What a Business Admin may see of a document: no title, file name or content. activeHoldId is null when the
