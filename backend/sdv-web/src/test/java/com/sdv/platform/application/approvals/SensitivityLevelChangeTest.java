@@ -157,7 +157,7 @@ class SensitivityLevelChangeTest {
         // The Business Admin approves: now it applies, audited with who, when, from and to; the reason is in the history.
         w.clock.advance(Duration.ofHours(2));
         var decided = w.approvals.decide(TENANT, ADMIN, "Bea Admin", asked.requestId().toString(),
-                AccessRequestService.Decision.APPROVE, "corr-3");
+                AccessRequestService.Decision.APPROVE, null, "corr-3");
         assertEquals(AccessRequestStatus.APPROVED, decided.status());
         assertEquals(SensitivityLevel.STANDARD, w.documents.get(C1).sensitivityLevel(), "lowered on approval");
         AuditEvent lowered = w.last("DOCUMENT_SENSITIVITY_LOWERED");
@@ -266,7 +266,7 @@ class SensitivityLevelChangeTest {
 
         // Lowering the record: a request, approved one at a time.
         LevelChange asked = w.levels.requestLowerRecord(TENANT, RS, null, RESTRICTED, ref, "STANDARD", "Case closed", "c");
-        w.approvals.decide(TENANT, ADMIN, null, asked.requestId().toString(), AccessRequestService.Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN, null, asked.requestId().toString(), AccessRequestService.Decision.APPROVE, null, "c");
         assertEquals(SensitivityLevel.STANDARD, w.recordLevels.level(SOURCE, recordId(CONTRACT_B)).orElseThrow());
         AuditEvent lowered = w.last("RECORD_SENSITIVITY_LOWERED");
         assertEquals("HIGHLY_CONFIDENTIAL", details(lowered).get("from").asString());
@@ -290,11 +290,11 @@ class SensitivityLevelChangeTest {
         // Someone else lowers it first (another request), so this one would do nothing or the wrong thing.
         w.withLevel(C1, SensitivityLevel.STANDARD);
         assertEquals("SDV-APR-011", code(() -> w.approvals.decide(TENANT, ADMIN, null, asked.requestId().toString(),
-                AccessRequestService.Decision.APPROVE, "c")));
+                AccessRequestService.Decision.APPROVE, null, "c")));
         assertEquals(AccessRequestStatus.PENDING, w.requests.get(asked.requestId()).status(), "still waiting, to be declined");
         assertEquals(AuditOutcome.DENIED, w.last("ACCESS_REQUEST_DECISION_REFUSED").outcome());
         assertTrue(w.events("DOCUMENT_SENSITIVITY_LOWERED").isEmpty());
         assertEquals(AccessRequestStatus.DECLINED, w.approvals.decide(TENANT, ADMIN, null, asked.requestId().toString(),
-                AccessRequestService.Decision.DECLINE, "c").status());
+                AccessRequestService.Decision.DECLINE, "Not needed now", "c").status());
     }
 }

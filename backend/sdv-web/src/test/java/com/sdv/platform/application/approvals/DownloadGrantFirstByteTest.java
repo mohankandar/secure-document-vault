@@ -100,7 +100,7 @@ class DownloadGrantFirstByteTest {
     private UUID approvedDownload() {
         UUID request = w.approvals.requestPrintOrDownload(TENANT, RS, "Rae Restricted", RESTRICTED, HD.toString(),
                 "DOWNLOAD", "Court bundle", "c").requestId();
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", request.toString(), Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", request.toString(), Decision.APPROVE, null, "c");
         return request;
     }
 
@@ -283,7 +283,7 @@ class DownloadGrantFirstByteTest {
     void aPrintThatCantBeRecordedGivesTheGrantBack() {
         UUID request = w.approvals.requestPrintOrDownload(TENANT, RS, "Rae Restricted", RESTRICTED, H1.toString(),
                 "PRINT", "Court bundle", "c").requestId();
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", request.toString(), Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", request.toString(), Decision.APPROVE, null, "c");
         AtomicInteger printsRefused = new AtomicInteger(1);
         AuditEventPort printAuditDown = e -> {
             if (e.action().equals("DOCUMENT_PRINTED") && printsRefused.getAndDecrement() > 0) {

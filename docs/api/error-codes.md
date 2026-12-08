@@ -456,7 +456,7 @@ Task 0048. A Steward quarantines a document while a suspected leak or wrong deli
 ### SDV-QUA-004: name, reason or filter not valid
 
 - **HTTP status:** 400. Sent by quarantine, release, release request and filter endpoints.
-- **Meaning:** the incident name is missing or longer than 200 characters, a reason is shorter than 3 or longer than 500 characters, or the filter is not usable: the received dates are missing or not `YYYY-MM-DD`, the "to" date is before the "from" date, a field is given without a sending system, a field can't be searched, a value is too long, or the count wasn't taken; or (task 0052) a page of an incident list was asked for from a position Vero didn't give. Nothing was changed.
+- **Meaning:** the incident name is missing or longer than 200 characters, a reason is shorter than 3 or longer than 500 characters (task 0114b: also the reason a Business Admin gives to decline a whole-incident release, `POST /api/v1/admin/quarantine-releases/{id}/decline`), or the filter is not usable: the received dates are missing or not `YYYY-MM-DD`, the "to" date is before the "from" date, a field is given without a sending system, a field can't be searched, a value is too long, or the count wasn't taken; or (task 0052) a page of an incident list was asked for from a position Vero didn't give. Nothing was changed.
 - **What the user should do:** correct what the message names and try again. For a page that isn't known, open the incident again from its first page.
 - **What support should tell the customer:** the request was incomplete; the message says which part. Filters match field values exactly, as search stores them.
 
@@ -587,12 +587,12 @@ Sent by the access requests of task 0028: a Restricted steward's request to prin
 - **What the user should do:** ask a Restricted steward.
 - **What support should tell the customer:** this is working as intended. Role membership comes from the customer's own sign-in groups, so a change is made there by their IT team, not in Vero.
 
-### SDV-APR-002: request reason missing or the wrong length
+### SDV-APR-002: request or decline reason missing or the wrong length
 
-- **HTTP status:** 400. Sent by `POST /api/v1/business/documents/{id}/access-requests`.
-- **Meaning:** the `reason` is missing, or shorter than 3 or longer than 500 characters once spaces at either end are removed. No request was made.
-- **What the user should do:** write why the document must be printed or downloaded, in 3 to 500 characters, and ask again.
-- **What support should tell the customer:** every request needs a reason for the Business Admin who decides it. Ask them to give one of 3 to 500 characters.
+- **HTTP status:** 400. Sent by `POST /api/v1/business/documents/{id}/access-requests`, and (task 0114b) by the declines: `POST /api/v1/admin/access-requests/{id}/decline`, `POST /api/v1/admin/access-requests/decisions` with `DECLINE`, and `POST /api/v1/approval-links/decide` for a Decline link.
+- **Meaning:** the `reason` is missing, or shorter than 3 or longer than 500 characters once spaces at either end are removed. No request was made, or nothing was declined.
+- **What the user should do:** write why, in 3 to 500 characters, and send it again. A decline's reason is shown to the requester.
+- **What support should tell the customer:** every request needs a reason for the Business Admin who decides it, and every decline a reason for the requester. Ask them to give one of 3 to 500 characters.
 
 ### SDV-APR-003: no approval needed
 

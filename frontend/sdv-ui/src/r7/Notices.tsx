@@ -65,7 +65,7 @@ export function noticeLine(r: MyRequest): string {
       : `Lower the whole contract to ${r.requestedLevel ? LEVEL_NAMES[r.requestedLevel] : 'a lower level'}`
   const where = r.primaryIdentifier ? ` on ${r.primaryIdentifier}` : ''
   if (r.status === 'APPROVED') return `${what}${where} approved${r.kind === 'PRINT' || r.kind === 'DOWNLOAD' ? ` · use by ${whenWords(r.expiresAt)}` : ''}`
-  if (r.status === 'DECLINED') return `${what}${where} declined`
+  if (r.status === 'DECLINED') return `${what}${where} declined${r.declineReason ? `: “${r.declineReason}”` : ''}`
   return `${what}${where} expired: nobody decided in time`
 }
 

@@ -378,12 +378,25 @@ class InMemoryQuarantineRepository implements QuarantineRepository {
                 r.requestedAt(), status, by, byName, at, r.expiresAt());
     }
 
-    @Override public boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at) {
+    /** Task 0114b: decline reasons by request (the column of changeset 056). */
+    final Map<UUID, String> declineReasons = new LinkedHashMap<>();
+
+    @Override public boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at,
+                                           String declineReason) {
         ReleaseRequest r = requests.get(requestId);
         if (r == null || !r.tenantId().equals(tenantId) || !"PENDING".equals(r.status())) return false;
         if (by.equals(r.requestedBy())) throw new IllegalStateException("ck_quarantine_release_requests_not_own");
         requests.put(requestId, with(r, status, by, byName, at));
+        if (declineReason != null) declineReasons.put(requestId, declineReason);
         return true;
+    }
+
+    @Override public Optional<DeclinedRelease> findLastDeclined(UUID tenantId, UUID incidentId) {
+        return requests.values().stream()
+                .filter(r -> r.tenantId().equals(tenantId) && r.incidentId().equals(incidentId) && "DECLINED".equals(r.status()))
+                .max(java.util.Comparator.comparing(ReleaseRequest::decidedAt))
+                .map(r -> new DeclinedRelease(r.requestId(), r.requestedBy(), r.decidedByName(), r.decidedAt(),
+                        declineReasons.get(r.requestId())));
     }
 
     @Override public List<ReleaseRequest> expireRequests(UUID tenantId, Instant now) {

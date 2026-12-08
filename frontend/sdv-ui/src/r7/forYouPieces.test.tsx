@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { IncidentReleaseRequest, PendingList, PendingRequest } from './liveApi'
+import type { IncidentReleaseRequest, MyRequest, PendingList, PendingRequest } from './liveApi'
+import { noticeLine } from './Notices'
+import { RequestItem } from './Sensitivity'
 import { BulkBar, DeclineDialog, GroupRows, RequestRow } from './ForYou'
 import { DecisionFacts, ReleaseDocumentRows } from './ForYouPanel'
 import { arrange, waitingItems, type Waiting } from './forYouRules'
@@ -105,12 +107,25 @@ describe('select several and decline', () => {
     expect(html).toContain('>Approve 2<')
     expect(html.match(/v-btn primary/g)?.length).toBe(1)
   })
-  it('decline asks a reason with a counter and the help line, and promises nothing about who is told', () => {
+  it('decline asks a reason with a counter and the help line that the requester sees it', () => {
     const [w] = waitingItems(list([req('p52')]), null)
     const html = renderToStaticMarkup(<DeclineDialog items={[w]} busy={false} onCancel={noop} onDecline={noop} />)
     expect(html).toContain('Decline Dana Ortiz’s print?')
-    expect(html).toContain('Say why, in a sentence.')
+    expect(html).toContain('The requester sees your reason.')
     expect(html).toContain('0/500')
-    expect(html).not.toMatch(/is told/)
+  })
+})
+
+describe('task 0114b: the requester reads why it was declined', () => {
+  const mine = (over: Partial<MyRequest>): MyRequest => ({ requestId: 'r1', kind: 'PRINT', scope: 'DOCUMENT', status: 'DECLINED', documentId: 'd1',
+    requestedLevel: null, reason: 'Court bundle', requestedAt: '2026-12-07T10:00:00Z', decidedAt: '2026-12-08T09:00:00Z',
+    expiresAt: '2026-12-14T10:00:00Z', usedAt: null, primaryIdentifier: '300000000003', ...over })
+  it('in the notice line, with the reason when one was kept', () => {
+    expect(noticeLine(mine({ declineReason: 'Court date moved' }))).toBe('Print on 300000000003 declined: “Court date moved”')
+    expect(noticeLine(mine({ declineReason: null }))).toBe('Print on 300000000003 declined')
+  })
+  it('on their own request in the viewer, only when declined', () => {
+    expect(renderToStaticMarkup(<ul><RequestItem r={mine({ declineReason: 'Court date moved' })} word="contract" /></ul>)).toContain('Declined: “Court date moved”')
+    expect(renderToStaticMarkup(<ul><RequestItem r={mine({ status: 'APPROVED', declineReason: 'Court date moved' })} word="contract" /></ul>)).not.toContain('Court date moved')
   })
 })

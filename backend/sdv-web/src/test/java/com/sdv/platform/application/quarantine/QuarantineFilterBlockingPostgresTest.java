@@ -198,7 +198,7 @@ class QuarantineFilterBlockingPostgresTest {
         quarantine.requestIncidentRelease(restricted, incident.incidentId().toString(), "Investigation closed");
         UUID request = quarantine.pendingReleaseRequests(as("ada", ADMIN)).getFirst().requestId();
         assertEquals(N - 1, quarantine.pendingReleaseRequests(as("ada", ADMIN)).getFirst().documentCount());
-        quarantine.decide(as("ada", ADMIN), request.toString(), true);
+        quarantine.decide(as("ada", ADMIN), request.toString(), true, null);
         while (quarantine.release(5) > 0) { /* the background release, to the end */ }
         assertTrue(repository.quarantined(T, ids).isEmpty());
         assertEquals("RELEASED", jdbc.queryForObject("select status from quarantine_incidents where incident_id=:id",

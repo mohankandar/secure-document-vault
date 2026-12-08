@@ -54,14 +54,23 @@ class ApprovalLinkControllerTest {
     }
 
     private String approveToken(String forUser) {
+        return linkToken(forUser, 0);
+    }
+
+    /** Task 0114b: the message's second action is Decline. */
+    private String declineToken(String forUser) {
+        return linkToken(forUser, 1);
+    }
+
+    private String linkToken(String forUser, int action) {
         var r = new com.sdv.platform.application.port.AccessRequestRepository.AccessRequest(UUID.randomUUID(), NotificationKit.ENTITY,
                 AccessRequestKind.PRINT, UUID.randomUUID(), null, null, null, "why", "rs-1", "Rae", Instant.now(), AccessRequestStatus.PENDING,
                 null, null, null, Instant.now().plusSeconds(86400), null);
         links.links.offer(r);
         links.notifier.tick(links.kit.clock.instant());
         OutgoingMessage m = links.kit.email.sent().stream().filter(x -> x.recipients().iterator().next().userId().equals(forUser)).findFirst().orElseThrow();
-        ActionLink approve = m.message().actions().getFirst();
-        String path = approve.url().getPath();
+        ActionLink link = m.message().actions().get(action);
+        String path = link.url().getPath();
         return path.substring(path.lastIndexOf('/') + 1);
     }
 
@@ -86,7 +95,7 @@ class ApprovalLinkControllerTest {
         assertEquals("READY", v.state());
         assertEquals("APPROVE", v.action());
         assertEquals(veroRequest, v.request().requestId());
-        verify(requests, never()).decide(any(), any(), any(), any(), any(), any());
+        verify(requests, never()).decide(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -94,10 +103,23 @@ class ApprovalLinkControllerTest {
         String token = approveToken("ba-1");
         signedIn("ba-1", NotificationKit.ENTITY);
         waiting();
-        when(requests.decide(any(), any(), any(), any(), any(), any())).thenReturn(new AccessRequestService.DecisionView(veroRequest, AccessRequestStatus.APPROVED, null));
+        when(requests.decide(any(), any(), any(), any(), any(), any(), any())).thenReturn(new AccessRequestService.DecisionView(veroRequest, AccessRequestStatus.APPROVED, null));
         var v = page.decide(new ApprovalLinkController.LinkRequest(token)).getBody();
         assertEquals("DECIDED", v.state());
-        verify(requests).decide(NotificationKit.ENTITY, "ba-1", "Bea Admin", veroRequest.toString(), AccessRequestService.Decision.APPROVE, null);
+        verify(requests).decide(NotificationKit.ENTITY, "ba-1", "Bea Admin", veroRequest.toString(), AccessRequestService.Decision.APPROVE, null, null);
+    }
+
+    /** Task 0114b: confirming a Decline link passes its reason to Vero's decision (which checks it); Approve never. */
+    @Test
+    void aDeclineLinkCarriesItsReason() {
+        String token = declineToken("ba-1");
+        signedIn("ba-1", NotificationKit.ENTITY);
+        waiting();
+        when(requests.decide(any(), any(), any(), any(), any(), any(), any())).thenReturn(new AccessRequestService.DecisionView(veroRequest, AccessRequestStatus.DECLINED, null));
+        var v = page.decide(new ApprovalLinkController.LinkRequest(token, "Court date moved")).getBody();
+        assertEquals("DECIDED", v.state());
+        verify(requests).decide(NotificationKit.ENTITY, "ba-1", "Bea Admin", veroRequest.toString(), AccessRequestService.Decision.DECLINE,
+                "Court date moved", null);
     }
 
     @Test
@@ -107,7 +129,7 @@ class ApprovalLinkControllerTest {
         when(requests.pending(any(), any(), any(), any())).thenReturn(new AccessRequestService.PendingList(List.of(), 0, 7, 24));
         var v = page.decide(new ApprovalLinkController.LinkRequest(token)).getBody();
         assertEquals("ALREADY_DECIDED", v.state());
-        verify(requests, never()).decide(any(), any(), any(), any(), any(), any());
+        verify(requests, never()).decide(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -141,7 +163,7 @@ class ApprovalLinkControllerTest {
             assertEquals(null, v.decidedByName());
         }
         verify(requests, never()).pending(any(), any(), any(), any());
-        verify(requests, never()).decide(any(), any(), any(), any(), any(), any());
+        verify(requests, never()).decide(any(), any(), any(), any(), any(), any(), any());
         var entries = org.mockito.ArgumentCaptor.forClass(ApprovalAudit.Entry.class);
         verify(audit, org.mockito.Mockito.times(2)).record(entries.capture());
         for (var e : entries.getAllValues()) {

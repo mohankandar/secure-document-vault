@@ -16,7 +16,7 @@ export const DECLINE_REASON_MAX = 500
  * The help line under the decline reason. Today's server takes no decline reason and stores none (open question Q-11),
  * so it never promises that the requester is told why.
  */
-export const DECLINE_HELP = 'Say why, in a sentence.'
+export const DECLINE_HELP = 'The requester sees your reason.'
 /**
  * The end of the "Needs you" line. Nobody is told when a request expires (the server only audits it; APPROVALS-MAP
  * open point at SensitiveAccessGrantStore.java:105), so it never says "and the requester is told".

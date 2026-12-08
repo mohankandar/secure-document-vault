@@ -151,7 +151,7 @@ class AccessRequestPostgresTest {
         UUID print = ask(T1, "rs-1", H, "PRINT");
         assertEquals("SDV-APR-004", code(() -> ask(T1, "rs-1", H, "PRINT")), "the partial unique index");
         assertEquals("SDV-SEN-009", code(() -> actions.recordPrint(T1, H, Clearance.ALL, "rs-1", "c")));
-        approvals.decide(T1, "ba-1", "Bea Admin", print.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T1, "ba-1", "Bea Admin", print.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         assertEquals("APPROVED", status(print));
         assertEquals("SDV-SEN-009", code(() -> actions.recordPrint(T1, H, Clearance.ALL, "rs-2", "c")), "another person");
         assertEquals("SDV-SEN-009", code(() -> guard.requirePrintOrDownload(intake.findDocumentByIdForTenant(T1, H).orElseThrow(),
@@ -183,7 +183,7 @@ class AccessRequestPostgresTest {
 
         // Task 0110b: the approving Business Admin ends an unused grant early; the row passes the table's checks.
         UUID download = ask(T1, "rs-1", H, "DOWNLOAD");
-        approvals.decide(T1, "ba-1", "Bea Admin", download.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T1, "ba-1", "Bea Admin", download.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         assertEquals("SDV-APR-018", code(() -> grants.endEarly(T1, download.toString(), "ba-2", "c")), "another admin");
         assertEquals("SDV-APR-018", code(() -> grants.endEarly(T2, download.toString(), "ba-1", "c")), "another tenant");
         grants.endEarly(T1, download.toString(), "ba-1", "end-early");
@@ -198,18 +198,23 @@ class AccessRequestPostgresTest {
         // own requester, so rows other methods leave in this tenant don't count).
         String counted = "rs-0114-" + UUID.randomUUID();
         UUID declined = ask(T1, counted, H, "DOWNLOAD");
-        approvals.decide(T1, "ba-1", "Bea Admin", declined.toString(), AccessRequestService.Decision.DECLINE, "c");
+        approvals.decide(T1, "ba-1", "Bea Admin", declined.toString(), AccessRequestService.Decision.DECLINE, "Not needed now", "c");
         UUID stillWaiting = ask(T1, counted, H2, "PRINT");
         assertEquals(java.util.Set.of(new com.sdv.platform.application.port.AccessRequestRepository.RequesterCount(counted, AccessRequestStatus.DECLINED, 1),
                 new com.sdv.platform.application.port.AccessRequestRepository.RequesterCount(counted, AccessRequestStatus.PENDING, 1)),
                 java.util.Set.copyOf(requests.countByRequesterSince(T1, List.of(counted, "rs-nobody-0114"), Instant.EPOCH)));
         assertEquals(List.of(), requests.countByRequesterSince(T2, List.of(counted), Instant.EPOCH), "another tenant");
         assertEquals(List.of(), requests.countByRequesterSince(T1, List.of(counted), clock.instant().plus(Duration.ofDays(1))), "since");
-        approvals.decide(T1, "ba-1", "Bea Admin", stillWaiting.toString(), AccessRequestService.Decision.DECLINE, "c");
+        approvals.decide(T1, "ba-1", "Bea Admin", stillWaiting.toString(), AccessRequestService.Decision.DECLINE, "Not needed now", "c");
+        // Task 0114b (changeset 056): the decline's reason is kept, and the table refuses one on any other decision.
+        assertEquals(1, count("select count(*) from access_requests where request_id='" + declined + "' and decline_reason='Not needed now'"));
+        assertEquals(0, count("select count(*) from access_requests where request_id='" + print + "' and decline_reason is not null"));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> jdbc.getJdbcTemplate().update(
+                "update access_requests set decline_reason='A reason' where request_id='" + print + "'"), "ck_access_requests_decline_reason");
 
         // Two uses at the same moment: exactly one gets the grant.
         UUID race = ask(T1, "rs-1", H2, "PRINT");
-        approvals.decide(T1, "ba-1", null, race.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T1, "ba-1", null, race.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         ExecutorService pool = Executors.newFixedThreadPool(4);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Boolean>> tries = new ArrayList<>();
@@ -246,7 +251,7 @@ class AccessRequestPostgresTest {
                     try {
                         approvals.decide(T1, admin, null, decidedTwice.toString(),
                                 AccessRequestService.Decision.DECLINE, // declined, so no grant changes the counts below
-                                "corr-race-" + admin);
+                                "Not needed now", "corr-race-" + admin);
                         return "DECIDED";
                     } catch (RuntimeException ex) {
                         return ex instanceof CodedRefusal coded ? coded.errorCode().code() : ex.toString();
@@ -268,7 +273,7 @@ class AccessRequestPostgresTest {
 
         // An unused grant ends after 24 hours.
         UUID late = ask(T1, "rs-1", H, "DOWNLOAD");
-        approvals.decide(T1, "ba-1", null, late.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T1, "ba-1", null, late.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         clock.advance(Duration.ofHours(24));
         assertTrue(requests.findValidGrant(T1, H, "rs-1", AccessRequestKind.DOWNLOAD, clock.instant()).isEmpty());
         assertTrue(requests.useGrant(T1, H, "rs-1", AccessRequestKind.DOWNLOAD, clock.instant()).isEmpty());
@@ -302,12 +307,12 @@ class AccessRequestPostgresTest {
         assertEquals(1, approvals.pending(T1, "DOWNLOAD", null, "c").requestCount());
         assertEquals(2, approvals.pending(T1, null, "Rae Restricted", "c").requestCount());
         assertEquals("SDV-APR-007", code(() -> approvals.decide(T1, "ba-1", null, approvals.pending(T2, null, null, "c")
-                .groups().getFirst().requests().getFirst().requestId().toString(), AccessRequestService.Decision.APPROVE, "c")),
+                .groups().getFirst().requests().getFirst().requestId().toString(), AccessRequestService.Decision.APPROVE, null, "c")),
                 "another tenant's request is unknown");
 
         // ---- Nobody decides their own request: the service refuses, and so does the table.
         assertEquals("SDV-APR-006", code(() -> approvals.decide(T1, "rs-1", null, p1.toString(),
-                AccessRequestService.Decision.APPROVE, "c")));
+                AccessRequestService.Decision.APPROVE, null, "c")));
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> sql(
                 "update access_requests set status='APPROVED', decided_by=requested_by, decided_at=requested_at where request_id='" + p1 + "'"));
         assertEquals("PENDING", status(p1));
@@ -316,7 +321,7 @@ class AccessRequestPostgresTest {
         UUID lower = levels.requestLowerDocument(T1, "steward-1", null, new Clearance(true, false), C.toString(), "STANDARD",
                 "Mistake", "c").requestId();
         assertEquals("CONFIDENTIAL", one("select sensitivity_level from documents where document_id='" + C + "'"));
-        approvals.decide(T1, "ba-1", null, lower.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T1, "ba-1", null, lower.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         assertEquals("STANDARD", one("select sensitivity_level from documents where document_id='" + C + "'"));
 
         String ref = TestRecordRefs.ref(S1, SUB1);
@@ -328,10 +333,10 @@ class AccessRequestPostgresTest {
         var recordRow = approvals.pending(T1, "LOWER_RECORD_LEVEL", null, "c").groups().getFirst().requests().getFirst();
         assertEquals(CONTRACT, recordRow.primaryIdentifier(), "a whole-record request names the record");
         assertEquals(3, recordRow.documentCount());
-        assertEquals("SDV-APR-009", approvals.decideMany(T1, "ba-1", null, "APPROVE", List.of(lowerRecord.toString()), "c")
+        assertEquals("SDV-APR-009", approvals.decideMany(T1, "ba-1", null, "APPROVE", List.of(lowerRecord.toString()), null, "c")
                 .results().getFirst().code());
         clock.advance(Duration.ofMinutes(5)); // the lowering comes after the raise, so the history has an order
-        approvals.decide(T1, "ba-1", null, lowerRecord.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T1, "ba-1", null, lowerRecord.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         assertEquals(SensitivityLevel.STANDARD, recordLevels.lockByKey(T1, S1, key).orElseThrow().level());
         assertEquals("Closed", one("select reason from record_sensitivity_levels where tenant_id='" + T1 + "'"));
         // Task 0029 (0.4): the reasons are in the level-change history, never in the audit; each event names its row.

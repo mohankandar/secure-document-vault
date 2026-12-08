@@ -190,15 +190,24 @@ class QuarantinePostgresTest {
         quarantine.requestIncidentRelease(restricted, byFilter.incidentId().toString(), "Investigation closed");
         ReleaseRequest pending = repository.findPendingRequest(T1, byFilter.incidentId()).orElseThrow();
         assertThrows(DataIntegrityViolationException.class, () -> repository.decideRequest(T1, pending.requestId(), "APPROVED",
-                "rita", null, Instant.now()));
+                "rita", null, Instant.now(), null));
         assertEquals("SDV-QUA-010", assertThrows(CodedRefusal.Conflict.class,
-                () -> quarantine.decide(as(T1, "rita", ADMIN), pending.requestId().toString(), true)).errorCode().code());
+                () -> quarantine.decide(as(T1, "rita", ADMIN), pending.requestId().toString(), true, null)).errorCode().code());
         List<QuarantineService.ReleaseRequestView> forAdmin = quarantine.pendingReleaseRequests(as(T1, "ada", ADMIN));
         assertEquals(1, forAdmin.size());
         assertEquals(1, forAdmin.getFirst().highlyConfidential());
         assertEquals(1, forAdmin.getFirst().standard());
         assertTrue(quarantine.pendingReleaseRequests(as(T2, "ada2", ADMIN)).isEmpty(), "another entity sees nothing");
-        quarantine.decide(as(T1, "ada", ADMIN), pending.requestId().toString(), true);
+        // Task 0114b (changeset 056): a decline keeps its reason for the person who asked; then they ask again.
+        assertThrows(DataIntegrityViolationException.class, () -> repository.decideRequest(T1, pending.requestId(), "APPROVED",
+                "ada", null, Instant.now(), "A reason"), "ck_quarantine_release_requests_decline_reason");
+        quarantine.decide(as(T1, "ada", ADMIN), pending.requestId().toString(), false, "Legal is still reviewing");
+        assertEquals("Legal is still reviewing", repository.findLastDeclined(T1, byFilter.incidentId()).orElseThrow().declineReason());
+        assertEquals("Legal is still reviewing", quarantine.incident(restricted, byFilter.incidentId().toString()).declinedRelease().reason());
+        assertTrue(repository.findLastDeclined(T2, byFilter.incidentId()).isEmpty(), "another entity");
+        quarantine.requestIncidentRelease(restricted, byFilter.incidentId().toString(), "Investigation closed now");
+        ReleaseRequest again = repository.findPendingRequest(T1, byFilter.incidentId()).orElseThrow();
+        quarantine.decide(as(T1, "ada", ADMIN), again.requestId().toString(), true, null);
         assertFalse(repository.isQuarantined(T1, B));
         assertFalse(repository.isQuarantined(T1, C));
         assertTrue(repository.isQuarantined(T1, A), "A is in its own incident");

@@ -231,7 +231,7 @@ class QuarantineScalePostgresTest {
         List<QuarantineService.ReleaseRequestView> pending = screen("Approvals row (API)", SCREEN_MS, () -> quarantine.pendingReleaseRequests(admin));
         assertEquals(N, pending.getFirst().documentCount());
         assertEquals(highly, pending.getFirst().highlyConfidential());
-        once("approve (first batch)", () -> quarantine.decide(admin, pending.getFirst().requestId().toString(), true));
+        once("approve (first batch)", () -> quarantine.decide(admin, pending.getFirst().requestId().toString(), true, null));
         QuarantineService.IncidentView releasing = quarantine.incident(restricted, id);
         assertTrue(releasing.releasing());
         assertEquals(QuarantineService.BATCH_SIZE, releasing.releasedCount());

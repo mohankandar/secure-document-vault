@@ -83,7 +83,7 @@ param(
     [string]$Jar,
     # The first changeset the upgrade applies; the scratch database is built up to the one before it.
     # Task 0078: earlier ones are no longer offered: 048 replaces the record key and drops the field tables they check.
-    [ValidateSet('048', '049', '050', '051', '052', '053', '054', '055')]
+    [ValidateSet('048', '049', '050', '051', '052', '053', '054', '055', '056')]
     [string]$From = '052',
     # Task 0052: documents in QuarantineScalePostgresTest's one incident (250,000 as in CI; 1,000,000 for the local run).
     [ValidateRange(1000, 5000000)]
@@ -115,7 +115,7 @@ $db = 'sdv_schema_test'
 $owner = 'sdv_schema_owner'
 $hostUrl = 'jdbc:postgresql://localhost:5433/' + $db
 # In order. The upgrade applies every changeset from -From on.
-$checked = @('022-retention-policy-creator-name', '023-document-sensitivity-level', '024-record-sensitivity-levels', '025-role-separation', '026-legal-holds', '027-access-requests', '028-sensitivity-level-changes', '029-document-duplicate-receipts', '030-tenant-time-zone', '031-intake-report-indexes', '032-steward-notices', '033-unidentified-intake-attempts', '034-unidentified-intake-attempt-counts', '035-drop-old-identity', '036-quarantine', '037-sealed-audit', '038-quarantine-filter-blocking', '039-quarantine-scale', '040-report-storage', '041-report-activity', '042-restrictions-indexes', '043-held-redaction', '044-hold-release', '045-usage-export-anchor', '046-usage-named-seats', '047-document-object-version', '048-records', '049-notifications', '050-approval-links', '051-role-holders', '052-first-start-attempts', '053-redaction-history', '054-usage-active-seats', '055-it-look-support-sessions')
+$checked = @('022-retention-policy-creator-name', '023-document-sensitivity-level', '024-record-sensitivity-levels', '025-role-separation', '026-legal-holds', '027-access-requests', '028-sensitivity-level-changes', '029-document-duplicate-receipts', '030-tenant-time-zone', '031-intake-report-indexes', '032-steward-notices', '033-unidentified-intake-attempts', '034-unidentified-intake-attempt-counts', '035-drop-old-identity', '036-quarantine', '037-sealed-audit', '038-quarantine-filter-blocking', '039-quarantine-scale', '040-report-storage', '041-report-activity', '042-restrictions-indexes', '043-held-redaction', '044-hold-release', '045-usage-export-anchor', '046-usage-named-seats', '047-document-object-version', '048-records', '049-notifications', '050-approval-links', '051-role-holders', '052-first-start-attempts', '053-redaction-history', '054-usage-active-seats', '055-it-look-support-sessions', '056-decline-reasons')
 $start = [array]::IndexOf(($checked | ForEach-Object { $_.Substring(0, 3) }), $From)
 $newChangesets = @($checked[$start..($checked.Count - 1)])
 $newChangeset = $newChangesets[0]
@@ -203,6 +203,8 @@ $has053 = $newChangesets -contains '053-redaction-history'
 $has054 = $newChangesets -contains '054-usage-active-seats'
 # Task 0110b: 055 adds it_look_grants ("Let IT look") and support_sessions (IT lets Platform Operations in).
 $has055 = $newChangesets -contains '055-it-look-support-sessions'
+# Task 0114b: 056 adds decline_reason to access_requests and quarantine_release_requests (nullable, only on a decline).
+$has056 = $newChangesets -contains '056-decline-reasons'
 $hasRecordsSql = "select count(*) from information_schema.tables where table_name='records';"
 $oldFieldTablesSql = "select count(*) from information_schema.tables where table_name in ('metadata_field_definitions', 'business_metadata_values', 'metadata_field_display_order', 'record_title_fields');"
 $submissionsOldColumnsSql = "select count(*) || ':' || md5(string_agg((to_jsonb(x) - 'record_id')::text, '|' order by x.submission_id)) from submissions x;"
@@ -600,6 +602,7 @@ insert into unidentified_intake_attempts(attempt_id, tenant_id, occurred_at, cal
     if ($has052) { Assert-That ($upgradeText.Contains('create table first_start_attempts')) 'the reviewable SQL lacks 052' }
     if ($has054) { Assert-That ($upgradeText.Contains('create table usage_active_seats')) 'the reviewable SQL lacks 054' }
     if ($has055) { Assert-That ($upgradeText.Contains('create table it_look_grants') -and $upgradeText.Contains('create table support_sessions')) 'the reviewable SQL lacks 055' }
+    if ($has056) { Assert-That ($upgradeText.Contains('alter table access_requests add column decline_reason') -and $upgradeText.Contains('alter table quarantine_release_requests add column decline_reason')) 'the reviewable SQL lacks 056' }
     if ($has053) { Assert-That ($upgradeText.Contains('create table document_redaction_history') -and $upgradeText.Contains('add column retention_previous_status')) 'the reviewable SQL lacks 053' }
     if ($has049) { Assert-That ($upgradeText.Contains('create table notification_recipients') -and $upgradeText.Contains('drop column time_zone') -and $upgradeText.Contains('notif_schema_version')) 'the reviewable SQL lacks 049 or the notifications run' }
     if ($has048) { Assert-That ($upgradeText.Contains('create table records') -and $upgradeText.Contains('drop table business_metadata_values')) 'the reviewable SQL lacks records' }
@@ -1054,6 +1057,15 @@ rollback;
         Write-Step '4zg. After 055: Let IT look and support sessions' $w.Elapsed.TotalSeconds 'tables and indexes there, empty (rows: GrantsPostgresTest)'
         $w = [System.Diagnostics.Stopwatch]::StartNew()
     }
+    if ($has056) {
+        foreach ($t in @('access_requests', 'quarantine_release_requests')) {
+            Assert-That ((Get-Value "select count(*) from information_schema.columns where table_name = '$t' and column_name = 'decline_reason' and is_nullable = 'YES';") -eq '1') "$t.decline_reason should be there, nullable (task 0114b)"
+            Assert-That ((Get-Value "select count(*) from $t where decline_reason is not null;") -eq '0') "declines before 056 keep no reason in $t"
+            Assert-That ((Get-Value "select count(*) from pg_constraint where conname = 'ck_${t}_decline_reason';") -eq '1') "ck_${t}_decline_reason should be there"
+        }
+        Write-Step '4zh. After 056: decline reasons' $w.Elapsed.TotalSeconds 'two nullable columns and their checks there; no existing row has a reason (rows: AccessRequestPostgresTest, QuarantinePostgresTest)'
+        $w = [System.Diagnostics.Stopwatch]::StartNew()
+    }
     if ($has053) {
         Assert-That ((Get-Value "select count(*) from information_schema.tables where table_name = 'document_redaction_history';") -eq '1') 'document_redaction_history should be there (task 0107)'
         Assert-That ((Get-Value 'select count(*) from document_redaction_history;') -eq '0') 'no redaction history before the upgrade (the pending rows of earlier redactions are not history)'
@@ -1197,7 +1209,7 @@ rollback;
         Write-Step '4r. After 040: Storage and retention report counts' $w.Elapsed.TotalSeconds 'table there and empty; checks refuse a negative time, counts not an object, an unknown entity'
         $w = [System.Diagnostics.Stopwatch]::StartNew()
     }
-    if ($has027 -or $has028 -or $has029 -or $has030 -or $has031 -or $has032 -or $has033 -or $has034 -or $has035 -or $has036 -or $has037 -or $has038 -or $has039 -or $has040 -or $has041 -or $has042 -or $has043 -or $has044 -or $has045 -or $has046 -or $has047 -or $has048 -or $has049 -or $has050 -or $has051 -or $has052 -or $has053 -or $has054 -or $has055) {
+    if ($has027 -or $has028 -or $has029 -or $has030 -or $has031 -or $has032 -or $has033 -or $has034 -or $has035 -or $has036 -or $has037 -or $has038 -or $has039 -or $has040 -or $has041 -or $has042 -or $has043 -or $has044 -or $has045 -or $has046 -or $has047 -or $has048 -or $has049 -or $has050 -or $has051 -or $has052 -or $has053 -or $has054 -or $has055 -or $has056) {
 
         # The application's own repositories and services against this database: holds and the retention cleanup
         # (LegalHoldPostgresTest), requests, grants, expiry and the table's checks (AccessRequestPostgresTest), exact

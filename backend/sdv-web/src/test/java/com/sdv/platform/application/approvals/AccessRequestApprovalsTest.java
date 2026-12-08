@@ -46,7 +46,7 @@ class AccessRequestApprovalsTest {
     }
 
     private AccessRequestService.DecisionView approve(String admin, UUID request) {
-        return w.approvals.decide(TENANT, admin, "Bea Admin", request.toString(), Decision.APPROVE, "c");
+        return w.approvals.decide(TENANT, admin, "Bea Admin", request.toString(), Decision.APPROVE, null, "c");
     }
 
     private void print(String actor, UUID document) {
@@ -196,14 +196,14 @@ class AccessRequestApprovalsTest {
         // The service rule holds whatever the roles: the requester's subject can never decide the request.
         UUID request = ask(RS, H1, "PRINT");
         for (Decision decision : Decision.values()) {
-            assertEquals("SDV-APR-006", code(() -> w.approvals.decide(TENANT, RS, null, request.toString(), decision, "c")));
+            assertEquals("SDV-APR-006", code(() -> w.approvals.decide(TENANT, RS, null, request.toString(), decision, "Not needed now", "c")));
         }
         assertEquals(AccessRequestStatus.PENDING, w.requests.get(request).status());
         List<AuditEvent> refused = w.events(AccessRequestService.DECISION_REFUSED_ACTION);
         assertEquals(2, refused.size());
         assertTrue(refused.stream().allMatch(e -> e.outcome() == AuditOutcome.DENIED && e.actorId().equals(RS)
                 && e.safeDetailsJson().contains("SDV-APR-006")));
-        var bulk = w.approvals.decideMany(TENANT, RS, null, "APPROVE", List.of(request.toString()), "c");
+        var bulk = w.approvals.decideMany(TENANT, RS, null, "APPROVE", List.of(request.toString()), null, "c");
         assertEquals("SDV-APR-006", bulk.results().getFirst().code(), "nor in bulk");
         assertEquals(AccessRequestStatus.APPROVED, approve(ADMIN, request).status(), "another person may");
         assertEquals("SDV-APR-008", code(() -> approve(ADMIN_2, request)), "decided once");
@@ -235,11 +235,11 @@ class AccessRequestApprovalsTest {
         for (var entry : own.entrySet()) {
             for (Decision decision : Decision.values()) {
                 assertEquals("SDV-APR-006", code(() -> w.approvals.decide(TENANT, entry.getKey(), null,
-                        entry.getValue().toString(), decision, "c")), entry.getKey() + " " + decision);
+                        entry.getValue().toString(), decision, "Not needed now", "c")), entry.getKey() + " " + decision);
                 refusals++;
             }
             assertEquals("SDV-APR-006", w.approvals.decideMany(TENANT, entry.getKey(), null, "DECLINE",
-                    List.of(entry.getValue().toString()), "c").results().getFirst().code(), entry.getKey() + " in bulk");
+                    List.of(entry.getValue().toString()), "Not needed now", "c").results().getFirst().code(), entry.getKey() + " in bulk");
             assertEquals(AccessRequestStatus.PENDING, w.requests.get(entry.getValue()).status(), entry.getKey());
         }
         List<AuditEvent> refused = w.events(AccessRequestService.DECISION_REFUSED_ACTION);
@@ -259,7 +259,7 @@ class AccessRequestApprovalsTest {
         UUID request = ask(RS, H1, "PRINT");
         w.requests.decideMeanwhile(request, AccessRequestStatus.APPROVED, ADMIN_2);
         Throwable thrown = assertThrows(CodedRefusal.Conflict.class,
-                () -> w.approvals.decide(TENANT, ADMIN, "Bea Admin", request.toString(), Decision.DECLINE, "corr-race"));
+                () -> w.approvals.decide(TENANT, ADMIN, "Bea Admin", request.toString(), Decision.DECLINE, "Not needed now", "corr-race"));
         assertEquals("SDV-APR-008", ((CodedRefusal) thrown).errorCode().code());
         assertEquals("Someone else already decided this request.", thrown.getMessage());
         assertEquals(AccessRequestStatus.APPROVED, w.requests.get(request).status(), "the first decision stands");
@@ -275,7 +275,7 @@ class AccessRequestApprovalsTest {
         UUID other = ask(RS, H2, "PRINT");
         UUID raced = ask(RS, H2, "DOWNLOAD");
         w.requests.decideMeanwhile(raced, AccessRequestStatus.DECLINED, ADMIN_2);
-        var bulk = w.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", List.of(raced.toString(), other.toString()), "c");
+        var bulk = w.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", List.of(raced.toString(), other.toString()), null, "c");
         assertEquals("SDV-APR-008", bulk.results().get(0).code());
         assertEquals("REFUSED", bulk.results().get(0).outcome());
         assertEquals("APPROVED", bulk.results().get(1).outcome());
@@ -294,7 +294,7 @@ class AccessRequestApprovalsTest {
                 "Closed", "c").requestId();
 
         var result = w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "APPROVE",
-                List.of(p1.toString(), p2.toString(), lower.toString(), record.toString(), "nope", p1.toString()), "c");
+                List.of(p1.toString(), p2.toString(), lower.toString(), record.toString(), "nope", p1.toString()), null, "c");
         assertEquals(3, result.decided());
         assertEquals(2, result.notDecided());
         assertEquals(5, result.results().size(), "a repeated reference is decided once");
@@ -311,16 +311,16 @@ class AccessRequestApprovalsTest {
                 "the whole-record refusal is audited; \"nope\" names no request, so there is nothing to audit it against");
 
         // Declining in bulk follows the same rule; on its own the record request is decided.
-        assertEquals("SDV-APR-009", w.approvals.decideMany(TENANT, ADMIN, null, "DECLINE", List.of(record.toString()), "c")
+        assertEquals("SDV-APR-009", w.approvals.decideMany(TENANT, ADMIN, null, "DECLINE", List.of(record.toString()), "Not needed now", "c")
                 .results().getFirst().code());
         assertEquals(AccessRequestStatus.APPROVED, approve(ADMIN, record).status());
         assertEquals(SensitivityLevel.STANDARD, w.recordLevels.level(SOURCE, recordId(CONTRACT_B)).orElseThrow());
 
-        assertEquals("SDV-APR-010", code(() -> w.approvals.decideMany(TENANT, ADMIN, null, "approve", List.of(p1.toString()), "c")));
-        assertEquals("SDV-APR-010", code(() -> w.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", List.of(), "c")));
+        assertEquals("SDV-APR-010", code(() -> w.approvals.decideMany(TENANT, ADMIN, null, "approve", List.of(p1.toString()), "Not needed now", "c")));
+        assertEquals("SDV-APR-010", code(() -> w.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", List.of(), null, "c")));
         List<String> many = new ArrayList<>();
         for (int i = 0; i < 101; i++) many.add(UUID.randomUUID().toString());
-        assertEquals("SDV-APR-010", code(() -> w.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", many, "c")));
+        assertEquals("SDV-APR-010", code(() -> w.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", many, null, "c")));
     }
 
     // ------------------------------------------------------------------------------ expiry

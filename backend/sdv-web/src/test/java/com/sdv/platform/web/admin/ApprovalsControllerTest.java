@@ -160,15 +160,24 @@ class ApprovalsControllerTest {
     void allowedRolesReachTheServicesAndCodesPassThrough() throws Exception {
         signIn(SdvRole.BUSINESS_ADMIN);
         when(requests.decide(eq(TENANT), eq("person-business_admin"), eq("Pat Person"), eq(REQUEST.toString()),
-                eq(AccessRequestService.Decision.APPROVE), any()))
+                eq(AccessRequestService.Decision.APPROVE), any(), any()))
                 .thenThrow(new CodedRefusal.Forbidden(SdvErrorCode.APR_006, "You can't approve or decline your own request."));
         mvc.perform(post("/api/v1/admin/access-requests/" + REQUEST + "/approve")).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("SDV-APR-006"));
-        when(requests.decide(any(), any(), any(), eq(REQUEST.toString()), eq(AccessRequestService.Decision.DECLINE), any()))
+        when(requests.decide(any(), any(), any(), eq(REQUEST.toString()), eq(AccessRequestService.Decision.DECLINE), any(), any()))
                 .thenReturn(new AccessRequestService.DecisionView(REQUEST, AccessRequestStatus.DECLINED, null));
         mvc.perform(post("/api/v1/admin/access-requests/" + REQUEST + "/decline")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DECLINED"));
-        when(requests.decideMany(any(), any(), any(), eq("APPROVE"), eq(List.of(REQUEST.toString())), any()))
+        // Task 0114b: the decline's reason reaches the service (which checks it), single and bulk.
+        mvc.perform(post("/api/v1/admin/access-requests/" + REQUEST + "/decline").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Court date moved\"}")).andExpect(status().isOk());
+        verify(requests).decide(any(), any(), any(), eq(REQUEST.toString()), eq(AccessRequestService.Decision.DECLINE),
+                eq("Court date moved"), any());
+        mvc.perform(post("/api/v1/admin/access-requests/decisions").contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsString(Map.of("decision", "DECLINE", "requestIds", List.of(REQUEST.toString()),
+                        "reason", "Not for this case"))));
+        verify(requests).decideMany(any(), any(), any(), eq("DECLINE"), eq(List.of(REQUEST.toString())), eq("Not for this case"), any());
+        when(requests.decideMany(any(), any(), any(), eq("APPROVE"), eq(List.of(REQUEST.toString())), any(), any()))
                 .thenReturn(new AccessRequestService.BulkResult(List.of(new AccessRequestService.BulkItem(REQUEST.toString(),
                         "REFUSED", "SDV-APR-009", "A request for a whole record is decided on its own, not with others.")), 0, 1));
         mvc.perform(post("/api/v1/admin/access-requests/decisions").contentType(MediaType.APPLICATION_JSON)

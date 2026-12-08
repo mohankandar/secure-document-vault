@@ -349,16 +349,16 @@ class QuarantineServiceTest {
         assertFalse(view.toString().contains("Suspected leak"));
 
         // Nobody decides their own request (a Steward who is also asked can't approve their own).
-        refused("SDV-QUA-010", () -> service.decide(as("steward", ADMIN), view.requestId().toString(), true));
+        refused("SDV-QUA-010", () -> service.decide(as("steward", ADMIN), view.requestId().toString(), true, null));
 
-        QuarantineService.ReleaseRequestView approved = service.decide(as("admin", ADMIN), view.requestId().toString(), true);
+        QuarantineService.ReleaseRequestView approved = service.decide(as("admin", ADMIN), view.requestId().toString(), true, null);
         assertEquals("APPROVED", approved.status());
         assertFalse(store.isQuarantined(TENANT, STD));
         assertFalse(store.isQuarantined(TENANT, CONF));
         assertEquals("RELEASED", store.incidents.get(incident.incidentId()).status());
         assertTrue(store.quarantines.values().stream().allMatch(r -> view.requestId().equals(r.requestId)),
                 "each release names the request that approved it");
-        refused("SDV-QUA-010", () -> service.decide(as("admin2", ADMIN), view.requestId().toString(), false));
+        refused("SDV-QUA-010", () -> service.decide(as("admin2", ADMIN), view.requestId().toString(), false, "Not needed now"));
         assertEquals(1, count(QuarantineService.RELEASE_APPROVED_ACTION));
         assertEquals(2, count(QuarantineService.RELEASED_ACTION));
     }
@@ -394,8 +394,36 @@ class QuarantineServiceTest {
         refused("SDV-QUA-010", () -> service.releaseDocuments(new QuarantineService.Actor(OTHER_TENANT, "admin", null, ADMIN, "c"), id, null));
         refused("SDV-QUA-007", () -> service.releaseDocuments(as("admin", ADMIN), "not-an-id", null));
         String request = service.pendingReleasePage(as("admin", ADMIN), null).items().getFirst().requestId().toString();
-        service.decide(as("admin", ADMIN), request, false);
+        service.decide(as("admin", ADMIN), request, false, "Not needed now");
         refused("SDV-QUA-010", () -> service.releaseDocuments(as("admin", ADMIN), id, null)); // not after it was decided
+    }
+
+    /**
+     * Task 0114b (Q-11): declining a whole-incident release needs a reason (3 to 500, else SDV-QUA-004); the person who
+     * asked sees who declined it, when and why in the incident, nobody else does; the audit says only that one was given.
+     */
+    @Test
+    void aDeclinedReleaseShowsItsReasonToThePersonWhoAskedOnly() {
+        QuarantineService.IncidentView incident = service.quarantineDocument(as("steward", STEWARD), STD.toString(), null, "Leak", "Suspected leak");
+        String id = incident.incidentId().toString();
+        service.requestIncidentRelease(as("steward", STEWARD), id, "Investigation closed");
+        String request = service.pendingReleasePage(as("admin", ADMIN), null).items().getFirst().requestId().toString();
+        refused("SDV-QUA-004", () -> service.decide(as("admin", ADMIN), request, false, null));
+        refused("SDV-QUA-004", () -> service.decide(as("admin", ADMIN), request, false, "no"));
+        assertNotNull(service.incident(as("steward", STEWARD), id).pendingRequestId(), "still waiting after a refusal");
+
+        service.decide(as("admin", ADMIN), request, false, " The legal team is still reviewing ");
+        QuarantineService.DeclinedReleaseView seen = service.incident(as("steward", STEWARD), id).declinedRelease();
+        assertEquals("The legal team is still reviewing", seen.reason());
+        assertEquals("admin Person", seen.declinedByName());
+        assertNotNull(seen.declinedAt());
+        assertNull(service.incident(as("steward2", STEWARD), id).declinedRelease(), "only the person who asked");
+        assertTrue(events.stream().filter(e -> e.action().equals(QuarantineService.RELEASE_DECLINED_ACTION))
+                .allMatch(e -> e.safeDetailsJson().contains("\"declineReasonGiven\":true")));
+        assertTrue(events.stream().noneMatch(e -> e.safeDetailsJson().contains("legal team")), "never the text");
+
+        service.requestIncidentRelease(as("steward", STEWARD), id, "Asking again now");
+        assertNull(service.incident(as("steward", STEWARD), id).declinedRelease(), "not while a new request waits");
     }
 
     @Test
@@ -410,7 +438,7 @@ class QuarantineServiceTest {
         QuarantineService.IncidentView incident = service.quarantineDocument(as("steward", STEWARD), STD.toString(), null, "Leak", "Suspected leak");
         service.requestIncidentRelease(as("steward", STEWARD), incident.incidentId().toString(), "Investigation closed");
         UUID first = service.pendingReleaseRequests(as("admin", ADMIN)).getFirst().requestId();
-        assertEquals("DECLINED", service.decide(as("admin", ADMIN), first.toString(), false).status());
+        assertEquals("DECLINED", service.decide(as("admin", ADMIN), first.toString(), false, "Not needed now").status());
         assertTrue(store.isQuarantined(TENANT, STD));
         assertEquals(1, count(QuarantineService.RELEASE_DECLINED_ACTION));
 
@@ -419,9 +447,9 @@ class QuarantineServiceTest {
         clock.now = NOW.plus(Duration.ofDays(7)).plusSeconds(1);
         assertTrue(service.pendingReleaseRequests(as("admin", ADMIN)).isEmpty(), "expired after 7 days");
         assertEquals(1, count(QuarantineService.RELEASE_EXPIRED_ACTION));
-        refused("SDV-QUA-010", () -> service.decide(as("admin", ADMIN), second.toString(), true));
+        refused("SDV-QUA-010", () -> service.decide(as("admin", ADMIN), second.toString(), true, null));
         assertTrue(store.isQuarantined(TENANT, STD));
-        refused("SDV-QUA-010", () -> service.decide(as("admin", ADMIN), UUID.randomUUID().toString(), true));
+        refused("SDV-QUA-010", () -> service.decide(as("admin", ADMIN), UUID.randomUUID().toString(), true, null));
     }
 
     @Test
@@ -583,7 +611,7 @@ class QuarantineServiceTest {
         service.requestIncidentRelease(restricted, incident.toString(), "Investigation closed");
         UUID request = service.pendingReleaseRequests(as("admin", ADMIN)).getFirst().requestId();
         assertEquals(expected - 2, service.pendingReleaseRequests(as("admin", ADMIN)).getFirst().documentCount());
-        service.decide(as("admin", ADMIN), request.toString(), true);
+        service.decide(as("admin", ADMIN), request.toString(), true, null);
         // Task 0052: the first batch at once, the rest in the background; the filter blocks until the end.
         QuarantineService.IncidentView releasing = service.incident(restricted, incident.toString());
         assertTrue(releasing.releasing());

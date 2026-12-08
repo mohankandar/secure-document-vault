@@ -4,7 +4,7 @@ Checked against `c9ce280`.
 
 Read this map before changing this area; update it in the same change.
 
-This map lists every table that Vero's own changesets create (`backend/sdv-web/src/main/resources/db/changelog`, master file `db.changelog-master.yaml`, changesets 000 to 055), as each table stands after changeset 055. Tables that platform-core creates (`idn_`, `lic_`, `fld_`, `erl_`, `notif_`) are out of scope; they are named only where a Vero changeset or a Vero query touches them.
+This map lists every table that Vero's own changesets create (`backend/sdv-web/src/main/resources/db/changelog`, master file `db.changelog-master.yaml`, changesets 000 to 056), as each table stands after changeset 056. Tables that platform-core creates (`idn_`, `lic_`, `fld_`, `erl_`, `notif_`) are out of scope; they are named only where a Vero changeset or a Vero query touches them.
 
 Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence`, WEB = `backend/sdv-web/src/main/java/com/sdv/platform/web`, CL = `backend/sdv-web/src/main/resources/db/changelog`.
 
@@ -83,11 +83,12 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 052 | `052-first-start-attempts.sql` | Creates `first_start_attempts` with append-only triggers. |
 | 054 | `054-usage-active-seats.sql` | Creates `usage_active_seats`. |
 | 055 | `055-it-look-support-sessions.sql` | Creates `it_look_grants` and `support_sessions` (task 0110b). |
+| 056 | `056-decline-reasons.sql` | Adds `decline_reason` to `access_requests` and `quarantine_release_requests` (task 0114b). |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
 
-Live tables after 055: 42. Dropped along the way: 9 (listed at the end).
+Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
 
 ### `tenants`
 
@@ -398,7 +399,7 @@ Live tables after 055: 42. Dropped along the way: 9 (listed at the end).
 
 ### `access_requests`
 
-- **Changesets:** 027 creates it. 043 adds `REDACT_HELD`. 044 adds `hold_id` and `RELEASE_HOLD`. 048 replaces the record key with `record_id`. 050 adds `link_request_id`.
+- **Changesets:** 027 creates it. 043 adds `REDACT_HELD`. 044 adds `hold_id` and `RELEASE_HOLD`. 048 replaces the record key with `record_id`. 050 adds `link_request_id`. 056 adds `decline_reason`.
 - **Purpose:** Requests that another person must approve:
   - a one-time print or download of a Highly Confidential document;
   - lowering a document's or a record's level;
@@ -419,6 +420,7 @@ Live tables after 055: 42. Dropped along the way: 9 (listed at the end).
   - `expires_at`.
   - `used_at`, only for `PRINT` and `DOWNLOAD`, only after approval.
   - `link_request_id`, the one-click approval link's request in platform-core notifications.
+  - `decline_reason`: the Business Admin's reason, 3 to 500 characters, trimmed, only on a `DECLINED` row (`ck_access_requests_decline_reason`); null for declines before 056. Shown to the requester; the audit records only that one was given.
 - **Indexes:** `idx_access_requests_pending`, `idx_access_requests_grants`, `idx_access_requests_requester`, `uq_access_requests_pending_document`, `uq_access_requests_pending_record`, `uq_access_requests_link_request`.
 - **Writes:** `PER/approvals/JdbcAccessRequestRepository`.
 - **Reads:** `JdbcAccessRequestRepository`, `JdbcHeldRedactionRepository`, `JdbcRestrictionsRepository`, `JdbcSensitivityReportRepository`.
@@ -530,7 +532,7 @@ Live tables after 055: 42. Dropped along the way: 9 (listed at the end).
 
 ### `quarantine_release_requests`
 
-- **Changesets:** 036.
+- **Changesets:** 036. 056 adds `decline_reason`.
 - **Purpose:** A Steward's or Restricted Steward's request to release a whole incident, which a Business Admin decides.
 - **Key columns:**
   - `request_id uuid` PK; FK (`tenant_id`, `incident_id`) to `quarantine_incidents`.
@@ -539,6 +541,7 @@ Live tables after 055: 42. Dropped along the way: 9 (listed at the end).
   - `status`: `PENDING`, `APPROVED`, `DECLINED` or `EXPIRED`.
   - `decided_by` and `decided_at`. Nobody may decide their own request.
   - `expires_at`.
+  - `decline_reason`: 3 to 500 characters, trimmed, only on a `DECLINED` row (`ck_quarantine_release_requests_decline_reason`); shown to the person who asked, in the incident.
 - **Indexes:** `uq_quarantine_release_requests_pending` (one pending request per incident), `idx_quarantine_release_requests_tenant`.
 - **Writes and reads:** `JdbcQuarantineRepository`.
 - **Retention/erase:** Never deleted.

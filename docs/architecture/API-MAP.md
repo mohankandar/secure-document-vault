@@ -235,7 +235,7 @@ All answers carry `no-store` and a strict content security policy.
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | POST | `/api/v1/business/documents/{documentId}/access-requests` | `REQUEST_SENSITIVE_ACCESS` (Restricted Steward); else `SDV-APR-001` | Asks to print or download a Highly Confidential document (`kind`, `reason`). 201. | `AccessRequestService.requestPrintOrDownload` | `ACCESS_REQUEST_CREATED` |
-| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-APR-015` | The person's own requests. | `AccessRequestService.mine` | none |
+| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-APR-015` | The person's own requests; task 0114b: a declined one carries its `declineReason`. | `AccessRequestService.mine` | none |
 
 ## IntakeNoticeController (`WEB/business`)
 
@@ -251,8 +251,8 @@ All answers carry `no-store` and a strict content security policy.
 | GET | `/api/v1/admin/access-requests?kind=&requester=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Requests waiting for a decision, grouped by record. Task 0114: each carries `requesterLast30Days` (`asked`, `approved`, `declined`, `expired`; counts only), and the list `grantHours` (how long an approved print or download may be used). | `AccessRequestService.pending` | none |
 | GET | `/api/v1/admin/access-requests/decided` | same | Recent decisions by every Business Admin (no reasons). | `AccessRequestService.decidedRecently` | none |
 | POST | `/api/v1/admin/access-requests/{requestId}/approve` | same | Approves one request (never one's own). | `AccessRequestService.decide` | `ACCESS_REQUEST_APPROVED`; per kind `DOCUMENT_SENSITIVITY_LOWERED`, `RECORD_SENSITIVITY_LOWERED`, `LEGAL_HOLD_RELEASED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
-| POST | `/api/v1/admin/access-requests/{requestId}/decline` | same | Declines one request. | `AccessRequestService.decide` | `ACCESS_REQUEST_DECLINED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
-| POST | `/api/v1/admin/access-requests/decisions` | same | Decides many at once (`decision`, `requestIds`). | `AccessRequestService.decideMany` | as above, per request |
+| POST | `/api/v1/admin/access-requests/{requestId}/decline` | same | Declines one request. Task 0114b: body `{reason}`, 3 to 500 characters (else `SDV-APR-002`), kept for the requester. | `AccessRequestService.decide` | `ACCESS_REQUEST_DECLINED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
+| POST | `/api/v1/admin/access-requests/decisions` | same | Decides many at once (`decision`, `requestIds`; task 0114b: `reason` for `DECLINE`, one for all, else `SDV-APR-002`). | `AccessRequestService.decideMany` | as above, per request |
 | POST | `/api/v1/admin/access-requests/{requestId}/end-grant` | same; only the Business Admin who approved it, while the print or download grant is approved, unused and valid (else `SDV-APR-018`) | Task 0110b: ends a grant early. | `SensitiveAccessGrantStore.endEarly` | `SENSITIVE_ACCESS_GRANT_ENDED` |
 
 ## ItLookController (`WEB/grants`)
@@ -287,7 +287,7 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). No s
 | GET | `/api/v1/admin/quarantine-releases?after=` | `APPROVE_SENSITIVE_ACCESS` (Business Admin); else `SDV-APR-005` | Whole-incident releases waiting for a decision, 50 a page: `{items, next, total}`; a bad `after` is `SDV-QUA-004`. | `QuarantineService.pendingReleasePage` | none |
 | GET | `/api/v1/admin/quarantine-releases/incidents/{incidentId}/documents?after=` | same; only while a release of the incident waits (else `SDV-QUA-010`) | Task 0114: the incident's documents for the decision panel, 50 a page: `{documents, hiddenCount, next}`; each document by primary identifier, level, received date, pages, in force; only levels the approver can open are listed, the rest counted. | `QuarantineService.releaseDocuments` | none (as the exposure report on screen) |
 | POST | `/api/v1/admin/quarantine-releases/{requestId}/approve` | same | Approves an incident release. | `QuarantineService.decide` | `QUARANTINE_RELEASE_APPROVED`, `DOCUMENT_QUARANTINE_RELEASED`, `QUARANTINE_INCIDENT_CLOSED` |
-| POST | `/api/v1/admin/quarantine-releases/{requestId}/decline` | same | Declines it. | `QuarantineService.decide` | `QUARANTINE_RELEASE_DECLINED` |
+| POST | `/api/v1/admin/quarantine-releases/{requestId}/decline` | same | Declines it. Task 0114b: body `{reason}`, 3 to 500 characters (else `SDV-QUA-004`), shown to the person who asked in the incident (`declinedRelease`). | `QuarantineService.decide` | `QUARANTINE_RELEASE_DECLINED` |
 
 ## QuarantineController (`WEB/quarantine`)
 
@@ -403,7 +403,7 @@ The link token travels in the body, never in the address. Approval links switche
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | POST | `/api/v1/approval-links/open` | Signed in; without `APPROVE_SENSITIVE_ACCESS` the answer is `REFUSED` (`NOT_AN_APPROVER`) | Shows what an Approve or Decline link is for (`READY`, `ALREADY_DECIDED`, `REFUSED`); decides nothing. | platform-core `Approvals.open`, `AccessRequestService.pending` | refused: `APPROVAL_LINK_USED` (DENIED, via `LinkAudit`) |
-| POST | `/api/v1/approval-links/decide` | same, and `APPROVE_SENSITIVE_ACCESS` again before deciding | The confirming click: Vero decides the request. | `AccessRequestService.decide` | as `POST /api/v1/admin/access-requests/{requestId}/approve` / `decline`; `APPROVAL_LINK_USED` |
+| POST | `/api/v1/approval-links/decide` | same, and `APPROVE_SENSITIVE_ACCESS` again before deciding | The confirming click: Vero decides the request. Task 0114b: a Decline link is confirmed with `{token, reason}` (3 to 500 characters, else `SDV-APR-002`). | `AccessRequestService.decide` | as `POST /api/v1/admin/access-requests/{requestId}/approve` / `decline`; `APPROVAL_LINK_USED` |
 
 ## SdvErrorController (`WEB/foundation`)
 
