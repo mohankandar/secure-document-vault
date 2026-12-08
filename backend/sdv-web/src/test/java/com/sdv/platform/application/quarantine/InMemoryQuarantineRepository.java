@@ -92,6 +92,26 @@ class InMemoryQuarantineRepository implements QuarantineRepository {
         return shown > 0;
     }
 
+    /** Task 0118: as the query, over the incidents {@link #visible} lets through. */
+    @Override public Summary summary(UUID tenantId, Visibility visibility, Instant releasedSince) {
+        long open = 0, requested = 0, released = 0, all = 0;
+        long[] at = new long[3];
+        for (Incident i : incidents.values()) {
+            if (!i.tenantId().equals(tenantId) || !visible(tenantId, i, visibility)) continue;
+            if (!i.open()) {
+                if (i.closedAt() != null && !i.closedAt().isBefore(releasedSince)) released++;
+                continue;
+            }
+            open++;
+            if (findPendingRequest(tenantId, i.incidentId()).isPresent()) requested++;
+            Counts c = counts(tenantId, List.of(i.incidentId())).getOrDefault(i.incidentId(), Counts.NONE);
+            Preparation p = preparations.get(i.incidentId());
+            all += p != null && p.preparedAt() == null ? Math.max(p.expectedCount(), c.inForce()) : c.inForce();
+            for (SensitivityLevel l : SensitivityLevel.values()) at[l.ordinal()] += c.inForceAtLevel(l);
+        }
+        return new Summary(open, requested, released, all, at[0], at[1], at[2]);
+    }
+
     @Override public void closeIncident(UUID tenantId, UUID incidentId, Instant closedAt) {
         Incident i = incidents.get(incidentId);
         if (i == null || !i.tenantId().equals(tenantId) || !i.open()) return;

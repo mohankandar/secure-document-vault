@@ -487,7 +487,8 @@ export type QuarantinedDocument = { quarantineId: string; documentId: string; pr
 /** hiddenCount: documents at levels this person can't open, counted and never shown. */
 export type QuarantineIncident = { incidentId: string; name: string; reason: string; scope: 'DOCUMENT' | 'FILTER'; status: 'OPEN' | 'RELEASED'; createdByName: string | null; createdAt: string; closedAt: string | null; documentsInForce: number; documentCount: number; hiddenCount: number; documents: QuarantinedDocument[]; pendingRequestId: string | null; pendingRequestedByName: string | null; pendingExpiresAt: string | null; preparing: boolean; preparedCount: number; expectedCount: number | null; /** task 0052: documents is one page of at most this many */ listLimit: number; releasing: boolean; releasedCount: number; /** task 0052: where the next page starts; null on the last page */ next: string | null;
   /** task 0071: every release of a single document, newest first (at most 200); only for who started the incident */ singleReleases: { releasedByName: string | null; releasedAt: string; primaryIdentifier: string | null }[] | null
-  /** Task 0114b: only for the person whose release request was declined, while nothing new waits. */ declinedRelease?: { declinedByName: string | null; declinedAt: string | null; reason: string | null } | null }
+  /** Task 0114b: only for the person whose release request was declined, while nothing new waits. */ declinedRelease?: { declinedByName: string | null; declinedAt: string | null; reason: string | null } | null
+  /** Task 0118 (0115b): this person's single releases of this incident in the last 24 hours, the count the 25-a-day limit (SDV-QUA-012) checks. */ singleReleasesToday?: number | null }
 /** The filter: received days (YYYY-MM-DD, whole UTC days, both needed), a sending system, field values (exact). */
 export type QuarantineFilter = { receivedFrom: string; receivedTo: string; sourceId?: string; fields?: Record<string, string> }
 /** Task 0051: no limit; the count alone. */
@@ -497,6 +498,9 @@ const quarantinePath = '/api/v1/quarantine'
 export type QuarantineIncidentPage = { items: QuarantineIncidentSummary[]; next: string | null }
 export const quarantineIncidents = (after?: string | null) => roleApi<QuarantineIncidentPage>(quarantinePath + '/incidents' + (after ? '?after=' + encodeURIComponent(after) : ''), 'steward')
 /** Task 0117: an incident takes another document only while open and not being released (else SDV-QUA-008). */
+/** Task 0118 (0115b, Q-13): the four tile counts, exact, counted on the server with the list's visibility rule; not audited. */
+export type QuarantineSummary = { documentsHeld: number; openIncidents: number; releaseRequested: number; releasedLast30Days: number }
+export const quarantineSummary = () => roleApi<QuarantineSummary>(quarantinePath + '/summary', 'steward')
 export const takesDocuments = (i: Pick<QuarantineIncidentSummary, 'status' | 'releasing'>) => i.status === 'OPEN' && !i.releasing
 /** Task 0108: the open incidents for "Into an open incident" (open ones come first: pages until a released one shows), at most 1,000; task 0117: not those being released. */
 export async function openQuarantineIncidents(): Promise<QuarantineIncidentSummary[]> {

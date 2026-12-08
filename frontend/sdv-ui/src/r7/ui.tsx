@@ -177,7 +177,7 @@ export type TileKind = 'blue' | 'green' | 'grey' | 'red' | 'orange'
 export function Tiles({ label, children }: { label: string; children: ReactNode }) {
   return <div className="v-tiles" role="group" aria-label={label}>{children}</div>
 }
-/** title (task 0115): a hover note, e.g. that the count covers only what is loaded ("50+"). */
+/** title (task 0115): a hover note, e.g. that the count is still loading or didn't load (task 0118). */
 export function Tile({ label, count, kind = 'grey', on, onClick, note, title }: { label: string; count: number | string; kind?: TileKind; on?: boolean; onClick?: () => void; note?: ReactNode; title?: string }) {
   const body = <><b>{count}</b><span>{label}</span>{note && <small>{note}</small>}</>
   return onClick

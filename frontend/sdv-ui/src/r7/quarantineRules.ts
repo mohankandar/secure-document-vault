@@ -1,4 +1,4 @@
-import type { QuarantineIncident, QuarantineIncidentSummary } from './liveApi'
+import type { QuarantineIncident, QuarantineIncidentSummary, QuarantineSummary } from './liveApi'
 import { countWords, inQuarantineCount, plural, progressWords, releaseWords } from './quarantineWords'
 
 // Task 0115 (SPEC §7, board QuarantineV2, IpadV2 "Quarantine"): the rules and words of the v2 Quarantine page, kept
@@ -6,7 +6,7 @@ import { countWords, inQuarantineCount, plural, progressWords, releaseWords } fr
 // who may ask for a whole release. quarantineWords.ts keeps the older words (counts, filter checks, export note) that
 // the record panel and the viewer share. The server decides every rule again.
 
-// ---- The tiles (open question Q-13) ----
+// ---- The tiles (task 0118, 0115b: the server's summary, Q-13) ----
 
 export type QuarantineTileId = 'held' | 'open' | 'requested' | 'released'
 export type QuarantineTileColour = 'red' | 'orange' | 'blue' | 'green'
@@ -17,12 +17,8 @@ export const QUARANTINE_TILES: { id: QuarantineTileId; label: string; colour: Qu
   { id: 'requested', label: 'Release requested', colour: 'blue' },
   { id: 'released', label: 'Released, last 30 days', colour: 'green' },
 ]
-/** "Released, last 30 days": incidents closed (released) within this many days, from closedAt. */
+/** "Released, last 30 days": incidents closed (released) within this many days, from closedAt (the server counts the same). */
 export const RELEASED_WINDOW_DAYS = 30
-
-/** A tile's count, and whether more incidents may hold more (then it reads "50+"). */
-export type TileCount = { n: number; partial: boolean }
-export type QuarantineTileCounts = Record<QuarantineTileId, TileCount>
 
 const DAY_MS = 86_400_000
 /** Released, and closed within the last RELEASED_WINDOW_DAYS days (a release without a date counts as not recent). */
@@ -33,28 +29,35 @@ export function releasedRecently(i: Pick<QuarantineIncidentSummary, 'status' | '
 }
 export const isOpen = (i: Pick<QuarantineIncidentSummary, 'status'>) => i.status === 'OPEN'
 
+/** The summary as the page holds it: the server's counts, or still loading, or not loaded. */
+export type SummaryState = QuarantineSummary | 'loading' | 'failed'
+export const TILE_LOADING = '…'
+export const TILE_LOADING_NOTE = 'Counting…'
+export const TILE_FAILED = '—'
+export const TILE_FAILED_NOTE = "The counts didn't load. They come back when the page reloads."
+/** A tile's count as shown, and its hover note when there is no number. */
+export type TileCount = { text: string; title?: string }
+
+const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0
+
 /**
- * The four tile counts, from the incident summaries loaded (the list's first page). There is no server summary yet
- * (open question Q-13): when one comes, replace this function's caller with it and keep the tiles.
- * next: the list's next page (null on the last). The list comes open first, so the open counts are whole once a
- * released incident is loaded; the released count may always miss some on later pages while there is a next page.
+ * The four tile counts (SPEC §7), exact, from GET /api/v1/quarantine/summary (task 0118, Q-13): the server counts every
+ * incident the person may know of, with the list's rule, and never a document of a level they can't open. While the
+ * summary loads the tiles say so; when it didn't load, or a count is missing or not a whole number, the tile shows no
+ * number (fail closed): never a number guessed from the loaded pages.
  */
-export function quarantineTileCounts(items: QuarantineIncidentSummary[], next: string | null, now = Date.now()): QuarantineTileCounts {
-  const open = items.filter(isOpen)
-  const more = next != null
-  const openPartial = more && open.length === items.length
+export function quarantineTileCounts(s: SummaryState): Record<QuarantineTileId, TileCount> {
+  const pick = (n: unknown): TileCount =>
+    s === 'loading' ? { text: TILE_LOADING, title: TILE_LOADING_NOTE }
+      : s !== 'failed' && whole(n) ? { text: countWords(n) } : { text: TILE_FAILED, title: TILE_FAILED_NOTE }
+  const v = typeof s === 'object' ? s : null
   return {
-    held: { n: open.reduce((sum, i) => sum + inQuarantineCount(i), 0), partial: openPartial },
-    open: { n: open.length, partial: openPartial },
-    requested: { n: open.filter((i) => i.releaseRequested).length, partial: openPartial },
-    released: { n: items.filter((i) => releasedRecently(i, now)).length, partial: more },
+    held: pick(v?.documentsHeld),
+    open: pick(v?.openIncidents),
+    requested: pick(v?.releaseRequested),
+    released: pick(v?.releasedLast30Days),
   }
 }
-/** "214", "50+" (with thousands separators). */
-export const tileCountWords = (c: TileCount) => `${countWords(c.n)}${c.partial ? '+' : ''}`
-/** The tile's title when it counts only what is loaded. */
-export const TILE_PARTIAL_NOTE = 'Counts only the incidents loaded so far; more follow on the next pages.'
-export const tileTitle = (c: TileCount) => (c.partial ? TILE_PARTIAL_NOTE : undefined)
 
 /** A tile filters the list: held and open show the open incidents (held: those still holding a document). */
 export function tileMatches(i: QuarantineIncidentSummary, tile: QuarantineTileId | null, now = Date.now()): boolean {
@@ -113,12 +116,13 @@ export const mayAskRelease = (i: QuarantineIncident) =>
 
 /**
  * The one-by-one limit: the server allows SINGLE_RELEASES_A_DAY single releases a day per person and incident
- * (SDV-QUA-012). The incident view does not carry today's count yet (open question Q-13): with a count, the line says
- * "n of 25"; without, only the limit. The one place this line is made.
+ * (SDV-QUA-012). Task 0118 (0115b): the incident view carries this person's count of the last 24 hours
+ * (singleReleasesToday, the limit check's own count), so the line says "today: n of 25". Without a whole number (an
+ * older answer) it says only the limit, never a guessed n. The one place this line is made.
  */
 export const SINGLE_RELEASES_A_DAY = 25
 export const oneByOneLine = (today?: number | null) =>
-  today == null ? `Releases one by one: up to ${SINGLE_RELEASES_A_DAY} a day` : `Releases one by one today: ${today} of ${SINGLE_RELEASES_A_DAY}`
+  whole(today) ? `Releases one by one today: ${countWords(today)} of ${SINGLE_RELEASES_A_DAY}` : `Releases one by one: up to ${SINGLE_RELEASES_A_DAY} a day`
 
 /** "In quarantine": while prepared, every document caught; else "3 documents of 14". */
 export function inQuarantineWords(i: QuarantineIncident): string {
