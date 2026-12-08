@@ -4,6 +4,8 @@ Checked against `c9ce280`.
 
 Read this map before changing this area; update it in the same change.
 
+**Design source (v2, tasks 0111–0117):** [`docs/design/vero-v2/SPEC.md`](../design/vero-v2/SPEC.md) and its `boards/`. Where a board and the SPEC differ, the SPEC wins; nothing of today's screens is lost.
+
 This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For each screen it says who sees it, what it shows, which API path each action calls, and what it shows while loading, when empty and when something fails. API paths are written without the host. All of them are called through `liveApi.ts` or `api.ts`. The endpoints themselves are in `API-MAP.md`.
 
 ## The shell
