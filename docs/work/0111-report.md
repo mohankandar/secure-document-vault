@@ -78,6 +78,19 @@ Not run:
 - `npm run ui:capture`, because the app was not running.
 - `Set-SDV-DevKeycloak.ps1`, because it asks for the Keycloak admin's password.
 
+## Schema upgrade check for 055 (Q-8)
+
+The owner allowed `Test-SDV-SchemaUpgrade.ps1` (Q-8), and Q-8 puts the result in this report.
+- **First run:** on the 0110b branch in a worktree. The upgrade from 054 passed: data kept, only 055 applied, both new tables and their indexes there and empty.
+- **One PostgreSQL test failed:** `HeldRedactionPostgresTest` (sweep: 0 destroyed, 1 failed).
+- **Cause:** a test-order problem from 0108, not 0110.
+  - `LeftoverFilesPostgresTest` leaves a sealed original with no hold.
+  - The sealed-original sweep covers every entity and stops at the first file it can't delete. It took that row first, failed on its made-up key, and stopped.
+  - In this run the leftover test ran first. In CI it runs after, so CI never showed it.
+- **Fix (test only):** `LeftoverFilesPostgresTest` now leaves its sealed original destroyed after each run (`@AfterEach`).
+- **Second run:** `pwsh ./Test-SDV-SchemaUpgrade.ps1 -From 055` on this branch, merged with `release/vero-v2`, passed in 410 s. The PostgreSQL tests (step 4f) all passed.
+- The full build on this branch also passed: sdv-web 862 run, 0 failures, 65 skipped (PostgreSQL-only).
+
 ## Maps
 
 - SCREENS-MAP: sign-in, errors, toasts, tab names, `TopBar`, `Mark.tsx`, entities, the shared pieces, `Drawer`, tokens and motion, and `AreaFrame` groups.
@@ -88,6 +101,6 @@ Not run:
 
 ## Questions
 
-None new. Q-8 (schema upgrade script permission) is still open and does not affect this task.
+None new. Q-8 is answered; its check is above.
 
 0111 done

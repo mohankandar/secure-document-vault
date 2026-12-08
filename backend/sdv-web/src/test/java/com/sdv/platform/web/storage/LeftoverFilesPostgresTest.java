@@ -12,6 +12,7 @@ import com.sdv.platform.domain.tenant.TenantGuardrails;
 import com.sdv.platform.domain.tenant.TenantStatus;
 import com.sdv.platform.storage.local.LocalFilesystemStorageProvider;
 import com.sdv.platform.web.erase.WorkGate;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -58,6 +59,17 @@ class LeftoverFilesPostgresTest {
         Files.writeString(p, "x");
         Files.setLastModifiedTime(p, FileTime.from(now.minus(age)));
         return p;
+    }
+
+    /**
+     * The sealed original written here has no hold, so the sealed-original sweep (global, not per tenant) would take it
+     * as due and fail on its made-up key; a later test sharing the database (HeldRedactionPostgresTest in the schema
+     * upgrade check) then saw its own sweep stop. It is left destroyed, as a finished sweep would leave it.
+     */
+    @AfterEach
+    void leaveTheSealedOriginalDestroyed() {
+        db.update("update sealed_originals set state='DESTROYED', destroying_at=coalesce(destroying_at, now()), destroyed_at=now(), "
+                + "protected_data_key_reference=null where tenant_id=? and state<>'DESTROYED'", T);
     }
 
     @Test
