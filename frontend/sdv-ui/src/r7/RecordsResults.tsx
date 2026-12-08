@@ -261,7 +261,8 @@ export function ResultsList(props: RowsProps) {
   }
   const detailsButton = (r: RecordItem) => <button type="button" className="v-btn sm quiet rc-details" onClick={(e) => { e.stopPropagation(); onDetails(r.ref) }}>Record details</button>
   const numberCell = (r: RecordItem, s?: Summary) => <span className="ws-num"><MatchMark text={s?.identifiers[0]?.value || r.ref} needle={needle} /><RestrictedLock level={s?.restricted} /><UnavailableMark count={s?.unavailable} /></span>
-  const docsCell = (r: RecordItem, s?: Summary) => <span className="rc-docs-cell">{s?.docs ?? r.docs.length}{s?.incomplete && missingBadge(s)}</span>
+  // Task 0119: a row (no column heading) says what the number counts.
+  const docsCell = (r: RecordItem, s?: Summary, words = false) => { const n = s?.docs ?? r.docs.length; return <span className="rc-docs-cell">{words ? `${n} document${n === 1 ? '' : 's'}` : n}{s?.incomplete && missingBadge(s)}</span> }
   const strip = (r: RecordItem) => <DocumentStrip record={r} summary={summaries[r.ref]} state={docsState[r.ref]} onOpen={(id) => onOpenDoc(r, id)} onRetry={() => onRetryDocs(r.ref)} onSeen={seenCallback(r.ref)} />
 
   if (narrow) {
@@ -278,7 +279,7 @@ export function ResultsList(props: RowsProps) {
                 <div className="grow rc-row-main">
                   <div className="rc-row-line"><b className="mono">{numberCell(r, s)}</b><span className="rc-row-title truncate">{s?.title ? <MatchMark text={s.title} needle={needle} /> : '—'}</span></div>
                   {values.length > 0 && <div className="faint rc-row-sub truncate">{values.map(({ c, v }) => (c.date ? fmtDate(v) : v)).join(' · ')}</div>}
-                  <div className="faint rc-row-sub">{docsCell(r, s)} · {fmtRel(r.updatedAt)}{showMatched && s?.matched[0] && <> · matched {matchedCell(s)}</>}</div>
+                  <div className="faint rc-row-sub">{docsCell(r, s, true)} · {fmtRel(r.updatedAt)}{showMatched && s?.matched[0] && <> · matched {matchedCell(s)}</>}</div>
                 </div>
                 {detailsButton(r)}
               </div>

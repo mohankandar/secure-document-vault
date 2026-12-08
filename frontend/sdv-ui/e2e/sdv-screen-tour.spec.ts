@@ -445,6 +445,8 @@ async function searchFieldsChecks(page: Page, testInfo: TestInfo) {
     const drawer = page.getByRole('dialog').filter({ hasText: titleRecord })
     if (await drawer.isVisible().catch(() => false)) await drawer.getByRole('button', { name: 'Close', exact: true }).click()
     await areaTab(page, 'Records').click()
+    // Task 0119: the Records tab keeps the last search (task 0112); Clear brings the start and Recently viewed back.
+    await page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: 'Clear', exact: true }).click()
     const recent = page.getByRole('region', { name: 'Recently viewed' }).getByRole('listitem').first()
     await expect(recent).toContainText(titleRecord, { timeout: 15000 })
     await expect(recent).toContainText('Patel Ava')
@@ -679,13 +681,16 @@ async function checksChecks(page: Page, headers: Record<string, string>) {
   const [file] = await Promise.all([page.waitForEvent('download'), list.getByRole('button', { name: 'Download diagnostic bundle' }).click()])
   expect(file.suggestedFilename()).toMatch(/^vero-diagnostics-\d{4}-\d{2}-\d{2}\.zip$/)
   await expect(list).toContainText('The download is recorded in the audit.')
-  const events = await (await page.request.get('/api/v1/operations/audit-events?limit=5&action=DIAGNOSTIC_BUNDLE_DOWNLOADED', { headers: OPS_HEADERS })).json() as { events: unknown[] }
+  // Task 0119: read as the IT admin; since task 0116 Platform operations reads the audit only inside a support session.
+  const events = await (await page.request.get('/api/v1/operations/audit-events?limit=5&action=DIAGNOSTIC_BUNDLE_DOWNLOADED', { headers: IT_HEADERS })).json() as { events: unknown[] }
   expect(events.events.length).toBeGreaterThan(0)
   const business = { ...headers, 'X-SDV-Subject': 'local-business-user', 'X-SDV-Roles': 'BUSINESS_USER' }
   expect((await page.request.get('/api/v1/operations/checks', { headers: business })).status()).toBe(403)
   expect((await page.request.get('/api/v1/operations/diagnostic-bundle', { headers: business })).status()).toBe(403)
   const api = process.env.SDV_API_TARGET ?? 'http://127.0.0.1:8280'
-  const mine = await (await page.request.get(`${api}/actuator/health/dependencies`, { headers })).json() as { details?: Record<string, unknown> }
+  // Task 0119: the actuator's check list is IT's only since task 0110b (application.yml, roles: IT_ADMIN); Platform
+  // operations sees the checks through /api/v1/operations inside a session.
+  const mine = await (await page.request.get(`${api}/actuator/health/dependencies`, { headers: IT_HEADERS })).json() as { details?: Record<string, unknown> }
   expect(Object.keys(mine.details ?? {})).toContain('vero-schema')
   const theirs = await page.request.get(`${api}/actuator/health/dependencies`, { headers: business })
   expect(await theirs.text()).not.toContain('vero-schema')
@@ -1154,7 +1159,9 @@ function missingDemoData(testInfo: TestInfo, what: string): void {
 }
 
 const searchBox = (page: Page) => page.getByRole('combobox', { name: 'Search records' })
+// Task 0119: below 1024 px (the iPad project's portrait 834 px) the results are a list of rows, not a table (IpadV2).
 const resultRows = (page: Page) => page.getByRole('grid', { name: 'Records' }).locator('tbody tr:not(.rc-docs-row)')
+  .or(page.getByRole('list', { name: 'Records' }).locator('li.rc-row-item'))
 /** Task 0112: the record panel (today's record details) is a Drawer dialog on Records. */
 const recordPanel = (page: Page) => page.getByRole('dialog').filter({ has: page.locator('.ws-ids:not(.stacked)') }) // the viewer's own list is .stacked
 /** Task 0112: a filter in use is a filter-row button that is on ("Anywhere: patel", "Member Number: 1234"). */
@@ -1216,7 +1223,12 @@ async function homeSteps(page: Page, testInfo: TestInfo) {
   await expect(resultRows(page).filter({ hasText: firstListed })).toContainText(/\d+ of \d+ received/)
   await capture(page, testInfo, 'records-needs-attention')
 
-  await areaTab(page, 'Records').click()
+  // Task 0119: start and results are one page since task 0112, so the Records tab keeps Show all's filters and source
+  // (SPEC §4: a search survives); Clear brings the start back, and the tour's own source is chosen again.
+  await clearSearch(page)
+  await chooseRedactionService(page)
+  await reloadApp(page)
+  await waitForBusinessSearchReady(page)
   await searchBox(page).fill(demoRecord)
   await searchBox(page).press('Enter')
   await expect(areaTab(page, 'Records')).toHaveAttribute('aria-current', 'page')
@@ -1233,6 +1245,10 @@ async function recentlyViewedSteps(page: Page, testInfo: TestInfo) {
   const drawer = page.getByRole('dialog').filter({ hasText: demoRecord })
   if (await drawer.isVisible().catch(() => false)) await drawer.getByRole('button', { name: 'Close', exact: true }).click()
   await areaTab(page, 'Records').click()
+  // Task 0119: since task 0112 the Records tab keeps the last search (SPEC §4); Clear brings the start, and Recently
+  // viewed, back.
+  const clear = page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: 'Clear', exact: true })
+  if (await clear.isVisible().catch(() => false)) await clear.click()
   const recent = page.getByRole('region', { name: 'Recently viewed' })
   await expect(recent.getByRole('listitem').first()).toContainText(demoRecord, { timeout: 15000 })
   await capture(page, testInfo, 'home-recently-viewed')
@@ -1317,14 +1333,18 @@ async function viewerChecks(page: Page, testInfo: TestInfo, role: string) {
     await page.route('**/api/v1/business/documents/*/download', (route) => route.fulfill({ status: 403, json: { message: 'Required capability is not granted: DOWNLOAD_CURRENT_PDF' } }))
     // Wide screens: the header's Download; narrower ones: the drawer's (the drawer covers the header).
     await (isDesktop(testInfo) ? v.locator('.vw-bar').first() : drawerOrPanel).getByRole('button', { name: 'Download', exact: true }).click()
-    const toast = page.getByRole('status').filter({ hasText: "You can't do this" })
+    const toast = page.getByRole('alert').filter({ hasText: "You can't do this" }) // task 0111: an error toast is an alert
     await expect(toast).toBeVisible()
     await expect(toast).toContainText("Your role doesn't allow it. Ask your Business admin if you need it.")
     await expect(page.getByText(/In production|DENIED|DOWNLOAD_CURRENT_PDF/)).toHaveCount(0)
     await capture(page, testInfo, 'viewer-refused')
     await page.unroute('**/api/v1/business/documents/*/download')
   }
-  if (!isDesktop(testInfo)) await page.getByRole('dialog', { name: 'Document information' }).getByRole('button', { name: 'Close' }).click()
+  if (!isDesktop(testInfo)) {
+    await page.getByRole('dialog', { name: 'Document information' }).getByRole('button', { name: 'Close' }).click()
+    // Task 0119: wait for the drawer to finish closing; while it slides out its tabs still count as visible.
+    await expect(page.getByRole('dialog', { name: 'Document information' })).toHaveCount(0)
+  }
   if (!isDesktop(testInfo) && role !== 'Business User') {
     await v.getByRole('button', { name: 'More actions' }).click()
     await expect(v.getByRole('group', { name: 'More actions' }).getByRole('button', { name: 'Redact', exact: true })).toBeVisible()
@@ -1392,7 +1412,8 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
   await capture(page, testInfo, 'results-name')
 
   // 4. Add a filter chip from the Filters panel, then remove it with ×.
-  const firstRowFirstName = (await resultRows(page).first().locator('td.rc-name').innerText().catch(() => '')).trim().split(/\s/)[0] ?? ''
+  // Task 0119: below 1024 px the results are rows; the record title is `.rc-row-title` there.
+  const firstRowFirstName = (await resultRows(page).first().locator('td.rc-name, .rc-row-title').innerText().catch(() => '')).trim().split(/\s/)[0] ?? ''
   if (!firstRowFirstName || firstRowFirstName === '—') return missingDemoData(testInfo, 'no record title in the name results (run Seed-SDV-Canvas-Demo.ps1)')
   await page.getByRole('button', { name: /^Filters/ }).click()
   let filters = page.getByRole('dialog', { name: 'All filters' })
@@ -1460,10 +1481,22 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
   await viewerChecks(page, testInfo, role)
 
   const activity = page.getByRole('tablist', { name: 'Document information' }).getByRole('tab', { name: 'Activity', exact: true })
+  // Task 0119: below the inline width the information is a drawer the toolbar button opens; open it on purpose rather
+  // than reaching for a drawer that may still be closing.
+  const infoButton = page.locator('.vw-panel-toggle')
+  if (!(await activity.isVisible().catch(() => false)) && await infoButton.isVisible().catch(() => false)) {
+    await infoButton.click()
+    await expect(activity).toBeVisible({ timeout: 8000 })
+  }
   if (await activity.isVisible().catch(() => false)) {
     await activity.click()
     await page.waitForTimeout(250)
     await capture(page, testInfo, 'activity')
+  }
+  const infoDrawer = page.getByRole('dialog', { name: 'Document information' })
+  if (await infoDrawer.count()) {
+    await infoDrawer.getByRole('button', { name: 'Close' }).click()
+    await expect(infoDrawer).toHaveCount(0)
   }
 
   await page.getByRole('button', { name: 'Back to records' }).click()
@@ -1656,6 +1689,9 @@ async function v2States(page: Page, testInfo: TestInfo, shots: Shot[]) {
   await openViewerFor(page, demoRecord)
   await shoot('viewer-restricted-steward')
   const letItLook = viewer(page).getByRole('button', { name: 'Let IT look', exact: true })
+  // Task 0119: below 1400 px a steward's actions after Download sit under More.
+  const more = viewer(page).getByRole('button', { name: 'More actions' })
+  if (!(await letItLook.isVisible().catch(() => false)) && await more.isVisible().catch(() => false)) await more.click()
   if (await letItLook.isVisible().catch(() => false)) {
     await letItLook.click()
     const grant = page.getByRole('alertdialog', { name: 'Let IT look at this document' })
@@ -1981,10 +2017,12 @@ test.describe('SDV role-based screen capture', () => {
     const kinds = page.getByRole('group', { name: 'Requests by kind' })
     await expect(kinds.getByRole('button', { name: /Downloads/ })).toBeVisible()
     await expect(list.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0) // rows have no buttons
-    const wholeGroup = list.getByRole('group').filter({ hasText: 'whole contract: decided on its own' }).first()
-    await expect(wholeGroup.getByRole('checkbox', { name: 'Cannot be selected: whole contract' })).toBeDisabled()
-    // Select: a contract header's tick selects its requests; the light bar names them.
+    // Select: a contract header's tick selects its requests; the light bar names them. Task 0119: since task 0117 the
+    // ticks show only with Select (or hover or keyboard focus), so the whole-contract tick is checked after it.
     await page.getByRole('button', { name: 'Select', exact: true }).click()
+    // Task 0119: a contract whose only request is the whole-contract one reads "decided one by one", so the tick is
+    // found by its own name rather than by the header's words.
+    await expect(list.getByRole('checkbox', { name: 'Cannot be selected: whole contract' }).first()).toBeDisabled()
     const first = list.getByRole('group').filter({ has: page.getByRole('checkbox', { name: /^Select all on /, disabled: false }) }).first()
     await first.getByRole('checkbox', { name: /^Select all on / }).check()
     const bar = page.getByRole('region', { name: 'Selected requests' })
@@ -1998,15 +2036,16 @@ test.describe('SDV role-based screen capture', () => {
     const text = await list.innerText()
     expect(text).not.toMatch(/\.pdf|[0-9a-f]{8}-[0-9a-f]{4}-/i)
     // A whole-contract request opens in the panel and says what changes for documents that arrive later.
-    await wholeGroup.getByRole('button', { name: /asks to lower the whole contract/ }).first().click()
+    await list.getByRole('button', { name: /asks to lower the whole contract/ }).first().click()
     const panel = page.getByRole('dialog', { name: /^Lower / })
     await expect(panel).toContainText('If you approve:')
     await expect(panel).toContainText('documents that arrive later on this contract')
     await capture(page, testInfo, 'for-you-whole-contract')
-    // Decline asks a reason (3 to 500 characters) and promises nothing about who is told (Q-11).
+    // Decline asks a reason (3 to 500 characters). Task 0119: since task 0114b the requester sees the reason, and the
+    // dialog says so (forYouRules.ts DECLINE_HELP).
     await panel.getByRole('button', { name: 'Decline…' }).click()
     const decline = page.getByRole('alertdialog', { name: /^Decline / })
-    await expect(decline).toContainText('Say why, in a sentence.')
+    await expect(decline).toContainText('The requester sees your reason.')
     await expect(decline.getByRole('button', { name: 'Decline', exact: true })).toBeDisabled()
     await capture(page, testInfo, 'for-you-decline')
     await decline.getByRole('button', { name: 'Cancel' }).click()
@@ -2060,7 +2099,7 @@ test.describe('SDV role-based screen capture', () => {
       const mine = await (await page.request.get('/api/v1/business/access-requests', { headers: dana })).json() as { requestId: string; documentId: string; kind: string; status: string }[]
       requestId = mine.find((r) => r.documentId === tourDoc && r.kind === 'PRINT' && r.status === 'PENDING')!.requestId
     }
-    expect((await page.request.post(`/api/v1/admin/access-requests/${requestId}/decline`, { headers: priya })).ok()).toBeTruthy()
+    expect((await page.request.post(`/api/v1/admin/access-requests/${requestId}/decline`, { headers: priya, data: { reason: 'Declined by the screen tour' } })).ok()).toBeTruthy()
     await reloadApp(page)
     const notice = page.getByRole('status', { name: 'Your requests' })
     await expect(notice).toContainText(`Print on ${TOUR_RECORD} declined`, { timeout: 15000 })
@@ -2092,19 +2131,32 @@ test.describe('SDV role-based screen capture', () => {
     await viewer(page).getByRole('button', { name: /^Back to/ }).click()
 
     // 4. Audit filter by level: only events that recorded the level; a value that names no level is refused, coded.
-    await selectRole(page, 'Platform Operations Administrator')
-    await page.evaluate(() => { window.location.hash = '#/operations/audit' })
-    const asked2 = page.waitForRequest((r) => r.url().includes('/api/v1/operations/audit-events?') && r.url().includes('sensitivityLevel=HIGHLY_CONFIDENTIAL'))
-    await page.getByLabel('Sensitivity').selectOption({ label: 'Highly Confidential' })
-    await asked2
-    const ops = as('local-platform-operations-admin', 'PLATFORM_OPERATIONS_ADMIN')
-    const hc = await (await page.request.get('/api/v1/operations/audit-events?limit=200&sensitivityLevel=HIGHLY_CONFIDENTIAL', { headers: ops })).json() as { events: { safeDetailsJson: string }[] }
-    expect(hc.events.length, 'the seed made Highly Confidential requests').toBeGreaterThan(0)
-    expect(hc.events.every((e) => /"(level|sensitivityLevel)":\s*"HIGHLY_CONFIDENTIAL"/.test(e.safeDetailsJson))).toBeTruthy()
-    const bad = await page.request.get('/api/v1/operations/audit-events?sensitivityLevel=highly', { headers: ops })
-    expect(bad.status()).toBe(400)
-    expect((await bad.json() as { code: string }).code).toBe('SDV-SEN-019')
-    await capture(page, testInfo, 'audit-highly-confidential')
+    // Task 0119: Platform operations sees the audit only inside a support session (task 0116), which the IT admin grants
+    // here for the step and ends afterwards.
+    const SESSIONS = '/api/v1/admin/support-sessions'
+    const endOpen = async () => {
+      const open = await (await page.request.get(SESSIONS, { headers: IT_HEADERS })).json() as { sessionId: string; open: boolean }[]
+      for (const s of open.filter((x) => x.open)) expect((await page.request.post(`${SESSIONS}/${s.sessionId}/end`, { headers: IT_HEADERS })).ok()).toBeTruthy()
+    }
+    await endOpen()
+    expect((await page.request.post(SESSIONS, { headers: { ...IT_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 30, reason: 'Screen tour 0030' } })).status()).toBe(201)
+    try {
+      await selectRole(page, 'Platform Operations Administrator')
+      await page.evaluate(() => { window.location.hash = '#/operations/audit' })
+      const asked2 = page.waitForRequest((r) => r.url().includes('/api/v1/operations/audit-events?') && r.url().includes('sensitivityLevel=HIGHLY_CONFIDENTIAL'))
+      await page.getByLabel('Sensitivity').selectOption({ label: 'Highly Confidential' })
+      await asked2
+      const ops = as('local-platform-operations-admin', 'PLATFORM_OPERATIONS_ADMIN')
+      const hc = await (await page.request.get('/api/v1/operations/audit-events?limit=200&sensitivityLevel=HIGHLY_CONFIDENTIAL', { headers: ops })).json() as { events: { safeDetailsJson: string }[] }
+      expect(hc.events.length, 'the seed made Highly Confidential requests').toBeGreaterThan(0)
+      expect(hc.events.every((e) => /"(level|sensitivityLevel)":\s*"HIGHLY_CONFIDENTIAL"/.test(e.safeDetailsJson))).toBeTruthy()
+      const bad = await page.request.get('/api/v1/operations/audit-events?sensitivityLevel=highly', { headers: ops })
+      expect(bad.status()).toBe(400)
+      expect((await bad.json() as { code: string }).code).toBe('SDV-SEN-019')
+      await capture(page, testInfo, 'audit-highly-confidential')
+    } finally {
+      await endOpen()
+    }
   })
 
   // Task 0066: redacting a held document asks a Business admin; the original is sealed until the hold is released. It
@@ -2119,7 +2171,14 @@ test.describe('SDV role-based screen capture', () => {
     const docPath = `/api/v1/business/documents/${doc}`
     const sealed = async () => (await (await page.request.get(docPath + '/sealed-originals', { headers: dana })).json() as unknown[]).length
     const released = async () => {
-      for (const h of await (await page.request.get('/api/v1/admin/legal-holds', { headers: priya })).json() as { holdId: string; documentId: string }[]) {
+      // Task 0118: the list is paged ({items, next, total}, 50 a page); every page is read.
+      const holds: { holdId: string; documentId: string }[] = []
+      for (let after: string | null = null, first = true; first || after; first = false) {
+        const pageOfHolds = await (await page.request.get('/api/v1/admin/legal-holds' + (after ? `?after=${encodeURIComponent(after)}` : ''), { headers: priya })).json() as { items: { holdId: string; documentId: string }[]; next: string | null }
+        holds.push(...pageOfHolds.items)
+        after = pageOfHolds.next
+      }
+      for (const h of holds) {
         if (h.documentId !== doc) continue
         // Task 0071: a request that another Business admin approves.
         const waiting = async () => (await (await page.request.get('/api/v1/admin/legal-holds/release-requests', { headers: priya })).json() as { holdId: string; requestId: string }[]).find((w) => w.holdId === h.holdId)
@@ -2140,7 +2199,10 @@ test.describe('SDV role-based screen capture', () => {
     await page.evaluate(() => { window.location.hash = '#/foryou/inbox' })
     await page.getByRole('group', { name: 'Requests by kind' }).getByRole('button', { name: /Legal holds/ }).click({ timeout: 15000 })
     const list = page.getByRole('region', { name: 'Waiting requests' })
+    // Task 0119: the ticks show with Select (task 0117); Done selecting hides them again.
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
     await expect(list.getByRole('checkbox', { name: 'Cannot be selected: document on legal hold' }).first()).toBeDisabled()
+    await page.getByRole('button', { name: 'Done selecting', exact: true }).click()
     await list.getByRole('button', { name: /permanently redact/ }).first().click()
     const review = page.getByRole('dialog', { name: 'Redact one document on legal hold' })
     await expect(review).toContainText('The original is kept sealed')
@@ -2214,7 +2276,7 @@ test.describe('SDV role-based screen capture', () => {
       const mine = await (await page.request.get('/api/v1/business/access-requests', { headers: dana })).json() as { requestId: string; documentId: string; kind: string; status: string }[]
       requestId = mine.find((r) => r.documentId === tourDoc && r.kind === 'DOWNLOAD' && r.status === 'PENDING')!.requestId
     }
-    expect((await page.request.post(`/api/v1/admin/access-requests/${requestId}/decline`, { headers: priya })).ok()).toBeTruthy()
+    expect((await page.request.post(`/api/v1/admin/access-requests/${requestId}/decline`, { headers: priya, data: { reason: 'Declined by the screen tour' } })).ok()).toBeTruthy()
     const decided = await (await page.request.get('/api/v1/admin/access-requests/decided', { headers: priya })).json() as { requestId: string; decision: string; decidedBy: string; reason?: string }[]
     expect(decided[0].requestId, 'newest first').toBe(requestId)
     expect(decided[0].decision).toBe('DECLINE')
@@ -2239,7 +2301,8 @@ test.describe('SDV role-based screen capture', () => {
     const opened = await page.request.get(`/api/v1/business/documents/${tourDoc}/viewer`, { headers: dana })
     expect(opened.ok()).toBeTruthy()
     const viewingId = (await opened.json() as { viewingId: string }).viewingId
-    const ops = as('local-platform-operations-admin', 'PLATFORM_OPERATIONS_ADMIN')
+    // Task 0119: read as the IT admin; since task 0116 Platform operations reads the audit only inside a support session.
+    const ops = as('local-tenant-it', 'IT_ADMIN')
     let levelOfOpening: string | null = null
     for (const level of ['STANDARD', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL']) {
       const events = await (await page.request.get(`/api/v1/operations/audit-events?limit=200&sensitivityLevel=${level}`, { headers: ops })).json() as { events: { auditEventId: string; action: string }[] }
@@ -2565,7 +2628,7 @@ test.describe('SDV role-based screen capture', () => {
       await capture(page, testInfo, 'quarantine-list')
       // Task 0115: tiles, the Open and Released groups; New incident by filter replaces the list until it is done.
       await expect(page.getByRole('group', { name: 'Quarantine at a glance' })).toContainText('Documents held now')
-      await page.getByRole('button', { name: 'New incident by filter' }).click()
+      await page.getByRole('button', { name: 'New incident by filter', exact: true }).click() // task 0119: the empty Open group's header names it too
       const form = page.getByRole('region', { name: 'New incident by filter' })
       await form.getByLabel('Received from').fill('2020-01-01')
       await form.getByLabel('Received to').fill(new Date().toISOString().slice(0, 10))
@@ -2584,7 +2647,7 @@ test.describe('SDV role-based screen capture', () => {
       // 2. The incident panel (task 0115: from the right, over the list): the review list (oldest first, level shown),
       // Open, Release…, the one-by-one limit, the whole-incident request.
       const incident = page.getByRole('region', { name: `Incident ${name}` })
-      await expect(page.getByRole('dialog', { name })).toContainText('Releases one by one: up to 25 a day', { timeout: 15000 })
+      await expect(page.getByRole('dialog', { name })).toContainText(/Releases one by one today: \d+ of 25/, { timeout: 15000 }) // task 0118: the server's exact count
       await expect(incident).toBeVisible({ timeout: 15000 })
       const review = page.getByRole('table', { name: 'Quarantined documents' })
       await expect(review.locator('tbody tr')).toHaveCount(1)
@@ -2660,8 +2723,11 @@ test.describe('SDV role-based screen capture', () => {
       const releaseRow = releases.getByRole('group').filter({ hasText: name })
       await expect(releaseRow).toBeVisible({ timeout: 15000 })
       expect(await releases.innerText()).not.toMatch(/review finished|Tour check of the quarantine/i)
+      // Task 0119: ticks show only with Select since task 0117.
+      await page.getByRole('button', { name: 'Select', exact: true }).click()
       await expect(releaseRow.getByRole('checkbox', { name: /quarantine release is decided on its own/ })).toBeDisabled() // never in bulk
       await capture(page, testInfo, 'for-you-release-row')
+      await page.getByRole('button', { name: 'Done selecting', exact: true }).click()
       await releaseRow.getByRole('button', { name: /asks to release/ }).click()
       const decide = page.getByRole('dialog', { name: `Release “${name}”` })
       await expect(decide).toContainText('Highly Confidential 1')
@@ -2788,7 +2854,7 @@ test.describe('SDV role-based screen capture', () => {
     await capture(page, testInfo, 'audit-report-verify-changed')
     // A pasted fingerprint from the PDF works the same way.
     await verify.getByLabel('Its fingerprint, from the PDF').fill(fingerprint.toUpperCase())
-    await verify.getByRole('button', { name: 'Verify' }).click()
+    await verify.getByRole('button', { name: 'Check', exact: true }).click() // task 0116 (boards AdminOversight, ItAdmin): the button reads Check
     await expect(verify.getByRole('status')).toContainText('Matches.', { timeout: 15000 })
 
     // 5. IT sees the same register under its own Audit report tab.
@@ -2937,9 +3003,11 @@ test.describe('SDV role-based screen capture', () => {
     await expect(accountButton(page)).not.toContainText(name, { timeout: 15000 })
     // 4. The sign-in ends: the page stays under the notice; signing in again comes back.
     apiEnded = true
-    await page.evaluate(() => { window.location.hash = '#/home/home' })
-    await page.getByRole('button', { name: 'Go to page or record' }).click().catch(() => undefined)
+    // Task 0119: Records stays mounted since task 0112, so changing the address no longer asks the server anything; a
+    // search does, and its refusal ends the sign-in.
     await page.evaluate(() => { window.location.hash = '#/workspace/search' })
+    await searchBox(page).fill(demoRecord)
+    await searchBox(page).press('Enter')
     const ended = page.getByRole('alertdialog', { name: 'Your sign-in has ended' })
     await expect(ended).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'sign-in-ended')
@@ -2987,7 +3055,7 @@ test.describe('SDV role-based screen capture', () => {
     // The desktop run also changes and restores the keeping rule, search fields and record title.
     test.setTimeout(180_000)
     await selectRole(page, 'Business Administrator')
-    await expectReadOnlyRecords(page, testInfo, 'Business administration')
+    await expectReadOnlyRecords(page, testInfo, 'Admin') // task 0111: the area tab reads Admin
     await captureAccountMenu(page, testInfo)
     // Task 0116: Admin's groups (Access · Records rules · Oversight) and every page in them.
     await expect(page.getByRole('tablist', { name: 'Admin groups' }).getByRole('tab')).toHaveText(['Access', 'Records rules', 'Oversight'], { timeout: 15000 })
@@ -3129,8 +3197,17 @@ test.describe('SDV role-based screen capture', () => {
     // Closing agent starts with "Patel" (ranks before contains): Sam Turner first, then Ana Gomez.
     await expect(resultRows(page).nth(0)).toContainText('300000000006')
     await expect(resultRows(page).nth(0).locator('td[data-label="Matched"]')).toContainText('Closing agent: Patel & Sons Title')
-    await expect(resultRows(page).nth(1).locator('td[data-label="Matched"]')).toContainText('Co-borrower: Priya Patel')
-    await expect(resultRows(page).nth(1).locator('td[data-label="Matched"] mark')).toHaveText('Patel')
+    // Task 0119: when Co-borrower is one of the source's columns, Matched names the field only and its own cell marks
+    // the text (RecordsResults.tsx matchedCell); otherwise Matched shows "Co-borrower: Priya Patel".
+    const coBorrowerCell = resultRows(page).nth(1).locator('td[data-label="Co-borrower"]')
+    if (await coBorrowerCell.count()) {
+      await expect(resultRows(page).nth(1).locator('td[data-label="Matched"]')).toHaveText('Co-borrower')
+      await expect(coBorrowerCell).toContainText('Priya Patel')
+      await expect(coBorrowerCell.locator('mark')).toHaveText('Patel')
+    } else {
+      await expect(resultRows(page).nth(1).locator('td[data-label="Matched"]')).toContainText('Co-borrower: Priya Patel')
+      await expect(resultRows(page).nth(1).locator('td[data-label="Matched"] mark')).toHaveText('Patel')
+    }
     await expect(page.locator('.rc-pager')).toContainText('Up to 25 records per page')
     await resultRows(page).nth(1).getByRole('button', { name: 'Record details' }).click()
     const inspector = recordPanel(page)
@@ -3138,6 +3215,9 @@ test.describe('SDV role-based screen capture', () => {
     await expect(inspector.locator('.ws-kv div', { hasText: 'Co-borrower' }).locator('mark')).toHaveText('Patel', { timeout: 15000 })
     await capture(page, testInfo, 'quick-search-results')
     await fourShots('results')
+    // Task 0119: the record panel is a drawer over the page since task 0112; close it before Filters.
+    await page.keyboard.press('Escape')
+    await expect(inspector).toBeHidden()
 
     // ---- With a date range: Filters keep the "anywhere" text ----
     await page.getByRole('button', { name: /^Filters/ }).click()
@@ -3191,6 +3271,11 @@ test.describe('SDV role-based screen capture', () => {
     await recordPanel(page).getByRole('button', { name: /Open documents/ }).click()
     await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
     await page.getByRole('button', { name: 'Back to records' }).click()
+    // Task 0119: back from the viewer lands on the record panel it was opened from; close it before Clear.
+    if (await recordPanel(page).isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape')
+      await expect(recordPanel(page)).toBeHidden()
+    }
     await clearSearch(page)
     await areaTab(page, 'Records').click()
     await expect(page.getByRole('region', { name: 'Recently viewed' }).getByRole('listitem').first()).toContainText('300000000004', { timeout: 15000 })
@@ -3270,7 +3355,7 @@ test.describe('SDV role-based screen capture', () => {
 
   test('Local Administrator with several roles sees every area', async ({ page }, testInfo) => {
     await selectRole(page, 'Local Administrator (IT + Business admin)')
-    await expectReadOnlyRecords(page, testInfo, 'Business administration')
+    await expectReadOnlyRecords(page, testInfo, 'Admin') // task 0111: the area tab reads Admin
     const areas = page.getByRole('banner').getByRole('navigation', { name: 'Areas' })
     // Task 0114: For you comes first (with its count); the Business admin area's tab reads Admin since task 0111.
     await expect(areas.getByRole('button')).toHaveText([/^For you/, 'Records', 'Admin', 'IT'])
@@ -3307,7 +3392,7 @@ test.describe('SDV role-based screen capture', () => {
     await expect(bar).toContainText(/Acme Lending · granted by .+ \(IT\) · “Screen tour” · technical only, no document content/, { timeout: 15000 })
     await expect(bar).toContainText(/\d h( \d+ min)? left|\d+ min left/)
     await expect(bar.getByRole('button', { name: 'End session', exact: true })).toBeVisible()
-    await expectNoRecordsAccess(page, testInfo, 'Platform operations')
+    await expectNoRecordsAccess(page, testInfo, 'Operations') // task 0111: the area tab reads Operations
     await captureAccountMenu(page, testInfo)
     await captureSectionTabs(page, testInfo, 'Platform operations sections', [
       'Overview',
@@ -3331,13 +3416,14 @@ test.describe('SDV role-based screen capture', () => {
     const refusedGrant = await page.request.post(SESSIONS, { headers: { ...OPS_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 240, reason: 'Longer please' } })
     expect(refusedGrant.status()).toBe(403)
     await bar.getByRole('button', { name: 'End session', exact: true }).click()
-    const confirm = page.getByRole('dialog', { name: 'End the support session now?' })
+    // Task 0119: ui.tsx Dialog is an alertdialog.
+    const confirm = page.getByRole('alertdialog', { name: 'End the support session now?' })
     await expect(confirm).toBeVisible()
     await capture(page, testInfo, 'operations-end-session-confirm')
     await confirm.getByRole('button', { name: 'Keep it', exact: true }).click()
     await expect(confirm).toBeHidden()
     await bar.getByRole('button', { name: 'End session', exact: true }).click()
-    await page.getByRole('dialog', { name: 'End the support session now?' }).getByRole('button', { name: 'End session', exact: true }).click()
+    await page.getByRole('alertdialog', { name: 'End the support session now?' }).getByRole('button', { name: 'End session', exact: true }).click()
     await signedIn(page)
     await expect(page.getByRole('heading', { name: /^No support session is open for / })).toBeVisible({ timeout: 15000 })
     await endOpen()

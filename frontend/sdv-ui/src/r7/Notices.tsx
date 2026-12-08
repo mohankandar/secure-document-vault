@@ -142,8 +142,8 @@ export function RequestNotices() {
   const shown = news.slice(0, 4)
   return (
     <section className="v-notice" role="status" aria-label="Your requests">
-      <header><Bell size={16} aria-hidden /><strong className="grow">{news.length === 1 ? 'One of your requests was decided' : `${news.length} of your requests were decided`}</strong>
-        <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" onClick={() => setNews([])}><X size={16} /></button></header>
+      <div className="v-notice-head"><Bell size={16} aria-hidden /><strong className="grow">{news.length === 1 ? 'One of your requests was decided' : `${news.length} of your requests were decided`}</strong>
+        <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" onClick={() => setNews([])}><X size={16} /></button></div>
       <ul>{shown.map((r) => <li key={r.requestId}><b>{noticeLine(r)}</b></li>)}</ul>
       {news.length > shown.length && <span className="faint">and {news.length - shown.length} more.</span>}
       <span className="faint">{steward ? 'Open the document to see it under Requests.' : 'See them under For you.'}</span>
@@ -185,8 +185,8 @@ export function IntakeNotices() {
   }
   return (
     <section className="v-notice" role="status" aria-label="Sent again">
-      <header><Bell size={16} aria-hidden /><strong className="grow">{data.unread === 1 ? 'A corrected document was sent again' : `${n(data.unread)} corrected documents were sent again`}</strong>
-        <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" title="Hide until Vero is opened again" onClick={() => setHidden(true)}><X size={16} /></button></header>
+      <div className="v-notice-head"><Bell size={16} aria-hidden /><strong className="grow">{data.unread === 1 ? 'A corrected document was sent again' : `${n(data.unread)} corrected documents were sent again`}</strong>
+        <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" title="Hide until Vero is opened again" onClick={() => setHidden(true)}><X size={16} /></button></div>
       <ul>{shown.map((x) => <li key={x.noticeId} className="v-notice-row">
         <span className="grow"><b>{x.primaryIdentifier ? `${x.primaryIdentifierLabel ?? 'Record'} ${x.primaryIdentifier}` : 'A record'}</b>{x.sendingSystem ? ` · ${x.sendingSystem}` : ''} · {whenWords(x.receivedAt)}</span>
         <button type="button" className="v-btn xs quiet" disabled={busy} onClick={() => void markRead([x.noticeId])}>Mark as read</button>

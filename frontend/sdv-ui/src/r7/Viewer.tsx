@@ -66,6 +66,8 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
   const wide = useMediaQuery('(min-width: 1200px)')
   const mid = useMediaQuery('(min-width: 900px)')
   const compact = !useMediaQuery('(min-width: 1024px)')
+  // Task 0119: on iPad landscape (1180 px) a steward's eight actions squeezed the document's name to one letter.
+  const roomy = useMediaQuery('(min-width: 1400px)')
   const [railFolded, setRailFolded] = useState(false)
   const [infoFolded, setInfoFolded] = useState(false)
   const [reading, setReading] = useState(false)
@@ -323,6 +325,8 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
     stewardView && !quarantined && <button key="lv" type="button" className="v-btn sm" aria-haspopup="dialog" onClick={closeMore(() => { setAsking(null); setLevelOpen(true) })}>Level<ChevronDown size={14} aria-hidden /></button>,
     can('PERMANENT_REDACTION') && <button key="rd" type="button" className="v-btn sm vw-redact" disabled={actionBusy} aria-pressed={redacting} onClick={closeMore(startRedact)} aria-label="Redact"><Eraser size={16} aria-hidden /><span>Redact</span></button>,
   ].filter(Boolean)
+  // Under More: on a narrow screen, or below 1400 px when more than three actions follow Download.
+  const crowded = compact || (!roomy && rest.length > 3)
   const moreRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!moreOpen) return
@@ -371,8 +375,8 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
         <div className="vw-group">
           <button type="button" className="v-btn sm" aria-pressed={findOpen} onClick={() => setFindOpen((f) => !f)} aria-label="Find in document"><Search size={16} aria-hidden /><span className="vw-label">Find</span></button>
           <button type="button" className="v-btn sm" aria-pressed={reading} onClick={() => setReading((r) => !r)} aria-keyshortcuts="F" title="Reading view (F)" aria-label={reading ? 'Exit reading view' : 'Reading view'}><BookOpen size={16} aria-hidden /><span className="vw-label">{reading ? 'Exit reading view' : 'Reading view'}</span></button>
-          {!compact && <>{downloadBtn}{rest}</>}
-          {compact && <>{downloadBtn}
+          {!crowded && <>{downloadBtn}{rest}</>}
+          {crowded && <>{downloadBtn}
             {rest.length > 0 && <div className="vw-more" ref={moreRef}>
               <button type="button" className="v-btn sm" aria-haspopup="true" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)} aria-label="More actions"><MoreHorizontal size={16} aria-hidden /><span className="vw-label">More</span></button>
               {moreOpen && <div className="v-menu vw-more-menu" role="group" aria-label="More actions">{rest}</div>}

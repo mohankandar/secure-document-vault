@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Field } from './model'
-import { canOpenDocuments, documentWords, everywhereWords, liveMatchedField, protectedHint, shouldLookUp } from './liveMatchRules'
+import { canOpenDocuments, documentWords, everywhereWords, labelInSentence, liveMatchedField, protectedHint, shouldLookUp } from './liveMatchRules'
 import { markParts } from './quickSearchRules'
 
 const field = (over: Partial<Field>): Field => ({ key: 'k', label: 'Field', type: 'STRING', identifier: false, searchable: true, mode: 'PARTIAL', normalization: 'NONE', ...over })
@@ -23,6 +23,10 @@ describe('live matches (task 0112)', () => {
   it('Search everywhere names the fields it looks in, never a sensitive or date field', () => {
     expect(everywhereWords('turn', fields)).toBe('co-borrower')
     expect(everywhereWords('3000', fields)).toBe('contract number, co-borrower')
+    // Task 0119: a source whose labels are in title case reads in lower case, abbreviations as written.
+    expect(labelInSentence('Contract Number')).toBe('contract number')
+    expect(labelInSentence('Member SSN')).toBe('member SSN')
+    expect(labelInSentence('Co-borrower')).toBe('co-borrower')
   })
 
   it('the protected hint shows only when nothing matched and a sensitive field could hold the text', () => {

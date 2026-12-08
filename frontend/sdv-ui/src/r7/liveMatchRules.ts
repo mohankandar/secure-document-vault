@@ -19,8 +19,14 @@ export const protectedFieldsFor = (text: string, fields: Field[]) => fieldsFor(t
 /** Whether to ask the server for live matches: 2–100 characters and at least one field that can match a part. */
 export const shouldLookUp = (text: string, fields: Field[]) => anywhereProblem(text) === null && openFieldsFor(text.trim(), fields).length > 0
 
+/**
+ * A label inside a sentence: each capitalised word in lower case ("Contract Number" → "contract number"; task 0119:
+ * only the first letter was lowered, which read "contract Number"). Abbreviations stay as written ("SSN", "ID").
+ */
+export const labelInSentence = (label: string) => label.split(' ').map((w) => (/^[A-Z][^A-Z]*$/.test(w) ? w.toLowerCase() : w)).join(' ')
+
 /** "contract number, co-borrower": where Search everywhere looks, in the source's own labels. */
-export const everywhereWords = (text: string, fields: Field[]) => openFieldsFor(text.trim(), fields).map((f) => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(', ')
+export const everywhereWords = (text: string, fields: Field[]) => openFieldsFor(text.trim(), fields).map((f) => labelInSentence(f.label)).join(', ')
 
 /**
  * The hint when the text can only be found in a protected field: the lookup found no record, and a sensitive field
