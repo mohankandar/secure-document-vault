@@ -496,13 +496,15 @@ const quarantinePath = '/api/v1/quarantine'
 /** Task 0108: incidents a page of 50 at a time (open first, then newest); next is where the following page starts (null: the last). */
 export type QuarantineIncidentPage = { items: QuarantineIncidentSummary[]; next: string | null }
 export const quarantineIncidents = (after?: string | null) => roleApi<QuarantineIncidentPage>(quarantinePath + '/incidents' + (after ? '?after=' + encodeURIComponent(after) : ''), 'steward')
-/** Task 0108: the open incidents for "Into an open incident" (open ones come first: pages until a released one shows), at most 1,000. */
+/** Task 0117: an incident takes another document only while open and not being released (else SDV-QUA-008). */
+export const takesDocuments = (i: Pick<QuarantineIncidentSummary, 'status' | 'releasing'>) => i.status === 'OPEN' && !i.releasing
+/** Task 0108: the open incidents for "Into an open incident" (open ones come first: pages until a released one shows), at most 1,000; task 0117: not those being released. */
 export async function openQuarantineIncidents(): Promise<QuarantineIncidentSummary[]> {
   const open: QuarantineIncidentSummary[] = []
   let after: string | null = null
   for (let page = 0; page < 20; page++) {
     const p: QuarantineIncidentPage = await quarantineIncidents(after)
-    open.push(...p.items.filter((i) => i.status === 'OPEN'))
+    open.push(...p.items.filter(takesDocuments))
     if (!p.next || p.items.some((i) => i.status !== 'OPEN')) break
     after = p.next
   }

@@ -75,7 +75,7 @@ export function Storage() {
     <section className="v-panel" aria-labelledby="st-h">
       <header className="v-panel-head st-head"><h2 id="st-h">Storage volumes{items ? ` · ${items.length}` : ''}</h2>
         <button type="button" className="v-btn sm primary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden />Add volume</button></header>
-      {!items ? <SkeletonRows rows={2} columns={5} label="Loading storage volumes" /> : items.length === 0 ? <p className="muted" style={{ padding: 16 }}>No volumes yet. Add one so Vero can store documents.</p> :
+      {!items ? (error ? null : <SkeletonRows rows={2} columns={5} label="Loading storage volumes" />) : items.length === 0 ? <p className="muted" style={{ padding: 16 }}>No volumes yet. Add one so Vero can store documents.</p> :
       <table className="v-table st-table ops-rows" aria-label="Storage volumes">
         <thead><tr><th>Volume</th><th>Role</th><th>How full</th><th className="act"><span className="sr-only">Change</span></th></tr></thead>
         <tbody>{items.map((v) => {

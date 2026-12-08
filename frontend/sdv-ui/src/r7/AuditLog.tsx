@@ -134,7 +134,7 @@ export function AuditLog() {
     {exportNote && <p className={exportNote.ok ? 'muted au-export-note' : 'au-export-note bad'} role={exportNote.ok ? 'status' : 'alert'}>{exportNote.text}</p>}
 
     <section className="v-panel flush" aria-label="Audit events">
-      {loading && events.length === 0 ? <SkeletonRows rows={5} columns={4} label="Loading the audit log" /> : shown.length === 0 ? <p className="muted" style={{ padding: 16 }}>Nothing matches in the events loaded so far.{cursor ? ' Load older events to look further back.' : ''}</p> :
+      {loading && events.length === 0 ? <SkeletonRows rows={5} columns={4} label="Loading the audit log" /> : shown.length === 0 ? (error && events.length === 0 ? null : <p className="muted" style={{ padding: 16 }}>Nothing matches in the events loaded so far.{cursor ? ' Load older events to look further back.' : ''}</p>) :
       <table className="v-table au-table ops-rows" aria-label="Audit list"><thead><tr><th>When</th><th>What happened</th><th>Record</th><th>Result</th></tr></thead>
         <tbody>{shown.map((e) => <tr key={e.auditEventId} className="clickable" tabIndex={0} onClick={() => setSelected(e)} onKeyDown={(k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); setSelected(e) } }}>
           <td data-label="When" className="faint">{fmtWhen(e.occurredAt)}</td>

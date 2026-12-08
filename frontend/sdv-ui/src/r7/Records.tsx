@@ -11,7 +11,7 @@ import { Viewer } from './Viewer'
 import { boxLabel, quickRange } from './searchRouting'
 import { NOTHING_TO_SEARCH, defaultSource, nothingToSearchIn, rememberSourceChoice, searchableSources } from './sourceChoice'
 import { anywhereProblem, identifierCriteria } from './quickSearchRules'
-import { NO_RANGE, emptyApplied, filterCount, hasCriteria, recordCount, sortPage, type Applied, type SortKey } from './recordSearchRules'
+import { NO_RANGE, effectiveSort, emptyApplied, filterCount, hasCriteria, recordCount, sortPage, type Applied, type SortKey } from './recordSearchRules'
 import { readingApplies, type DateReading } from './typedDates'
 import { useLiveMatches, type LivePick } from './LiveMatches'
 import { AllFilters, RecordsFilterRow } from './RecordsFilters'
@@ -157,7 +157,7 @@ export function Records() {
     return () => { active = false }
   }, [applied, page, setRecords, reload])
 
-  const shown = useMemo(() => sortPage(records, applied?.anywhere ? sort : 'updated'), [records, sort, applied?.anywhere])
+  const shown = useMemo(() => sortPage(records, effectiveSort(sort, !!applied?.anywhere)), [records, sort, applied?.anywhere])
   useEffect(() => { setResultsShown(!!applied && searchStatus === 'live' && records.length > 0); return () => setResultsShown(false) }, [applied, searchStatus, records.length, setResultsShown])
   const selected = records.find((r) => r.ref === selectedRef) ?? null
   const showPanel = !!selected && panelOpen
@@ -355,13 +355,13 @@ export function Records() {
             <button type="button" className="v-btn sm" onClick={() => setFiltersOpen(true)}>Open all filters</button>
           </div>}>
           {applied.anywhere
-            ? `Nothing in ${appliedSource?.name ?? 'this source'} matches “${applied.anywhere}” with these filters. Check for typos, remove a filter, try a shorter part of a name, or try another source.${sensitiveLabels.length ? ` ${sensitiveLabels.join(', ')} ${sensitiveLabels.length === 1 ? 'matches' : 'match'} the whole name only.` : ''}`
+            ? `Nothing in ${appliedSource?.name ?? 'this source'} matches “${applied.anywhere}” with these filters. Check the spelling, remove a filter, or try another source.${sensitiveLabels.length ? ` ${sensitiveLabels.join(', ')} ${sensitiveLabels.length === 1 ? 'matches' : 'match'} the whole name only.` : ''}`
             : 'Check the number for typos, remove a filter, or search a shorter part of a name. Exact fields must match in full.'}
         </EmptyCard>
       ) : (
         <>
           <ResultsHead count={records.length} hasMore={hasMore} sourceName={appliedSource?.name ?? ''} matched={applied.anywhere ? shown.map((r) => summaries[r.ref]?.matched ?? []) : []}
-            sort={applied.anywhere ? sort : 'updated'} onSort={setSort} anywhere={!!applied.anywhere} onExpandAll={expandAll} allOpen={allOpen} />
+            sort={effectiveSort(sort, !!applied.anywhere)} onSort={setSort} identifierLabel={shown.find((r) => r.identifiers[0])?.identifiers[0]?.label} anywhere={!!applied.anywhere} onExpandAll={expandAll} allOpen={allOpen} />
           <section className="rc-card rc-results">
             <ResultsList results={shown} summaries={summaries} source={appliedSource} needle={applied.anywhere} expanded={expanded} docsState={docsState} selectedRef={selectedRef}
               onToggle={toggle} onDetails={openRecord} onOpenDoc={openDoc} onRetryDocs={(ref) => { void ensureLoaded(ref).catch(() => undefined) }} onSeen={markSeen} narrow={!wide} />
@@ -398,7 +398,7 @@ export function Records() {
       {schemaStatus === 'error' ? (failure ? <LoadErrorCard title="Records didn’t load" failure={failure} onRetry={() => { setFailure(null); setReload((x) => x + 1) }} /> : null)
         : schemaStatus === 'loading' ? <section className="rc-card"><SkeletonRows rows={4} columns={4} label="Loading records" /></section>
           : !applied && nothingToSearch ? (
-            <EmptyCard title="There’s nothing to search yet." icon={<Search size={20} />}>Records appear here once a sending system delivers documents.</EmptyCard>
+            <EmptyCard title="There’s nothing to search yet" icon={<Search size={20} />}>Records appear here once a sending system delivers documents. If you expected records, tell your IT team.</EmptyCard>
           ) : applied ? results : (
             <div className="rc-start">
               <RecentlyViewed recent={recentRecords} error={recentError} sources={sources}

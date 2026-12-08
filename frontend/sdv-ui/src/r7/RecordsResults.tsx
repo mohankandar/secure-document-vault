@@ -164,7 +164,7 @@ export function resultColumns(rows: (Summary | undefined)[], source?: Source): {
 
 const valueOf = (s: Summary | undefined, label: string) => s?.preview.find((f) => f.label === label)?.value ?? ''
 
-export function ResultsHead({ count, hasMore, sourceName, matched, sort, onSort, anywhere, onExpandAll, allOpen }: { count: number; hasMore: boolean; sourceName: string; matched: Summary['matched'][]; sort: SortKey; onSort: (k: SortKey) => void; anywhere: boolean; onExpandAll: () => void; allOpen: boolean }) {
+export function ResultsHead({ count, hasMore, sourceName, matched, sort, onSort, anywhere, onExpandAll, allOpen, identifierLabel }: { identifierLabel?: string; count: number; hasMore: boolean; sourceName: string; matched: Summary['matched'][]; sort: SortKey; onSort: (k: SortKey) => void; anywhere: boolean; onExpandAll: () => void; allOpen: boolean }) {
   const where = matchedIn(matched)
   return (
     <div className="rc-results-head">
@@ -174,6 +174,7 @@ export function ResultsHead({ count, hasMore, sourceName, matched, sort, onSort,
         <select className="v-select" value={sort} onChange={(e) => onSort(e.target.value as SortKey)} aria-label="Sort this page">
           {anywhere && <option value="best">Best match</option>}
           <option value="updated">Last updated, newest first</option>
+          {identifierLabel && <option value="identifier">{identifierLabel}</option>}
         </select>
       </label>
       <button type="button" className="v-btn sm" onClick={onExpandAll}>{allOpen ? 'Hide all documents' : 'Expand all documents'}</button>

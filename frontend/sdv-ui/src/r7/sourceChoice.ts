@@ -54,4 +54,4 @@ export function defaultSource(sources: Source[]): Source | undefined {
   return pickDefault(sources, lastChoice())
 }
 
-export const NOTHING_TO_SEARCH = 'There’s nothing to search yet. Records appear here once a sending system delivers documents.'
+export const NOTHING_TO_SEARCH = 'There’s nothing to search yet. Records appear here once a sending system delivers documents. If you expected records, tell your IT team.'

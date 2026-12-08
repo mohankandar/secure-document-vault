@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Field } from './model'
-import { andList, emptyApplied, fieldValueWords, filterCount, hasCriteria, matchWord, matchedIn, mayShowPicture, panelHint, rangeWords, recordCount, sortPage } from './recordSearchRules'
+import { andList, emptyApplied, fieldValueWords, filterCount, hasCriteria, matchWord, matchedIn, mayShowPicture, panelHint, rangeWords, recordCount, sortPage, effectiveSort } from './recordSearchRules'
 import { quickRange } from './searchRouting'
 import { actionState, readsOnly } from './readOnlyActions'
 
@@ -54,9 +54,18 @@ describe('Records filters (task 0112)', () => {
   })
 
   it('sorts the page shown: best match keeps the server order, last updated is newest first', () => {
-    const rows = [{ updatedAt: '2026-11-01T00:00:00Z' }, { updatedAt: '2026-12-01T00:00:00Z' }]
+    const rows = [{ updatedAt: '2026-11-01T00:00:00Z', identifiers: [] }, { updatedAt: '2026-12-01T00:00:00Z', identifiers: [] }]
     expect(sortPage(rows, 'best')).toBe(rows)
     expect(sortPage(rows, 'updated').map((r) => r.updatedAt)).toEqual(['2026-12-01T00:00:00Z', '2026-11-01T00:00:00Z'])
+  })
+
+  it('task 0117: sorts the page by the primary identifier, numbers in order, a record without one last', () => {
+    const row = (value?: string) => ({ updatedAt: '2026-12-01T00:00:00Z', identifiers: value ? [{ label: 'Contract number', value }] : [] })
+    const rows = [row('LN-10'), row(), row('LN-9'), row('ln-2')]
+    expect(sortPage(rows, 'identifier').map((r) => r.identifiers[0]?.value ?? '-')).toEqual(['ln-2', 'LN-9', 'LN-10', '-'])
+    expect(effectiveSort('best', false)).toBe('updated')
+    expect(effectiveSort('best', true)).toBe('best')
+    expect(effectiveSort('identifier', false)).toBe('identifier')
   })
 })
 

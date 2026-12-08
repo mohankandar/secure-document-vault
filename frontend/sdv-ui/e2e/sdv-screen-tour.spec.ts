@@ -1574,6 +1574,144 @@ async function waitForReadiness(request: APIRequestContext) {
   throw new Error(`Vero was not ready after ${READY_WAIT_MS / 1000} s (last answer: ${last}). Is the backend running on 8280?`)
 }
 
+// ---- Task 0117 (SPEC §10): every v2 state on iPad (portrait 820×1180, landscape 1180×820) and in the dark theme ----
+// The iPad test runs in the "ipad" project (touch, coarse pointer, no hover), so the shots show the touch rules (44 px
+// targets, sheets below 900 px, rows instead of tables). The desktop test takes the same states in the dark theme.
+// Steps are reached at the start size (landscape or desktop), then each shot resizes and sets the theme on <html>
+// (as the theme switch in the account menu does) and puts both back. Files: .runtime/ui-checks/0117/.
+type Shot = { width: number; height: number; theme: 'light' | 'dark' }
+const IPAD_SHOTS: Shot[] = [
+  { width: 820, height: 1180, theme: 'light' }, { width: 820, height: 1180, theme: 'dark' },
+  { width: 1180, height: 820, theme: 'light' }, { width: 1180, height: 820, theme: 'dark' },
+]
+const DARK_SHOTS: Shot[] = [{ width: 1440, height: 1000, theme: 'dark' }]
+const IPAD_START = { width: 1180, height: 820 }
+
+async function v2Shots(page: Page, testInfo: TestInfo, name: string, shots: Shot[]) {
+  const back = page.viewportSize() ?? { width: 1440, height: 1000 }
+  const folder = path.resolve(process.cwd(), '..', '..', '.runtime', 'ui-checks', '0117')
+  fs.mkdirSync(folder, { recursive: true })
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+  for (const shot of shots) {
+    await page.setViewportSize({ width: shot.width, height: shot.height })
+    await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), shot.theme)
+    await page.waitForTimeout(200) // the media queries in the code (sheet or side panel) re-render
+    const file = `${name}-${shot.width}x${shot.height}-${shot.theme}`
+    const body = await page.screenshot({ path: path.join(folder, `${file}.png`), animations: 'disabled' })
+    await testInfo.attach(file, { body, contentType: 'image/png' })
+  }
+  await page.evaluate((t) => { if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme') }, before)
+  await page.setViewportSize(back)
+  await page.waitForTimeout(200)
+}
+
+/** Closes the top panel or dialog with Esc (SPEC §1: Esc closes). */
+async function closeTop(page: Page) {
+  await page.keyboard.press('Escape')
+}
+
+/** The v2 states of SPEC §10, in the order of the board IpadV2 (tweak page). Optional states need demo data. */
+async function v2States(page: Page, testInfo: TestInfo, shots: Shot[]) {
+  const shoot = (name: string) => v2Shots(page, testInfo, name, shots)
+
+  // Records: start, results, All filters (a full-height sheet on iPad), the record panel (a bottom sheet on iPad).
+  await selectRole(page, 'Business User')
+  await expectLanding(page, 'Records')
+  await waitForBusinessSearchReady(page)
+  await shoot('records-start')
+  await searchFor(page, demoRecord)
+  if (!(await expectRows(page, testInfo, `record ${demoRecord}`))) return
+  await shoot('records-results')
+  await page.getByRole('button', { name: /^Filters/ }).click()
+  await expect(page.getByRole('dialog', { name: 'All filters' })).toBeVisible({ timeout: 15000 })
+  await shoot('records-filters')
+  await closeTop(page)
+  await expect(page.getByRole('dialog', { name: 'All filters' })).toHaveCount(0)
+  await resultRows(page).filter({ hasText: demoRecord }).first().getByRole('button', { name: 'Record details' }).click()
+  const panel = recordPanel(page).or(page.getByRole('dialog').filter({ hasText: demoRecord }))
+  await expect(panel).toBeVisible({ timeout: 15000 })
+  await shoot('records-record-panel')
+
+  // Viewer (rail and side tabs as sheets on iPad; the page and zoom bar floats).
+  await panel.getByRole('button', { name: /Open documents/ }).click()
+  await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
+  await shoot('viewer-business-user')
+
+  // Viewer as the Restricted steward, and "Let IT look" from the person who opened the document (the granting side).
+  await openApp(page, '/')
+  await selectRole(page, 'Restricted Steward')
+  await openViewerFor(page, demoRecord)
+  await shoot('viewer-restricted-steward')
+  const letItLook = viewer(page).getByRole('button', { name: 'Let IT look', exact: true })
+  if (await letItLook.isVisible().catch(() => false)) {
+    await letItLook.click()
+    const grant = page.getByRole('alertdialog', { name: 'Let IT look at this document' })
+    await expect(grant).toBeVisible({ timeout: 15000 })
+    await shoot('let-it-look-grant')
+    await grant.getByRole('button', { name: 'Cancel', exact: true }).click() // nothing is granted by the tour
+  } else testInfo.annotations.push({ type: 'not-captured', description: 'Let IT look is not offered on the demo document (Highly Confidential or not offered to this role)' })
+
+  // Quarantine (the Restricted steward has the area): tiles, Open and Released; an incident opens from the right.
+  await openApp(page, '/')
+  await areaTab(page, 'Quarantine').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Quarantine' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('region', { name: 'Open incidents' })).toBeVisible({ timeout: 15000 })
+  await shoot('quarantine')
+  const incident = page.locator('.qa-row').first()
+  if (await incident.isVisible().catch(() => false)) {
+    await incident.click()
+    await expect(page.getByRole('dialog').last()).toBeVisible({ timeout: 15000 })
+    await shoot('quarantine-incident')
+    await closeTop(page)
+  }
+
+  // Business admin: For you and its decision panel (a sheet on iPad), Admin rules and oversight, read-only Records.
+  await openApp(page, '/')
+  await selectRole(page, 'Business Administrator')
+  await areaTab(page, 'For you').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'For you' })).toBeVisible({ timeout: 15000 })
+  await shoot('for-you')
+  const request = page.getByRole('region', { name: 'Waiting requests' }).locator('.fy-row-main').first()
+  if (await request.isVisible().catch(() => false)) {
+    await request.click()
+    await expect(page.getByRole('dialog').last()).toBeVisible({ timeout: 15000 })
+    await shoot('for-you-decision')
+    await closeTop(page)
+  }
+  await areaTab(page, 'Admin').click()
+  await adminTab(page, 'Search fields')
+  await shoot('admin-rules')
+  await adminTab(page, 'Legal holds')
+  await shoot('admin-oversight')
+  await areaTab(page, 'Records').click()
+  await openViewerFor(page, demoRecord)
+  await shoot('admin-records-viewer')
+
+  // IT: Status (tiles, problems by kind, access granted to IT and support: the receiving side of "Let IT look").
+  await openApp(page, '/')
+  await selectRole(page, 'IT Administrator')
+  await expect(page.getByRole('tablist', { name: 'IT sections' })).toBeVisible({ timeout: 15000 })
+  await shoot('it-status')
+
+  // Operations: inside a support session the IT admin grants (as the Platform operations test does), then ended.
+  const SESSIONS = '/api/v1/admin/support-sessions'
+  const endOpen = async () => {
+    const list = await (await page.request.get(SESSIONS, { headers: IT_HEADERS })).json() as { sessionId: string; open: boolean }[]
+    for (const s of list.filter((x) => x.open)) expect((await page.request.post(`${SESSIONS}/${s.sessionId}/end`, { headers: IT_HEADERS })).ok()).toBeTruthy()
+  }
+  await endOpen()
+  expect((await page.request.post(SESSIONS, { headers: { ...IT_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 30, reason: 'Screen tour 0117' } })).status()).toBe(201)
+  try {
+    await openApp(page, '/')
+    await selectRole(page, 'Platform Operations Administrator')
+    await expect(page.getByRole('status', { name: 'Support session' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('tablist', { name: 'Platform operations sections' })).toBeVisible({ timeout: 15000 })
+    await shoot('operations')
+  } finally {
+    await endOpen()
+  }
+}
+
 test.describe('SDV role-based screen capture', () => {
   test.beforeAll(async ({ request }) => {
     test.setTimeout(READY_WAIT_MS + 15_000) // the wait for readiness only; every step keeps its own limits
@@ -1671,7 +1809,7 @@ test.describe('SDV role-based screen capture', () => {
       await route.fulfill({ json: { ...s, sources: s.sources.filter((x) => x.fields.length === 0) } })
     })
     await reloadApp(page)
-    await expect(results.getByRole('heading', { name: 'There’s nothing to search yet.' })).toBeVisible({ timeout: 15000 })
+    await expect(results.getByRole('heading', { name: 'There’s nothing to search yet' })).toBeVisible({ timeout: 15000 })
     await expect(results).toContainText('Records appear here once a sending system delivers documents.')
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeDisabled()
     await expect(searchBox(page)).toHaveAttribute('placeholder', 'Nothing to search yet')
@@ -1691,7 +1829,7 @@ test.describe('SDV role-based screen capture', () => {
     await remember(los!.sourceId) // even a stored last choice is not used
     await areaTab(page, 'Records').click()
     await reloadApp(page)
-    await expect(results.getByRole('heading', { name: 'There’s nothing to search yet.' })).toBeVisible({ timeout: 15000 })
+    await expect(results.getByRole('heading', { name: 'There’s nothing to search yet' })).toBeVisible({ timeout: 15000 })
     await expect(results).toContainText('Records appear here once a sending system delivers documents.')
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeDisabled()
     await expect(searchBox(page)).toHaveAttribute('placeholder', 'Nothing to search yet')
@@ -2792,6 +2930,7 @@ test.describe('SDV role-based screen capture', () => {
     const ended = page.getByRole('alertdialog', { name: 'Your sign-in has ended' })
     await expect(ended).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'sign-in-ended')
+    await v2Shots(page, testInfo, 'sign-in-ended', [...IPAD_SHOTS, ...DARK_SHOTS]) // task 0117: SPEC §10's sign-in ended
     apiEnded = false
     await ended.getByRole('button', { name: 'Sign in again' }).click()
     await expect(accountButton(page)).toHaveAttribute('aria-label', /Maya Okafor/, { timeout: 15000 })
@@ -3174,5 +3313,18 @@ test.describe('SDV role-based screen capture', () => {
     await checksChecks(page, OPS_HEADERS)
     await aboutChecks(page, testInfo, 'operations', 'configuration', 'Aiko Tanaka')
     await endOpen()
+  })
+
+  test('Every v2 state on iPad, portrait and landscape, light and dark (task 0117)', async ({ page }, testInfo) => {
+    test.skip(isDesktop(testInfo), 'Runs in the iPad project (touch, coarse pointer, no hover).')
+    test.setTimeout(420_000)
+    await page.setViewportSize(IPAD_START)
+    await v2States(page, testInfo, IPAD_SHOTS)
+  })
+
+  test('Every v2 state in the dark theme (task 0117)', async ({ page }, testInfo) => {
+    test.skip(!isDesktop(testInfo), 'Runs once per tour (desktop only); the iPad project takes its own dark shots.')
+    test.setTimeout(300_000)
+    await v2States(page, testInfo, DARK_SHOTS)
   })
 })

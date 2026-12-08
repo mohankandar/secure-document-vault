@@ -12,7 +12,7 @@
 .tb-tab[aria-current='page'] { background: var(--tab-on, var(--surface-2)); font-weight: 600; }
 .tb-count { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--warn-bg, var(--surface-2)); color: var(--warn-ink, var(--ink)); }
 .tb-count.needs { background: var(--needs); color: var(--needs-ink); }
-.tb-count.bad { background: var(--kind-red); color: #ffffff; }
+.tb-count.bad { background: var(--kind-red); color: var(--on-kind); }
 .tb-grow { flex: 1; }
 .tb-command { display: none; align-items: center; gap: 8px; min-width: 0; width: 300px; min-height: 40px; padding: 0 10px 0 12px; border: 1px solid var(--control, var(--line)); border-radius: 6px; background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; flex: none; transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
 .tb-command:active { transform: scale(.97); }

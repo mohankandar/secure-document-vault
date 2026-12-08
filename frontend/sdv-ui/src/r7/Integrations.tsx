@@ -128,7 +128,7 @@ export function Integrations() {
         <header className="v-panel-head int-list-head"><h2 id="int-list-h">Sending systems{loaded ? ` · ${sources.length}` : ''}</h2>
           <button type="button" className="v-btn sm primary" onClick={() => setEditor('new')}><Plus size={14} aria-hidden />Add</button></header>
         <div className="int-items">
-          {!loaded ? <SkeletonRows rows={3} columns={1} label="Loading sending systems" /> : sources.length === 0 ? <p className="muted">No sending systems yet. Add the first one.</p> : sources.map((s) => {
+          {!loaded ? <SkeletonRows rows={3} columns={1} label="Loading sending systems" /> : sources.length === 0 ? (error ? null : <p className="muted">No sending systems yet. Add the first one.</p>) : sources.map((s) => {
             const line = statusLine(s, summaries[s.sourceId])
             return <button key={s.sourceId} type="button" className="int-item" aria-pressed={s.sourceId === selectedId} onClick={() => setSelectedId(s.sourceId)}>
               <strong>{s.displayName}</strong><span className={`int-status ${line.tone}`}><span className={`v-dot ${line.tone === 'ok' ? 'g' : line.tone === 'warn' ? 'y' : ''}`} aria-hidden />{line.text}</span>
@@ -329,7 +329,7 @@ function SourceEditor({ mode, source, fields, others, idp, standard, onClose, on
           <span><strong>{AUTH[t].title}</strong><small className="muted">{AUTH[t].sentence(idp)}</small></span>
         </label>)}
       </fieldset>
-      <label className="v-field"><span>Where the secret is kept</span><input className="v-input mono" value={credential} maxLength={300} onChange={(e) => setCredential(e.target.value)} placeholder="For example: okta/loan-origination-client" />
+      <label className="v-field"><span>Where the secret is kept</span><input className="v-input mono" value={credential} maxLength={300} onChange={(e) => setCredential(e.target.value)} placeholder="For example: sdv/loan-origination-client" />
         <small className="faint">The name of the entry in your secrets store, never the secret itself. {NEVER_SECRET}</small></label>
       <details className="int-advanced"><summary>Advanced (usually leave as is)</summary>
         <p className="faint">Leave a box empty to use {standard ? "Vero's standard limit, shown in the box" : STANDARD}. A system's own limit counts only when it is lower than the standard.</p>

@@ -332,7 +332,10 @@ function useFocusInside(ref: React.RefObject<HTMLElement | null>) {
   }, [ref])
 }
 
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+/** The person asked for reduced motion (SPEC §2): nothing slides or scrolls smoothly. */
+export const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+/** Task 0117: a scroll the app starts is smooth, unless the person asked for reduced motion. */
+export const scrollBehavior = (): ScrollBehavior => (reducedMotion() ? 'auto' : 'smooth')
 
 /**
  * Task 0111 (SPEC §1, §3): the panel. It opens on top of the list from the right (never a column that squeezes the

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, Minus, Plus } from 'lucide-react'
 import { failureText } from './CardError'
+import { scrollBehavior } from './ui'
 import { PAGE_BASE_WIDTH, PAGE_RATIO, ZOOM_LEVELS, clampPage, clampZoom, renderScale, sheetWidth, stepZoom, typingIn, zoomChoice, zoomPercent, type Zoom } from './viewerRules'
 
 // Task 0113 (SPEC §5): the reading area of the viewer, shared by the document viewer and IT's read-only look. Pages
@@ -84,7 +85,7 @@ export function PageStage({ docKey, scrollKey, pageTotal, ready, loadPage, zoom,
 
   const goPage = useCallback((p: number) => {
     const n = clampPage(p, pageTotal)
-    sheetRefs.current[n - 1]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    sheetRefs.current[n - 1]?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     onPage(n)
   }, [pageTotal, onPage])
   controls.current = { goPage }

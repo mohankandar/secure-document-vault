@@ -151,10 +151,10 @@ export function ProblemsBlock({ role, state }: { role: Role; state: ProblemsStat
     <KindChips problems={problems} filter={filter} onFilter={setFilter} onCheckAgain={checkAgain} />
     {error && <FailureNotice failure={error} loadTitle="Problems didn't load" onRetry={checkAgain} />}
     {data && <ProblemNotes data={data} problems={problems} />}
-    <section className="v-panel flush" aria-label="Problems">
-      {!data && !error ? <SkeletonRows rows={3} columns={role === 'platform' ? 6 : 5} label="Loading problems" />
+    {(data || !error) && <section className="v-panel flush" aria-label="Problems">
+      {!data ? <SkeletonRows rows={3} columns={role === 'platform' ? 6 : 5} label="Loading problems" />
         : <ProblemList problems={problems} filter={filter} showCodes={role === 'platform'} openId={open?.id} onOpen={setOpen} />}
-    </section>
+    </section>}
     {data && <UnidentifiedAttempts count={data.unidentifiedIntakeAttemptCount ?? 0} attempts={data.unidentifiedIntakeAttempts ?? []} />}
     {open && (
       <Drawer eyebrow={KIND_WORDS[open.kind].label} title={problemWordsFor(open).what} onClose={() => { setOpen(null); setCopied(false) }}>
