@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { licenceView, usageExport } from './liveApi'
 import { exportFailureText, FailureNotice, loadFailed, type Failure } from './CardError'
-import { licenceDay, licenceSentence, useAmount, useName, useNote, type LicenceView } from './licenceWords'
+import { CLOCK_BEHIND, licenceDay, licenceSentence, useAmount, useName, useNoteWords, type LicenceView } from './licenceWords'
 import { ApiRequestError } from '../api'
-import { Callout, Panel } from './ui'
+import { Callout, Panel, SkeletonRows } from './ui'
 
-// Task 0075: the licence's state and this entity's use of it: Business administration, Licence and IT, About. IT also saves
-// the usage file. Never a price.
+// Task 0075: the licence's state and this entity's use of it: Admin › Licence and IT, About. IT also saves the usage file.
+// Never a price.
 
 export function Licence({ role }: { role: 'businessAdmin' | 'tenantIt' }) {
   const [data, setData] = useState<LicenceView | null>(null)
@@ -18,30 +18,39 @@ export function Licence({ role }: { role: 'businessAdmin' | 'tenantIt' }) {
     return () => { live = false }
   }, [role, reload])
   if (error) return <FailureNotice failure={error} loadTitle="The licence didn't load" onRetry={() => setReload((n) => n + 1)} />
-  if (!data) return <p className="muted">Loading…</p>
-  const s = licenceSentence(data)
+  if (!data) return <section className="v-panel flush"><SkeletonRows rows={4} columns={3} label="Loading the licence" /></section>
   return <section aria-label="Licence" className="stack">
-    <Callout tone={s.tone} title={s.title}>{s.text}</Callout>
-    {data.clockBehind && <Callout tone="warn" title="The server’s clock is behind">{data.clockMessage} The licence’s dates count on. IT corrects the clock.</Callout>}
-    <Panel title="Licence">
-      <dl className="v-kv">
-        <div><dt>Licence</dt><dd>{data.licenceId}, version {data.version}{data.testEnvironment ? ' (test environment)' : ''}</dd></div>
-        <div><dt>Customer</dt><dd>{data.customer}</dd></div>
-        <div><dt>Starts</dt><dd>{licenceDay(data.startsOn)}</dd></div>
-        <div><dt>Ends</dt><dd>{data.expiresOn ? licenceDay(data.expiresOn) : 'No end date'}</dd></div>
-        {data.updatesUntil && <div><dt>Updates until</dt><dd>{licenceDay(data.updatesUntil)}</dd></div>}
-        {data.renewalStartsOn && <div><dt>Renewal starts</dt><dd>{licenceDay(data.renewalStartsOn)}</dd></div>}
-        <div><dt>Entities</dt><dd>{data.entities}</dd></div>
-      </dl>
-    </Panel>
-    <Panel flush title="This entity’s use this month">
-      {data.usage.length === 0 ? <p className="muted" style={{ padding: 16 }}>The licence doesn’t list this entity.</p> :
-      <table className="v-table" aria-label="Use this month"><thead><tr><th>What</th><th>Used</th><th>Note</th></tr></thead>
-        <tbody>{data.usage.map((u) => <tr key={u.type}><td className="lead" data-label="What">{useName(u.type)}</td><td data-label="Used">{useAmount(u)}</td><td data-label="Note">{useNote(u) || '—'}</td></tr>)}</tbody></table>}
-      <p className="faint" style={{ padding: '4px 16px 12px', margin: 0, fontSize: 13 }}>Counted, never stopped: work goes on over an allowance. Storage is counted once a day; seats are the month’s highest count.</p>
-    </Panel>
+    <LicenceBody data={data} />
     {role === 'tenantIt' && <UsageFile />}
   </section>
+}
+
+/**
+ * Task 0116 (SPEC §9, board AdminOversight "Licence"): the banner (valid, ending, ended), the licence's facts and this
+ * entity's use this month (storage, people at the same time, stewards and administrators). Never a price.
+ */
+export function LicenceBody({ data }: { data: LicenceView }) {
+  const s = licenceSentence(data)
+  return <>
+    <Callout tone={s.tone} title={s.title}>{s.text}</Callout>
+    {data.clockBehind && <Callout tone="warn" title={CLOCK_BEHIND.title}>{CLOCK_BEHIND.text}</Callout>}
+    <section className="v-panel adm-facts" aria-label="Licence facts">
+      <div><span className="faint">Customer</span><span>{data.customer}</span></div>
+      <div><span className="faint">Licence</span><span>{data.licenceId}, version {data.version}{data.testEnvironment ? ' (test environment)' : ''}</span></div>
+      <div><span className="faint">Starts</span><span>{licenceDay(data.startsOn)}</span></div>
+      <div><span className="faint">Ends</span><span>{data.expiresOn ? licenceDay(data.expiresOn) : 'No end date'}</span></div>
+      {data.updatesUntil && <div><span className="faint">Updates until</span><span>{licenceDay(data.updatesUntil)}</span></div>}
+      {data.renewalStartsOn && <div><span className="faint">Renewal starts</span><span>{licenceDay(data.renewalStartsOn)}</span></div>}
+      <div><span className="faint">Entities</span><span>{data.entities}</span></div>
+    </section>
+    <section className="v-panel flush" aria-labelledby="lic-use">
+      <header className="adm-head"><h2 id="lic-use">This entity’s use this month</h2></header>
+      {data.usage.length === 0 ? <p className="muted adm-pad">The licence doesn’t list this entity.</p> :
+        <table className="v-table" aria-label="Use this month"><thead><tr><th>What</th><th>Used</th><th>Note</th></tr></thead>
+          <tbody>{data.usage.map((u) => <tr key={u.type}><td className="lead" data-label="What">{useName(u.type)}</td><td data-label="Used">{useAmount(u)}</td><td data-label="Note" className={u.level === 'WITHIN' ? 'faint' : undefined}>{useNoteWords(u)}</td></tr>)}</tbody></table>}
+      <p className="faint adm-note">Counted, never stopped: work goes on over an allowance. Storage is counted once a day; seats are the month’s highest count.</p>
+    </section>
+  </>
 }
 
 function UsageFile() {

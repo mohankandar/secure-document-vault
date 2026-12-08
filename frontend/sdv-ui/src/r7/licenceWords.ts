@@ -24,3 +24,12 @@ export const useName = (type: string) => USE[type] ?? type
 export const useAmount = (u: LicenceUse) => `${u.used.toLocaleString()}${u.limit ? ` of ${u.limit.toLocaleString()}` : ''}${u.type === 'STORAGE' ? ' GB' : ''}`
 /** Nothing is ever stopped by an allowance. */
 export const useNote = (u: LicenceUse) => LEVEL[u.level]
+/** Task 0116 (board AdminOversight "Licence"): how each use is counted. */
+const BASIS: Record<string, string> = { STORAGE: 'Counted once a day', CONCURRENT_SEATS: 'Month’s highest', NAMED_SEATS: 'Month’s highest' }
+export const useBasis = (type: string) => BASIS[type] ?? ''
+/** The note column: how it is counted, then how near the allowance it is ("Month’s highest · Near the allowance"). */
+export const useNoteWords = (u: LicenceUse) => [useBasis(u.type), useNote(u)].filter(Boolean).join(' · ') || '—'
+/**
+ * Task 0116: the clock note in Vero's words; the server's clockMessage is not shown (screens show no server text).
+ */
+export const CLOCK_BEHIND = { title: 'The server’s clock is behind', text: 'The licence’s dates count on. IT corrects the clock.' }

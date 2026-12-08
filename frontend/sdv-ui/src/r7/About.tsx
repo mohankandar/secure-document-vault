@@ -4,7 +4,7 @@ import { signInSummary } from '../auth'
 import { identityOverview, systemInfo, type IdentityOverview } from './liveApi'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
 import { PRODUCT_NAME } from './brand'
-import { TechDetails, fmtDateTime } from './ui'
+import { SkeletonRows, TechDetails, fmtDateTime } from './ui'
 import { Licence } from './Licence'
 import { fmtWhen } from './opsWords'
 
@@ -39,12 +39,14 @@ export function About({ role }: { role: 'platform' | 'tenantIt' }) {
   }, [role, reload])
 
   if (error) return <FailureNotice failure={error} loadTitle="About this installation didn't load" onRetry={() => setReload((n) => n + 1)} />
-  if (!info) return <p className="muted">Loading…</p>
+  if (!info) return <SkeletonRows rows={2} columns={3} label="Loading about this installation" />
   const facts: [string, string][] = [
     ['Product', `${PRODUCT_NAME} ${info.version}`],
     ['Status', info.status === 'UP' ? 'Working' : 'Not working fully. Platform operations › Health says what is wrong'],
     ['Organization', tenant ?? 'Not known'],
     ['Sign-in', signInWords(identity)],
+    // Task 0116 (boards ItAdmin, PlatformOps "About"): whether the database matches this version (checked at start).
+    ...(info.databaseSchema ? [['Database', info.databaseSchema.state === 'CURRENT' ? 'Matches this version' : (role === 'platform' ? 'Doesn’t match this version. Health says what to do' : 'Doesn’t match this version. Ask your installer to run the schema step')]] as [string, string][] : []),
     ['Checked', fmtWhen(info.timestamp)],
   ]
   const technical: [string, string][] = [

@@ -19,7 +19,7 @@ Screens (frontend):
 
 - `frontend/sdv-ui/src/r7/EntityChoice.tsx`: entity chooser, first-start form, "no entity activated yet" message, switch.
 - `frontend/sdv-ui/src/r7/firstStartWords.ts`: form checks (name up to 120 characters, licence file up to 200 000 characters) and refusal words.
-- `frontend/sdv-ui/src/r7/Licence.tsx` and `licenceWords.ts`: licence state, dates, this entity's use this month, usage file (IT only). Shown in `Governance.tsx` (tab `licence`, Business Admin) and `About.tsx` (IT).
+- `frontend/sdv-ui/src/r7/Licence.tsx` and `licenceWords.ts`: licence state, dates, this entity's use this month, usage file (IT only); the server's `clockMessage` is not shown, Vero's own sentence is (task 0116). Shown in `Governance.tsx` (tab `licence`, Business Admin) and `About.tsx` (IT).
 - `frontend/sdv-ui/src/r7/TenantAdmin.tsx`: the IT area frame and its tabs (Storage, Sign-in, Integrations, Notifications, Problems, Audit report, About); it holds no entity logic itself.
 - `frontend/sdv-ui/src/r7/topbar/AccountMenu.tsx`: entity switch (see SECURITY-MAP).
 

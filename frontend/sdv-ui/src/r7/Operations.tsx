@@ -9,7 +9,8 @@ import { Checks } from './Checks'
 import { AuditLog, AuditWords } from './AuditLog'
 import { isMeaningfulActivity } from './auditWords'
 import { About } from './About'
-import { Banner, Callout, Panel, TechDetails, fmtDateTime } from './ui'
+import { Banner, Callout, Panel, SkeletonRows, TechDetails, fmtDateTime } from './ui'
+import { OpsSessionBar } from './OpsSession'
 import {
   SERVICE_KEYS, SERVICE_STATE_WORDS, SERVICE_WORDS, ago, asLiveVolume, canStoreWords, cleanupWords, fmtWhen, overviewSentence, whenNext,
   problemKinds, problemTotal, serviceSentence, serviceState, servicesDown, storageRoleWord, storageWhatToDo, volumeNeedsAttention,
@@ -17,29 +18,38 @@ import {
 
 // Task 0012 (change 9): Platform operations Overview, Storage (read-only) and Health in plain words; About is shared
 // with IT. Codes, paths and raw fields are only under Technical details.
+// Task 0116 item 4 (SPEC §9, boards PlatformOps, IpadV2 "Platform operations"): the support-session bar under the
+// header (OpsSession.tsx), Checks with the diagnostic bundle in its own tab (before inside Health), Audit log, and
+// Problems by kind with codes (Problems.tsx). Outside a session the server gives this area nothing (Shell shows
+// OpsNoSession).
 
 const LEDE: Record<string, string> = {
   overview: 'How Vero is doing right now.',
-  problems: 'Documents that could not be stored, and deliveries still missing documents.',
+  problems: 'Documents that could not be stored or are stuck, and deliveries still missing documents.',
   storage: 'How full each storage volume is. IT adds and changes volumes.',
   health: 'The services Vero depends on, and its automatic cleanup.',
+  checks: 'What Vero depends on, each with its state and what to do, and the diagnostic bundle for support.',
   audit: 'Everything people and systems did in Vero. Document content is never shown here.',
   about: 'The facts support will ask for.',
 }
 
 export function Operations() {
   const { route } = useStore()
-  const tab = AREA_TABS.operations.find((t) => t.id === route.tab)!
-  return (
-    <AreaFrame crumbs={['Platform operations', tab.label]} title={route.tab === 'about' ? 'About this installation' : tab.label} lede={LEDE[route.tab]}>
-      {route.tab === 'overview' && <Overview />}
-      {route.tab === 'problems' && <Problems role="platform" />}
-      {route.tab === 'storage' && <OpsStorage />}
-      {route.tab === 'health' && <Health />}
-      {route.tab === 'audit' && <AuditLog />}
-      {route.tab === 'about' && <About role="platform" />}
+  const tab = AREA_TABS.operations.find((t) => t.id === route.tab) ?? AREA_TABS.operations[0]
+  return <>
+    <OpsSessionBar />
+    <AreaFrame crumbs={['Platform operations', tab.label]} title={tab.id === 'about' ? 'About this installation' : tab.label} lede={LEDE[tab.id]}>
+      <div className="ops-area">
+        {tab.id === 'overview' && <Overview />}
+        {tab.id === 'problems' && <Problems role="platform" />}
+        {tab.id === 'storage' && <OpsStorage />}
+        {tab.id === 'health' && <Health />}
+        {tab.id === 'checks' && <Checks role="platform" />}
+        {tab.id === 'audit' && <AuditLog />}
+        {tab.id === 'about' && <About role="platform" />}
+      </div>
     </AreaFrame>
-  )
+  </>
 }
 
 /** The operations summary and the last cleanup run, with when they were read and how long the read took. */
@@ -98,7 +108,7 @@ function Overview() {
   }, [])
 
   if (error) return <FailureNotice failure={error} loadTitle="The overview didn't load" onRetry={() => void load()} />
-  if (!data) return <p className="muted">Loading…</p>
+  if (!data) return <SkeletonRows rows={4} columns={4} label="Loading the overview" />
   const volumes = data.storageVolumes.map(asLiveVolume)
   const lead = overviewSentence(data, volumes, cleanup)
   const total = problemTotal(data)
@@ -144,7 +154,7 @@ function Overview() {
       ))}
     </div>
     <Panel flush title="Latest activity" actions={<button type="button" className="v-link" onClick={() => navigate('operations', 'audit')}>All activity →</button>}>
-      {latest === undefined ? <p className="muted" style={{ padding: 16 }}>Loading…</p>
+      {latest === undefined ? <SkeletonRows rows={3} columns={2} label="Loading the latest activity" />
         : latest === null ? <p className="muted" style={{ padding: 16 }}>The latest activity didn’t load. Open Audit to see it.</p>
         : latest.length === 0 ? <p className="muted" style={{ padding: 16 }}>Nothing lately besides searches and routine views. All activity shows everything.</p>
         : <ul className="ov-activity" aria-label="Latest activity">{latest.map((e) => <li key={e.auditEventId}><span className="faint">{fmtWhen(e.occurredAt)}</span><span><AuditWords e={e} /></span></li>)}</ul>}
@@ -155,13 +165,13 @@ function Overview() {
 function OpsStorage() {
   const { data, error, load } = useOps(false)
   if (error) return <FailureNotice failure={error} loadTitle="Storage didn't load" onRetry={() => void load()} />
-  if (!data) return <p className="muted">Loading…</p>
+  if (!data) return <SkeletonRows rows={2} columns={4} label="Loading storage" />
   const volumes = data.storageVolumes.map(asLiveVolume)
   const todo = storageWhatToDo(volumes)
   return <>
     <section className="v-panel">
       {volumes.length === 0 ? <p className="muted" style={{ padding: 16 }}>No storage volume is set up. The customer’s IT adds one.</p> :
-      <table className="v-table" aria-label="Storage volumes">
+      <table className="v-table ops-rows" aria-label="Storage volumes">
         <thead><tr><th>Volume</th><th>Role</th><th style={{ width: '26%' }}>How full</th><th>Can store new documents</th></tr></thead>
         <tbody>{volumes.map((v) => { const can = canStoreWords(v), pct = v.capacity?.usedPercent; return (
           <tr key={v.volume.volumeId}>
@@ -175,7 +185,7 @@ function OpsStorage() {
     {todo.length ? <Banner lead="What to do:">{todo.join(' ')}</Banner>
       : <Banner tone="info" lead="What to do:">Nothing right now. The customer’s IT adds and changes volumes; this page only shows them.</Banner>}
     <TechDetails hint="folder paths, thresholds, last check, write test result">
-      <table className="v-table" aria-label="Storage technical details"><thead><tr><th>Volume</th><th>Folder</th><th>Warns at · stops at</th><th>Order</th><th>Last check</th><th>Write test</th></tr></thead>
+      <table className="v-table ops-rows" aria-label="Storage technical details"><thead><tr><th>Volume</th><th>Folder</th><th>Warns at · stops at</th><th>Order</th><th>Last check</th><th>Write test</th></tr></thead>
         <tbody>{data.storageVolumes.map((v) => <tr key={v.volumeId}>
           <td data-label="Volume">{v.displayName}<div className="mono faint">{v.volumeId}</div></td>
           <td data-label="Folder" className="mono">{v.rootPath ?? '—'}</td>
@@ -214,7 +224,7 @@ function Health() {
       {SERVICE_KEYS.map((k) => { const s = serviceSentence(k, data[k]?.status); return s && serviceState(data[k]?.status) !== 'notConfigured'
         ? <Callout key={k} tone="bad" title={`${SERVICE_WORDS[k].name} isn’t working`}>{s}</Callout> : null })}
       <section className="v-panel">
-        <table className="v-table" aria-label="Services"><thead><tr><th>Service</th><th>What it does</th><th>Status</th></tr></thead>
+        <table className="v-table ops-rows" aria-label="Services"><thead><tr><th>Service</th><th>What it does</th><th>Status</th></tr></thead>
           <tbody>{SERVICE_KEYS.map((k) => { const st = serviceState(data[k]?.status); return (
             <tr key={k}><td className="lead" data-label="Service"><strong style={{ fontWeight: 500 }}>{SERVICE_WORDS[k].name}</strong></td>
               <td data-label="What it does">{SERVICE_WORDS[k].does}</td>
@@ -222,7 +232,7 @@ function Health() {
                 {st === 'notConfigured' && <div className="faint">{serviceSentence(k, data[k]?.status)}</div>}</td></tr>) })}</tbody></table>
       </section>
     </>}
-    {!schemaOff && <Checks role="platform" at={checkedAt} />}
+    <p className="faint">The checks of everything Vero depends on, and the diagnostic bundle, are under Checks.</p>
     {!schemaOff && <section className={`v-panel ov-cleanup ${sweep.tone}`} aria-label="Automatic cleanup"><div className="v-panel-body">
       <h2 className="v-sec">Automatic cleanup</h2>
       {cleanupError ? <p>Vero couldn’t say how automatic cleanup is doing. Check now again.</p> : <>

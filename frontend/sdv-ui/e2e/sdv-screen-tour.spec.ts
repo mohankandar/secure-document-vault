@@ -156,24 +156,27 @@ async function expectReadOnlyRecords(page: Page, testInfo: TestInfo, adminArea: 
   await expect(areaTab(page, adminArea)).toHaveAttribute('aria-current', 'page')
 }
 
-/** Business administration (task 0008): People & roles, Roles & permissions save, and a card that fails to load. */
+/**
+ * Admin › Roles and permissions (task 0008; task 0116: People & roles is part of it): the roles with the guidance, the
+ * permissions saved with Save changes, and a card that fails to load.
+ */
 async function businessAdminChecks(page: Page, testInfo: TestInfo) {
-  const sections = page.getByRole('tablist', { name: 'Business administration sections' })
-  await sections.getByRole('tab', { name: 'People & roles' }).click()
-  const people = page.locator('table.v-table')
+  await adminTab(page, 'Roles and permissions')
+  const people = page.getByRole('table', { name: 'Roles' })
   await expect(people).toContainText('Name in your sign-in system')
   await expect(people).toContainText('Can change in Vero')
-  // Task 0025: Restricted steward is listed too, read-only (Fixed).
+  // Task 0025: Restricted steward is listed too, read-only (No).
   await expect(people.locator('tbody tr')).toHaveCount(5)
-  await expect(people.locator('tbody tr').filter({ hasText: 'RESTRICTED_STEWARD' })).toContainText('Fixed')
+  await expect(people.locator('tbody tr').filter({ hasText: 'RESTRICTED_STEWARD' })).toContainText('No')
   await expect(people.locator('tbody')).not.toContainText(/Platform operations/i)
   await expect(page.getByText(/Claim value/)).toHaveCount(0)
+  await expect(page.getByText(/To give someone a role,/)).toBeVisible()
+  await expect(page.getByText(/Okta/)).toHaveCount(0)
 
-  await sections.getByRole('tab', { name: 'Roles & permissions' }).click()
-  const print = page.getByRole('switch', { name: 'Print for Business user' })
+  const print = page.getByRole('switch', { name: 'Business user: Print' })
   await expect(print).toBeVisible({ timeout: 15000 })
   await expect(page.getByText(/Baseline|PRINT_DOCUMENT|PERMANENT_REDACTION/)).toHaveCount(0)
-  await expect(page.locator('table.v-table tbody tr').first()).toContainText('Always on')
+  await expect(page.getByRole('table', { name: 'What each role may do' }).locator('tbody tr').first()).toContainText('Always on')
   const before = await print.getAttribute('aria-checked')
   // Task 0035: the role rules as they were, put back through the API if a step below stops halfway.
   const rolesNow = async () => (await (await page.request.get('/api/v1/admin/role-capabilities', { headers: ADMIN_HEADERS })).json() as { roles: Record<string, Record<string, boolean>> }).roles
@@ -182,7 +185,7 @@ async function businessAdminChecks(page: Page, testInfo: TestInfo) {
     for (const _ of [0, 1]) {
       // Change, save, then change back and save again, so the role rules end as they started.
       await print.click()
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.getByRole('button', { name: 'Save changes', exact: true }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Permissions saved' }).last()).toBeVisible({ timeout: 15000 })
     }
     await expect(print).toHaveAttribute('aria-checked', before ?? 'false')
@@ -202,8 +205,8 @@ async function businessAdminChecks(page: Page, testInfo: TestInfo) {
       json: { code: 'SDV-SYS-018', message: 'HikariPool-1 - Connection is not available, request timed out', reference: 'tour-ref-busy', timestamp: '2026-11-22T10:00:00Z' } })
     return route.fulfill({ status: 500, json: { message: 'ApiRequestError: not mocked' } })
   })
-  await sections.getByRole('tab', { name: 'People & roles' }).click()
-  await sections.getByRole('tab', { name: 'Roles & permissions' }).click()
+  await adminTab(page, 'Notifications')
+  await adminTab(page, 'Roles and permissions')
   const card = page.getByRole('alert', { name: "Roles & permissions didn't load" })
   await expect(card).toBeVisible({ timeout: 15000 })
   await expect(card).toContainText('Something went wrong in Vero.')
@@ -227,7 +230,7 @@ async function businessAdminChecks(page: Page, testInfo: TestInfo) {
   await capture(page, testInfo, 'card-error-network')
   fail = null
   await card.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('switch', { name: 'Print for Business user' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('switch', { name: 'Business user: Print' })).toBeVisible({ timeout: 15000 })
   await page.unroute('**/api/v1/admin/role-capabilities')
 }
 
@@ -236,12 +239,22 @@ async function businessAdminChecks(page: Page, testInfo: TestInfo) {
 const ADMIN_HEADERS = { 'X-SDV-Tenant-Id': 'bd960ee9-9d54-5053-9958-92aaa54893a6', 'X-SDV-Subject': 'local-business-admin', 'X-SDV-Roles': 'BUSINESS_ADMIN' }
 /** A demo record with First Name Ava and Last Name Patel (seeded with -FreshTestData). */
 const titleRecord = process.env.SDV_DEMO_TITLE_CONTRACT ?? '300000000076'
-const sectionTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Business administration sections' }).getByRole('tab', { name })
+/** Task 0116: Admin's pages sit in groups (Access · Records rules · Oversight); the group first, then the page. */
+const ADMIN_GROUP_OF: Record<string, string> = {
+  'Roles and permissions': 'Access', Notifications: 'Access', 'Search fields': 'Records rules', 'Keeping documents': 'Records rules',
+  'Legal holds': 'Oversight', Restrictions: 'Oversight', 'Decisions made': 'Oversight', Reports: 'Oversight', 'Audit reports': 'Oversight', Licence: 'Oversight',
+}
+async function adminTab(page: Page, name: string) {
+  await page.getByRole('tablist', { name: 'Admin groups' }).getByRole('tab', { name: ADMIN_GROUP_OF[name], exact: true }).click()
+  const tab = page.getByRole('tablist', { name: 'Admin sections' }).getByRole('tab', { name, exact: true })
+  await tab.click()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  return tab
+}
 
-/** Starts a keeping rule through the New rule panel. amount is ignored for Forever. */
+/** Fills in a keeping rule in "Changing the rule" (task 0116: a form on the page). amount is ignored for Forever. */
 async function startKeepingRule(page: Page, amount: string, unit: 'years' | 'months' | 'days' | 'forever', why: string) {
-  await page.getByRole('button', { name: 'New rule' }).click()
-  const panel = page.getByRole('dialog', { name: 'New rule for how long to keep' })
+  const panel = page.getByRole('region', { name: 'Changing the rule' })
   await panel.getByLabel('Unit').selectOption(unit)
   if (unit !== 'forever') await panel.getByLabel('How many').fill(amount)
   await panel.getByLabel('Why this changed').fill(why)
@@ -252,10 +265,10 @@ async function startKeepingRule(page: Page, amount: string, unit: 'years' | 'mon
 /** Saving a keeping rule adds permanent rows to Earlier rules, so that step only runs with SDV_KEEPING_RULE_REGRESSION=1. */
 const keepingRegression = process.env.SDV_KEEPING_RULE_REGRESSION === '1'
 
-/** The rule in use reads in words and the New rule panel explains itself. Opt-in: a new rule in years saves and is listed under Earlier rules; the earlier rule is then put back. */
+/** The rule in use reads in words and the new rule form explains itself. Opt-in: a new rule in years saves and the rule before it is listed under Earlier rules; the earlier rule is then put back. */
 async function keepingDocumentsChecks(page: Page, testInfo: TestInfo) {
-  await sectionTab(page, 'Keeping documents').click()
-  const current = page.getByRole('region', { name: 'Rule in use' }).locator('.keep-rule')
+  await adminTab(page, 'Keeping documents')
+  const current = page.getByRole('region', { name: 'Rule in use' }).locator('.adm-big')
   await expect(current).toHaveText(/^Keep (forever|for )/, { timeout: 15000 })
   await expect(page.getByText(/Superseded|Version \d|Indefinite/)).toHaveCount(0)
   await expect(page.getByText('Counted from the day each document arrives.')).toBeVisible()
@@ -267,27 +280,26 @@ async function keepingDocumentsChecks(page: Page, testInfo: TestInfo) {
   // Saving adds two rows to Earlier rules that can never be removed, so it only runs on request (owner, 2026-11-18).
   if (!keepingRegression) {
     await panel.getByRole('button', { name: 'Cancel' }).click()
-    await expect(panel).toHaveCount(0)
+    await expect(panel.getByLabel('This change has been approved')).not.toBeChecked()
     await expect(current).toHaveText(before)
     return
   }
-  await panel.getByRole('button', { name: 'Start using this rule' }).click()
+  await panel.getByRole('button', { name: 'Start new rule' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'New rule in use' }).last()).toBeVisible({ timeout: 15000 })
   await expect(current).toHaveText('Keep for 7 years')
-  const earlier = page.locator('table.v-table').filter({ hasText: 'Set by' })
-  await expect(earlier.locator('tbody tr').first()).toContainText('Keep for 7 years')
-  await expect(earlier.locator('tbody tr').first()).toContainText('In use')
-  await expect(earlier.locator('tbody tr').first()).toContainText('e2e tour: seven years')
+  const inUse = page.getByRole('region', { name: 'Rule in use' })
+  await expect(inUse).toContainText('e2e tour: seven years')
   // The person's name is kept with each new rule (task 0019 follow-up); never the sign-in ID.
-  await expect(earlier.locator('tbody tr').first()).toContainText('Priya Natarajan')
-  await expect(page.getByRole('region', { name: 'Rule in use' })).toContainText('Set by Priya Natarajan')
-  await expect(earlier.locator('tbody tr').nth(1)).toContainText(before)
+  await expect(inUse).toContainText('Priya Natarajan')
+  await page.getByRole('button', { name: /^Earlier rules/ }).click()
+  const earlier = page.getByRole('table', { name: 'Earlier rules' })
+  await expect(earlier.locator('tbody tr').first()).toContainText(before)
   await capture(page, testInfo, 'keeping-documents-earlier-rules')
 
   // Put the earlier rule back (rules are never edited, so this is one more rule in the list).
   const m = /^Keep for ([\d,]+) (year|month|day)s?$/.exec(before)
   const back = await startKeepingRule(page, m ? m[1].replace(/,/g, '') : '', m ? (`${m[2]}s` as 'years' | 'months' | 'days') : 'forever', 'e2e tour: back to the earlier rule')
-  await back.getByRole('button', { name: 'Start using this rule' }).click()
+  await back.getByRole('button', { name: 'Start new rule' }).click()
   await expect(current).toHaveText(before, { timeout: 15000 })
 }
 
@@ -323,7 +335,7 @@ async function searchFieldsChecks(page: Page, testInfo: TestInfo) {
     }
   }
 
-  await sectionTab(page, 'Search fields').click()
+  await adminTab(page, 'Search fields')
   const table = page.getByRole('table', { name: 'Search fields' })
   await expect(table).toBeVisible({ timeout: 15000 })
   await expect(page.getByRole('button', { name: /Reorder/ })).toHaveCount(0)
@@ -353,20 +365,18 @@ async function searchFieldsChecks(page: Page, testInfo: TestInfo) {
   const lastName = table.locator('tbody tr').filter({ hasText: 'Last Name' })
   await expect(lastName.locator('td[data-label="How it matches"]')).toHaveText('Whole value only, any case')
   const loanType = table.locator('tbody tr').filter({ hasText: 'Loan Type' })
-  const match = loanType.locator('td[data-label="How it matches"]')
-  const originalMatch = (await match.innerText()).trim()
-  const choose = async (choice: RegExp) => {
-    await loanType.getByRole('button', { name: 'Edit Loan Type' }).click()
-    const panel = page.getByRole('dialog', { name: 'Loan Type' })
-    await panel.getByRole('radio', { name: choice }).check()
-    await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(panel).toHaveCount(0, { timeout: 15000 })
+  // Task 0116: how a field matches is chosen in the table; the Edit panel still has it too.
+  const match = loanType.getByRole('combobox', { name: 'How Loan Type matches' })
+  const originalMatch = await match.inputValue()
+  const choose = async (mode: string) => {
+    await match.selectOption(mode)
+    await expect(page.getByRole('status').filter({ hasText: 'Field saved' }).last()).toBeVisible({ timeout: 15000 })
   }
   try {
-    await choose(/^Starts with/)
-    await expect(match).toHaveText('Starts with, any case')
-    await choose(originalMatch.startsWith('Contains') ? /^Contains/ : originalMatch.startsWith('Starts') ? /^Starts with/ : /^Exact/)
-    await expect(match).toHaveText(originalMatch)
+    await choose('PREFIX')
+    await expect(match).toHaveValue('PREFIX')
+    await choose(originalMatch)
+    await expect(match).toHaveValue(originalMatch)
 
     // Task 0077: a name is sensitive; with documents stored it is locked, and the editor says so before saving.
     await expect(lastName).toContainText('Sensitive')
@@ -405,7 +415,7 @@ async function searchFieldsChecks(page: Page, testInfo: TestInfo) {
     // Record title: Last Name + First Name.
     await page.getByLabel('Record title, first field').selectOption({ label: 'Last Name' })
     await page.getByLabel('Record title, second field').selectOption({ label: 'First Name' })
-    await page.locator('.sf-title').getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('region', { name: 'Record title' }).getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Record title saved' }).last()).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'search-fields-changed')
 
@@ -460,7 +470,7 @@ const visible = (page: Page, text: string | RegExp) => page.getByText(text).filt
 
 /** Integrations: status lines, detail in words, pause asks first, and the three-step add. */
 async function integrationsChecks(page: Page, testInfo: TestInfo) {
-  await tenantTab(page, 'Integrations').click()
+  await tenantTab(page, 'Sending systems').click()
   const list = page.getByRole('region', { name: 'Sending systems' })
   const item = list.getByRole('button', { name: /Redaction Service/ })
   await expect(item).toContainText(/Working · last delivery|Waiting for the first delivery/, { timeout: 15000 })
@@ -573,7 +583,7 @@ async function storageChecks(page: Page, testInfo: TestInfo) {
       const standby = { ...real[0], volume: { ...real[0].volume, volumeId: '00000000-0000-0000-0000-0000000000b2', displayName: 'primary-b', priority: Number(real[0].volume.priority) + 1 }, warningThresholdReached: false }
       await route.fulfill({ json: withStandby ? [first, standby] : [first] })
     })
-    await tenantTab(page, 'Integrations').click()
+    await tenantTab(page, 'Sending systems').click()
     await tenantTab(page, 'Storage').click()
     const banner = page.getByRole('alert').filter({ hasText: 'primary-a is 82% full.' })
     await expect(banner).toBeVisible({ timeout: 15000 })
@@ -593,7 +603,7 @@ async function storageChecks(page: Page, testInfo: TestInfo) {
       capacity: null, observationError: null, warningThresholdReached: false, stopWriteThresholdReached: false }
     await route.fulfill({ json: [real[0], offline] })
   })
-  await tenantTab(page, 'Integrations').click()
+  await tenantTab(page, 'Sending systems').click()
   await tenantTab(page, 'Storage').click()
   const offlineRow = page.getByRole('row', { name: 'offline-x' })
   await expect(offlineRow.locator('td[data-label="How full"]')).toHaveText('Offline (set by IT)', { timeout: 15000 })
@@ -602,7 +612,7 @@ async function storageChecks(page: Page, testInfo: TestInfo) {
   await expect(page.getByRole('alert').filter({ hasText: 'offline-x' })).toHaveCount(0)
   await capture(page, testInfo, 'storage-offline-on-purpose')
   await page.unroute('**/api/v1/admin/storage-volumes')
-  await tenantTab(page, 'Integrations').click()
+  await tenantTab(page, 'Sending systems').click()
   await tenantTab(page, 'Storage').click()
 
   // Add a volume: an unwritable folder (a path through a file) is refused plainly; a writable one shows free space.
@@ -685,7 +695,8 @@ async function checksChecks(page: Page, headers: Record<string, string>) {
 
 /** Task 0075: the licence: state, use against the allowance; IT saves the usage file. Never a price. */
 async function licenceChecks(page: Page, testInfo: TestInfo, area: 'Business administration' | 'IT') {
-  await page.getByRole('tablist', { name: area + ' sections' }).getByRole('tab', { name: area === 'IT' ? 'About' : 'Licence' }).click()
+  if (area === 'IT') await page.getByRole('tablist', { name: area + ' sections' }).getByRole('tab', { name: 'About' }).click()
+  else await adminTab(page, 'Licence')
   const licence = page.getByRole('region', { name: 'Licence' }).first()
   await expect(licence).toContainText('The licence is valid', { timeout: 15000 })
   const use = licence.getByRole('table', { name: 'Use this month' })
@@ -701,7 +712,9 @@ async function licenceChecks(page: Page, testInfo: TestInfo, area: 'Business adm
 }
 
 async function problemsChecks(page: Page, testInfo: TestInfo, area: 'Platform operations' | 'IT') {
-  await page.getByRole('tablist', { name: `${area} sections` }).getByRole('tab', { name: /^Problems/ }).click()
+  // Task 0116: IT's problems are part of IT › Status; Platform operations keeps its Problems tab.
+  await page.getByRole('tablist', { name: `${area} sections` }).getByRole('tab', { name: area === 'IT' ? /^Status/ : /^Problems/ }).click()
+  await expect(page.getByRole('region', { name: 'Problems by kind' })).toBeVisible({ timeout: 15000 })
   const list = page.getByRole('table', { name: 'Problems list' })
   const chip = (label: string) => page.getByRole('group', { name: 'Show' }).getByRole('button', { name: new RegExp(`^${label} · \\d+$`) })
   if (!(await list.waitFor({ timeout: 15000 }).then(() => true, () => false))) return missingDemoData(testInfo, 'no problems listed. Run .\\Seed-SDV-Demo-Records.ps1 -SourceDisplayName Redaction Service -ProblemDemo')
@@ -744,7 +757,9 @@ async function problemsChecks(page: Page, testInfo: TestInfo, area: 'Platform op
     await expect(note).toContainText(/Document: received \d+ \w+.*Vero document ID [0-9a-f-]{36}/)
     await expect(note).not.toContainText('.pdf')
     await expect(note).not.toContainText('Olivia')
-    await expect(visible(page, 'DOCUMENT_FINALIZATION_FAILED')).toHaveCount(0)
+    // Task 0116 (board PlatformOps): Platform operations sees each problem's code in the list; IT only under Technical details.
+    if (area === 'IT') await expect(visible(page, 'DOCUMENT_FINALIZATION_FAILED')).toHaveCount(0)
+    else await expect(list.locator('tbody tr').filter({ hasText: problemDemo.store }).first()).toContainText('DOCUMENT_FINALIZATION_FAILED')
     if (isDesktop(testInfo)) {
       await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
       await panel.getByRole('button', { name: /^Copy a note for the/ }).click()
@@ -757,6 +772,16 @@ async function problemsChecks(page: Page, testInfo: TestInfo, area: 'Platform op
   if (area === 'Platform operations') {
     await page.evaluate(() => { window.location.hash = '#/operations/incidents' })
     await expect(page.getByRole('tablist', { name: 'Platform operations sections' }).getByRole('tab', { name: /^Problems/ })).toHaveAttribute('aria-selected', 'true')
+  } else {
+    // Task 0116: the old IT tabs Problems and Access granted open Status.
+    for (const old of ['#/tenant/problems', '#/tenant/it-look']) {
+      await page.evaluate((hash) => { window.location.hash = hash }, old)
+      await expect(page.getByRole('tablist', { name: 'IT sections' }).getByRole('tab', { name: /^Status/ })).toHaveAttribute('aria-selected', 'true')
+    }
+    const access = page.getByRole('region', { name: 'Access granted to you and to support' })
+    await expect(access).toContainText('Let IT look')
+    await expect(access).toContainText(/Support session/)
+    await capture(page, testInfo, 'it-status-access')
   }
 }
 
@@ -773,7 +798,7 @@ async function auditChecks(page: Page, testInfo: TestInfo) {
   const title = await (await page.request.get(`/api/v1/admin/metadata-sources/${sourceId}/record-title`, { headers: ADMIN_HEADERS })).json() as string[]
   expect((await page.request.put(`/api/v1/admin/metadata-sources/${sourceId}/record-title`, { headers: { ...ADMIN_HEADERS, 'Content-Type': 'application/json' }, data: { fieldKeys: title } })).ok()).toBeTruthy()
 
-  await page.getByRole('tablist', { name: 'Platform operations sections' }).getByRole('tab', { name: 'Audit' }).click()
+  await page.getByRole('tablist', { name: 'Platform operations sections' }).getByRole('tab', { name: 'Audit log' }).click()
   const list = page.getByRole('table', { name: 'Audit list' })
   await expect(list).toBeVisible({ timeout: 15000 })
   const activity = page.getByLabel('Activity')
@@ -945,7 +970,6 @@ async function healthChecks(page: Page, testInfo: TestInfo) {
   for (const [name, does] of [['Vero', 'The application itself'], ['Database', 'Keeps records, settings and the audit'], ['Key service', 'Locks and unlocks stored documents (Vault)']]) {
     await expect(services.locator('tbody tr').filter({ hasText: name }).first()).toContainText(does)
   }
-  await checksChecks(page, OPS_HEADERS)
   const cleanup = page.getByRole('region', { name: 'Automatic cleanup' })
   await expect(cleanup).toContainText(/Last ran (today|yesterday|on .+) at \d{2}:\d{2}|hasn’t run since Vero last started/)
   await expectNoRawWords(page)
@@ -1092,8 +1116,8 @@ async function captureAccountMenu(page: Page, testInfo: TestInfo) {
 
 /** Task 0081 (run in 0082): the Notifications tab loads its panels, not only "Loading". */
 async function notificationsChecks(page: Page, testInfo: TestInfo, area: 'IT' | 'Business administration') {
-  const tabs = page.getByRole('tablist', { name: `${area} sections` })
-  await tabs.getByRole('tab', { name: 'Notifications', exact: true }).click()
+  if (area === 'IT') await page.getByRole('tablist', { name: `${area} sections` }).getByRole('tab', { name: 'Notifications', exact: true }).click()
+  else await adminTab(page, 'Notifications')
   const first = area === 'IT' ? 'Technical notifications' : 'This entity’s events'
   await expect(page.getByText(first, { exact: true }).first()).toBeVisible({ timeout: 15000 })
   await expect(page.getByText(area === 'IT' ? 'IT Admins who get e-mail' : 'Who gets e-mail', { exact: true }).first()).toBeVisible()
@@ -1850,13 +1874,16 @@ test.describe('SDV role-based screen capture', () => {
     await page.unroute('**/api/v1/admin/access-requests/*/approve')
     await page.keyboard.press('Escape')
 
-    // 2. Legal holds: how many documents a contract number covers, never which; the holds in place with Release.
+    // 2. Legal holds: the documents a contract number covers by date and level, never their titles; the holds in place
+    // with Request release.
     await page.evaluate(() => { window.location.hash = '#/governance/holds' })
-    const tabs = page.getByRole('tablist', { name: 'Business administration sections' })
+    const tabs = page.getByRole('tablist', { name: 'Admin sections' })
     await expect(tabs.getByRole('tab', { name: 'Legal holds' })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 })
     await page.getByLabel('Contract number').fill('300000000001')
-    await expect(page.getByText(/3 documents on contract 300000000001 will be held/)).toBeVisible({ timeout: 15000 })
-    await expect(page.getByRole('button', { name: 'Place hold' })).toBeDisabled() // no reason yet
+    const choice = page.getByRole('group', { name: 'Documents of 300000000001' })
+    await expect(choice).toContainText(/^3 documents of 300000000001/, { timeout: 15000 })
+    await expect(choice).toContainText('You won’t see their titles or contents')
+    await expect(page.getByRole('button', { name: /^Hold \d+ documents?$/ })).toBeDisabled() // no reason yet
     const held = page.getByRole('table', { name: 'Legal holds in place' })
     await expect(held.locator('tbody tr').first()).toBeVisible()
     expect(await held.innerText()).not.toMatch(/\.pdf/i)
@@ -1866,8 +1893,8 @@ test.describe('SDV role-based screen capture', () => {
     await expect(askRelease.getByRole('button', { name: 'Send request' })).toBeDisabled()
     await askRelease.getByRole('button', { name: 'Cancel' }).click()
     await capture(page, testInfo, 'legal-holds')
-    await tabs.getByRole('tab', { name: 'Keeping documents' }).click()
-    await expect(page.getByRole('button', { name: /^\d+ documents? on legal hold$/ })).toBeVisible({ timeout: 15000 })
+    await adminTab(page, 'Keeping documents')
+    await expect(page.getByRole('region', { name: 'Rule in use' }).getByRole('button', { name: /^\d+( or more)? documents?$/ })).toBeVisible({ timeout: 15000 })
 
     // 3. A notice after a decision. Dana opens Vero (this browser starts from what is there), asks to print the
     // tour's own document, a Business admin declines it, and the next time she opens Vero she is told; the Requests
@@ -2351,8 +2378,9 @@ test.describe('SDV role-based screen capture', () => {
 
     await selectRole(page, 'Business Administrator')
     await page.evaluate(() => { window.location.hash = '#/governance/restrictions' })
-    await expect(page.getByRole('region', { name: 'Restricted documents' })).toBeVisible({ timeout: 15000 })
-    for (const name of ['Lowering requests waiting', 'Legal holds', 'Quarantine', 'Records with a record level', 'Level changes, last 30 days']) await expect(page.getByRole('region', { name })).toBeVisible()
+    // Task 0116: six counts, then each part (read only).
+    await expect(page.getByRole('group', { name: 'Restrictions at a glance' })).toBeVisible({ timeout: 15000 })
+    for (const name of ['Restricted documents by sending system', 'Lowering requests waiting', 'Legal holds', 'Quarantine', /^Records with a record level/, /^Level changes, last 30 days/]) await expect(page.getByRole('region', { name })).toBeVisible()
     await capture(page, testInfo, 'governance-restrictions')
     const text = await page.locator('.v-main').innerText()
     expect(text).not.toMatch(/\.pdf/i)
@@ -2561,7 +2589,7 @@ test.describe('SDV role-based screen capture', () => {
     // 1. Priya generates a report: today, refusals only.
     await selectRole(page, 'Business Administrator')
     await page.evaluate(() => { window.location.hash = '#/governance/audit-report' })
-    await expect(page.getByRole('heading', { level: 1, name: 'Audit report' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('heading', { level: 1, name: 'Audit reports' })).toBeVisible({ timeout: 15000 })
     const form = page.getByRole('region', { name: 'New audit report' })
     await form.getByLabel('First day').fill(day)
     await form.getByLabel('Last day').fill(day)
@@ -2809,15 +2837,13 @@ test.describe('SDV role-based screen capture', () => {
     await selectRole(page, 'Business Administrator')
     await expectReadOnlyRecords(page, testInfo, 'Business administration')
     await captureAccountMenu(page, testInfo)
-    await captureSectionTabs(page, testInfo, 'Business administration sections', [
-      'People & roles',
-      'Roles & permissions',
-      'Keeping documents',
-      'Legal holds',
-      'Search fields',
-      'Notifications',
-      'Reports',
-    ])
+    // Task 0116: Admin's groups (Access · Records rules · Oversight) and every page in them.
+    await expect(page.getByRole('tablist', { name: 'Admin groups' }).getByRole('tab')).toHaveText(['Access', 'Records rules', 'Oversight'], { timeout: 15000 })
+    for (const tab of Object.keys(ADMIN_GROUP_OF)) {
+      await adminTab(page, tab)
+      await page.waitForTimeout(400)
+      await capture(page, testInfo, tab.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
+    }
     await notificationsChecks(page, testInfo, 'Business administration')
     await licenceChecks(page, testInfo, 'Business administration')
     await businessAdminChecks(page, testInfo)
@@ -3068,19 +3094,19 @@ test.describe('SDV role-based screen capture', () => {
     await selectRole(page, 'IT Administrator')
     await expectNoRecordsAccess(page, testInfo, 'IT')
     await captureAccountMenu(page, testInfo)
+    // Task 0116 (SPEC §9, board ItAdmin): Status holds Problems and the access granted (before own tabs).
     await captureSectionTabs(page, testInfo, 'IT sections', [
+      'Status',
+      'Sending systems',
       'Storage',
       'Sign-in',
-      'Integrations',
       'Notifications',
-      'Problems',
-      // Task 0113: the looks someone let this IT admin have at a document (Let IT look).
-      'Access granted',
       'About',
     ])
-    // IT has no Audit (event list) tab; its Audit report tab (task 0050) is a different tab, so match the name exactly.
+    // IT has no Audit (event list) tab; its Audit reports tab (task 0050) is a different tab, so match the name exactly.
     await expect(page.getByRole('tablist', { name: 'IT sections' }).getByRole('tab', { name: 'Audit', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('tablist', { name: 'IT sections' }).getByRole('tab', { name: 'Audit report', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('tablist', { name: 'IT sections' }).getByRole('tab', { name: 'Audit reports', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('tablist', { name: 'IT sections' }).getByRole('tab', { name: /^(Problems|Access granted|Integrations)$/ })).toHaveCount(0)
     await problemsChecks(page, testInfo, 'IT')
     await notificationsChecks(page, testInfo, 'IT')
     await licenceChecks(page, testInfo, 'IT')
@@ -3096,7 +3122,7 @@ test.describe('SDV role-based screen capture', () => {
     const areas = page.getByRole('banner').getByRole('navigation', { name: 'Areas' })
     // Task 0114: For you comes first (with its count); the Business admin area's tab reads Admin since task 0111.
     await expect(areas.getByRole('button')).toHaveText([/^For you/, 'Records', 'Admin', 'IT'])
-    await expect(page.getByRole('tablist', { name: 'Business administration sections' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('tablist', { name: 'Admin sections' })).toBeVisible({ timeout: 15000 })
     await capture(page, testInfo, 'business-administration')
     await areas.getByRole('button', { name: 'IT', exact: true }).click()
     await expect(areas.getByRole('button', { name: 'IT', exact: true })).toHaveAttribute('aria-current', 'page')
@@ -3107,7 +3133,27 @@ test.describe('SDV role-based screen capture', () => {
 
   test('Platform Operations Administrator screens', async ({ page }, testInfo) => {
     test.setTimeout(300_000)
+    // Task 0116 item 5 (server task 0110b): Platform operations reaches the entity only inside a support session the
+    // IT admin grants. End any open one first, so the page without a session shows, then grant one for this tour.
+    const SESSIONS = '/api/v1/admin/support-sessions'
+    const endOpen = async () => {
+      const list = await (await page.request.get(SESSIONS, { headers: IT_HEADERS })).json() as { sessionId: string; open: boolean }[]
+      for (const s of list.filter((x) => x.open)) expect((await page.request.post(`${SESSIONS}/${s.sessionId}/end`, { headers: IT_HEADERS })).ok()).toBeTruthy()
+    }
+    await endOpen()
     await selectRole(page, 'Platform Operations Administrator')
+    await expect(page.getByRole('heading', { name: /^No support session is open for / })).toBeVisible({ timeout: 15000 })
+    await capture(page, testInfo, 'operations-no-session')
+    const tooLong = await page.request.post(SESSIONS, { headers: { ...IT_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 241, reason: 'Screen tour' } })
+    expect(tooLong.status()).toBe(400)
+    expect((await tooLong.json() as { code: string }).code).toBe('SDV-SUP-001')
+    expect((await page.request.post(SESSIONS, { headers: { ...IT_HEADERS, 'Content-Type': 'application/json' }, data: { minutes: 240, reason: 'Screen tour' } })).status()).toBe(201)
+    await page.reload()
+    await signedIn(page)
+    const bar = page.getByRole('status', { name: 'Support session' })
+    await expect(bar).toContainText(/Acme Lending · granted by .+ \(IT\) · technical only, no document content/, { timeout: 15000 })
+    await expect(bar).toContainText(/\d h( \d+ min)? left|\d+ min left/)
+    await expect(bar).not.toContainText('Screen tour')
     await expectNoRecordsAccess(page, testInfo, 'Platform operations')
     await captureAccountMenu(page, testInfo)
     await captureSectionTabs(page, testInfo, 'Platform operations sections', [
@@ -3115,7 +3161,8 @@ test.describe('SDV role-based screen capture', () => {
       'Problems',
       'Storage',
       'Health',
-      'Audit',
+      'Checks',
+      'Audit log',
       'About',
     ])
     await problemsChecks(page, testInfo, 'Platform operations')
@@ -3123,6 +3170,9 @@ test.describe('SDV role-based screen capture', () => {
     await overviewChecks(page, testInfo)
     await opsStorageChecks(page, testInfo)
     await healthChecks(page, testInfo)
+    await opsTab(page, 'Checks').click()
+    await checksChecks(page, OPS_HEADERS)
     await aboutChecks(page, testInfo, 'operations', 'configuration', 'Aiko Tanaka')
+    await endOpen()
   })
 })

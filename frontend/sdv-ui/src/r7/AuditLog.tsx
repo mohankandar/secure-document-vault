@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FailureNotice, exportFailureText, loadFailed, type Failure } from './CardError'
-import { Drawer, TechDetails, fmtDateTime, levelWords } from './ui'
+import { Drawer, SkeletonRows, TechDetails, fmtDateTime, levelWords } from './ui'
 import { fmtWhen } from './opsWords'
 import { opsAudit, opsAuditExport, type OpsAuditEvent } from './liveApi'
 import { ACTIVITY_GROUPS, RESULT_WORDS, actorName, auditSentence } from './auditWords'
@@ -134,8 +134,8 @@ export function AuditLog() {
     {exportNote && <p className={exportNote.ok ? 'muted au-export-note' : 'au-export-note bad'} role={exportNote.ok ? 'status' : 'alert'}>{exportNote.text}</p>}
 
     <section className="v-panel flush" aria-label="Audit events">
-      {loading && events.length === 0 ? <p className="muted" style={{ padding: 16 }}>Loading…</p> : shown.length === 0 ? <p className="muted" style={{ padding: 16 }}>Nothing matches in the events loaded so far.{cursor ? ' Load older events to look further back.' : ''}</p> :
-      <table className="v-table au-table" aria-label="Audit list"><thead><tr><th>When</th><th>What happened</th><th>Record</th><th>Result</th></tr></thead>
+      {loading && events.length === 0 ? <SkeletonRows rows={5} columns={4} label="Loading the audit log" /> : shown.length === 0 ? <p className="muted" style={{ padding: 16 }}>Nothing matches in the events loaded so far.{cursor ? ' Load older events to look further back.' : ''}</p> :
+      <table className="v-table au-table ops-rows" aria-label="Audit list"><thead><tr><th>When</th><th>What happened</th><th>Record</th><th>Result</th></tr></thead>
         <tbody>{shown.map((e) => <tr key={e.auditEventId} className="clickable" tabIndex={0} onClick={() => setSelected(e)} onKeyDown={(k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); setSelected(e) } }}>
           <td data-label="When" className="faint">{fmtWhen(e.occurredAt)}</td>
           <td data-label="What happened" className="lead"><AuditWords e={e} /></td>

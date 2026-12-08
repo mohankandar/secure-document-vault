@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { licenceSentence, useAmount, useNote, type LicenceView } from './licenceWords'
+import { CLOCK_BEHIND, licenceSentence, useAmount, useNote, useNoteWords, type LicenceView } from './licenceWords'
 
 const base: LicenceView = { state: 'VALID', message: '', intakeAllowed: true, productLicensed: true, testEnvironment: false, licenceId: 'LIC-1', version: 1, customer: 'Acme', kind: 'PRODUCTION', startsOn: '2027-01-01', expiresOn: '2027-12-31', updatesUntil: null, graceEndsOn: '2028-01-30', renewalStartsOn: null, clockBehind: false, clockMessage: null, entities: 2, entitySlot: 'ENT-1', month: '2027-06', usage: [] }
 
@@ -16,5 +16,11 @@ describe('the licence in words', () => {
     expect(useAmount({ type: 'STORAGE', unit: 'GB', used: 12, limit: 100, level: 'WITHIN' })).toBe('12 of 100 GB')
     expect(useAmount({ type: 'NAMED_SEATS', unit: 'seats', used: 3, limit: 0, level: 'WITHIN' })).toBe('3')
     expect(useNote({ type: 'STORAGE', unit: 'GB', used: 101, limit: 100, level: 'OVER_LIMIT' })).toBe('Over the allowance')
+  })
+  it('says how each use is counted (task 0116)', () => {
+    expect(useNoteWords({ type: 'STORAGE', unit: 'GB', used: 12, limit: 100, level: 'WITHIN' })).toBe('Counted once a day')
+    expect(useNoteWords({ type: 'CONCURRENT_SEATS', unit: 'seats', used: 99, limit: 100, level: 'NEAR_LIMIT' })).toBe('Month’s highest · Near the allowance')
+    expect(useNoteWords({ type: 'OTHER', unit: 'x', used: 1, limit: 0, level: 'WITHIN' })).toBe('—')
+    expect(CLOCK_BEHIND.text).toBe('The licence’s dates count on. IT corrects the clock.')
   })
 })

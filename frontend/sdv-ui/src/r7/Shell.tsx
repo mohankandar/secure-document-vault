@@ -13,6 +13,7 @@ import { Governance } from './Governance'
 import { ForYou, useForYouCount } from './ForYou'
 import { TenantAdmin } from './TenantAdmin'
 import { Operations } from './Operations'
+import { OpsNoSession } from './OpsSession'
 import { Quarantine } from './Quarantine'
 import { DesignSystem } from './DesignSystem'
 import { PRODUCT_NAME } from './brand'
@@ -177,7 +178,8 @@ function ShellInner() {
   const [palette, setPalette] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const localMode = isLocalSecurityMode()
-  const incidentCount = useIncidentCount(areas.includes('operations'), role.id)
+  // Task 0116: only inside a support session; outside one the server refuses Platform operations' summary.
+  const incidentCount = useIncidentCount(areas.includes('operations') && !!liveSession?.capabilities.includes('VIEW_TECHNICAL_FAILURES'), role.id)
   // Task 0114: For you's count (yellow while something needs the person; it replaces the old Approvals tab's count).
   const forYou = useForYouCount()
   // Task 0041: the entities this sign-in may work in; the switcher shows when there are two or more.
@@ -241,7 +243,7 @@ function ShellInner() {
         <main className="v-main" id="main">
           {/* Records stays mounted (hidden) to keep its state, but only for roles that may search: other roles must not call it. */}
           {liveSession?.capabilities.includes('SEARCH_RECORDS') && <div style={{ display: route.area === 'workspace' && !sessionLoading && !sessionError && !choosing && allowed ? 'contents' : 'none' }}><Records /></div>}
-          {choosing && sessionEntities ? <EntityChooser entities={sessionEntities} /> : sessionLoading ? <Loading /> : sessionError ? <SessionError detail={sessionError} /> : route.area === 'workspace' && allowed ? null : !allowed ? <AccessBoundary /> :
+          {choosing && sessionEntities ? <EntityChooser entities={sessionEntities} /> : sessionLoading ? <Loading /> : sessionError ? <SessionError detail={sessionError} /> : route.area === 'workspace' && allowed ? null : !allowed ? (route.area === 'operations' && heldRoles.some((r) => r.id === 'platform') ? <OpsNoSession /> : <AccessBoundary />) :
             route.area === 'system' ? <DesignSystem /> :
             route.area === 'foryou' ? <ForYou /> :
             route.area === 'governance' ? <Governance /> :

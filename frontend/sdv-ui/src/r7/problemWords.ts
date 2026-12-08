@@ -169,6 +169,10 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-ITL-003': 'Name an IT admin who has signed in to this entity; ask them to sign in once if needed. IT can’t give itself a look.',
   'SDV-ITL-004': 'This look has ended, or it was given to someone else. Ask the person who raised the ticket to grant it again.',
   'SDV-ITL-005': 'This IT admin can look at this document already. End that look first if it should be shorter or longer. Nothing was changed.',
+  // Task 0116: the support session (docs/api/error-codes.md, SUP).
+  'SDV-SUP-001': 'Write the reason (3 to 500 characters) and choose a length of at most 4 hours. Nothing was changed.',
+  'SDV-SUP-002': 'Support has a session open for this entity already. End it first, then grant a new one. Nothing was changed.',
+  'SDV-SUP-003': 'This support session isn’t open any more. It ended, or someone else ended it. Reload the page.',
 }
 
 /** Task 0044: the four kinds of error a screen shows. */
