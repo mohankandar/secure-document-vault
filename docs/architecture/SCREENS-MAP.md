@@ -48,7 +48,7 @@ Roles map to areas in `model.ts` `ROLES`. `Shell.tsx` also checks a capability f
 
 | Area | Roles | Capability checked by `Shell` |
 |---|---|---|
-| `foryou` (For you, task 0114) | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN` | any of `APPROVE_SENSITIVE_ACCESS`, `CHANGE_SENSITIVITY_LEVEL` |
+| `foryou` (For you, task 0114) | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN`; task 0118: `BUSINESS_USER` | `forYouRules.ts` `mayUseForYou`: any of `APPROVE_SENSITIVE_ACCESS`, `CHANGE_SENSITIVITY_LEVEL`, `PERMANENT_REDACTION`. `store.tsx` also drops the area from the bar when the session has none of them (a Business user who may not redact asks for nothing) |
 | `workspace` (Records) | `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN` (reads only, tasks 0110 and 0112) | `SEARCH_RECORDS` |
 | `quarantine` | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` | `QUARANTINE_DOCUMENTS` |
 | `governance` | `BUSINESS_ADMIN` | any of `CONFIGURE_ROLE_PERMISSIONS`, `CONFIGURE_RETENTION`, `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_BUSINESS_LIMITS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT` |
@@ -61,7 +61,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 ### Shell, top bar and account menu
 
 - **`Shell.tsx`**
-  - The top bar tabs come from the person's areas; since task 0111 the Business admin area is named "Admin" and Platform operations "Operations". The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`) in red (`countTone: 'bad'`). Task 0114: the For you tab shows `useForYouCount` (`ForYou.tsx`): for an approver `GET /api/v1/admin/access-requests` plus the `total` of `GET /api/v1/admin/quarantine-releases` (yellow, `countTone: 'needs'`; it replaced the old Approvals tab's count), for a Steward the unseen decisions on their requests plus the unread corrected-document notices (`GET /api/v1/business/access-requests`, `GET /api/v1/business/intake-notices`); read again when the area changes or For you calls `forYouChanged`.
+  - The top bar tabs come from the person's areas; since task 0111 the Business admin area is named "Admin" and Platform operations "Operations". The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`) in red (`countTone: 'bad'`). Task 0114: the For you tab shows `useForYouCount` (`ForYou.tsx`): for an approver `GET /api/v1/admin/access-requests` plus the `total` of `GET /api/v1/admin/quarantine-releases` (yellow, `countTone: 'needs'`; it replaced the old Approvals tab's count), for a Steward the unseen decisions on their requests plus the unread corrected-document notices (`GET /api/v1/business/access-requests`, `GET /api/v1/business/intake-notices`); task 0118: for a Business user the unread notices on their own requests (`unreadOwnUpdates`, `GET /api/v1/business/access-requests` only); read again when the area changes or For you calls `forYouChanged`.
   - The command palette opens with Cmd or Ctrl+K. Phones get a bottom navigation bar.
   - `Records` stays mounted while hidden (also while an entity is being chosen), so a search survives a visit to another area.
   - `RequestNotices` and `IntakeNotices` (`Notices.tsx`) are mounted on every area except For you, whose Updates group shows the same (task 0114).
@@ -106,7 +106,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
   - *Focus:* `.r7 :focus-visible` draws the ring on every control; tabs, group tabs, report sub-tabs, segments and top-bar tabs draw it inside (a sideways row would cut an outer ring off); clickable table rows (`tr.clickable`) get an outline; pieces whose own shadow hid the ring (pressed `.int-item`, `.v-req-open`, tiles, `.qa-row`, `.fy-row-main`, the find field, the Go to box) keep it.
   - *Reduced motion:* `ui.tsx` exports `reducedMotion()` and `scrollBehavior()`; the viewer's page jump scrolls without smoothing under reduced motion (`ViewerPages.tsx`). The presses of `.rc-doc`, tiles and the top bar's tabs and Go to box no longer shrink.
   - *Checked by* `a11yPass.test.tsx` (reads the two style sheets: no colour outside the tokens, no hover outside the fine-pointer media, the 44 px touch rules, tab rows that scroll, focus rings, reduced motion; and the labels and dialog roles of `Drawer`, `Dialog` and For you's ticks).
-  - *Screen tour* (`e2e/sdv-screen-tour.spec.ts`, `npm run ui:capture`): `v2States` walks SPEC §10's states (Records start, results, All filters, record panel; viewer as Business user, Restricted steward and Business admin; Let IT look granting dialog (cancelled); Quarantine and an incident; For you and its decision panel; Admin rules and oversight; IT Status; Operations in a 30-minute support session it grants and ends; task 0118: the Platform Operations tour checks the bar's reason, that it can't grant a session (403), the End session dialog (Keep it, `operations-end-session-confirm`), then End session and the no-session page) and `v2Shots` saves each at 820×1180 and 1180×820, light and dark, in the `ipad` project (touch), and in dark at 1440×1000 in the desktop project; the sign-in test adds "sign-in ended". Files under `.runtime/ui-checks/0117/`, also attached to the report.
+  - *Screen tour* (`e2e/sdv-screen-tour.spec.ts`, `npm run ui:capture`): `v2States` walks SPEC §10's states (Records start, results, All filters, record panel; viewer as Business user, Restricted steward and Business admin; task 0118: the Business user's For you (`for-you-business-user`, only when For you is on their bar, else noted as not captured); Let IT look granting dialog (cancelled); Quarantine and an incident; For you and its decision panel; Admin rules and oversight; IT Status; Operations in a 30-minute support session it grants and ends; task 0118: the Platform Operations tour checks the bar's reason, that it can't grant a session (403), the End session dialog (Keep it, `operations-end-session-confirm`), then End session and the no-session page) and `v2Shots` saves each at 820×1180 and 1180×820, light and dark, in the `ipad` project (touch), and in dark at 1440×1000 in the desktop project; the sign-in test adds "sign-in ended". Files under `.runtime/ui-checks/0117/`, also attached to the report.
 - `brand.ts` sets `PRODUCT_NAME = 'Vero'`.
 - `model.ts` sets `RoleId`, `AreaId`, `Capability`, `KNOWN_CAPABILITIES`, `ROLES` and `BUSINESS_LIMITS` (`pageSize` 25, `maxCommentLength` 2000, `maxTagLength` 80).
 - Each `*Words.ts` file holds the words and checks of one screen, kept apart so they can be tested.
@@ -203,19 +203,21 @@ SPEC §5, boards ViewerV2, ViewerDark, IpadV2.
 ### Notices (`Notices.tsx`)
 
 - **`RequestNotices`**
-  - **Who:** stewards.
+  - **Who:** stewards; task 0118: also a Business user who may redact (`hasOwnRequests`), whose pop-up ends "See them under For you." instead of "Open the document to see it under Requests.".
   - **Shows:** decisions on their own requests, from `GET /api/v1/business/access-requests`. What has been seen is kept in localStorage `vero.requests.seen.<subject>`.
 - **`IntakeNotices`**
   - **Shows:** notices of corrected documents that were sent again.
   - **Calls:** `GET /api/v1/business/intake-notices`, then `POST /api/v1/business/intake-notices/read`.
 - `isDecision`, `decisionTime`, `unseenDecisions`, `markViewed`, `useSeenRevision` and `noticeLine` are also used by For you's Updates (task 0114).
+- Task 0118: `requestNoun`, `expiringSoon`, `ownUpdates`, `unreadOf`, `unreadOwnUpdates`, `markOwnUpdatesRead`, `updateLine` are a Business user's notices in For you (`ForYouOwn.tsx`).
 - Both pop-ups are not shown while For you is open (`Shell.tsx`).
 
-### For you (`ForYou.tsx`, `ForYouPanel.tsx`, `forYouRules.ts`; task 0114)
+### For you (`ForYou.tsx`, `ForYouPanel.tsx`, `ForYouOwn.tsx`, `forYouRules.ts`; task 0114)
 
 SPEC §6, boards `ForYouV2` (+`ForYouDark`), `IpadV2` "For you · decision sheet". Route `#/foryou/inbox`; `#/governance/approvals` opens it. It replaced Admin › Approvals (`Approvals.tsx`, `ApprovalLink.tsx`, `approvalLinkWords.ts`, deleted).
 
-- **Who:** the Business admin (`APPROVE_SENSITIVE_ACCESS`) sees Needs you and Decided recently; a Steward (`CHANGE_SENSITIVITY_LEVEL`) sees Updates (a Business admin who is also a Steward sees all three). A Steward who is no approver reads "Only a Business admin decides requests. Your own requests and the updates for you are here."; anyone else in the area gets the warn callout "Only a Business admin decides requests".
+- **Who:** the Business admin (`APPROVE_SENSITIVE_ACCESS`) sees Needs you and Decided recently; a Steward (`CHANGE_SENSITIVITY_LEVEL`) sees Updates (a Business admin who is also a Steward sees all three). A Steward who is no approver reads "Only a Business admin decides requests. Your own requests and the updates for you are here." (`FOR_YOU_REQUESTER_LEDE`); task 0118 (0117c): so does a Business user who may redact (`hasOwnRequests`), who sees `OwnForYou` below; anyone else in the area gets the warn callout "Only a Business admin decides requests".
+- **Business user** (`ForYouOwn.tsx`, task 0118; board ForYouV2 "Updates", Coverage "Business user · For you"): no tiles, no Needs you, nothing to decide. **Updates** (open): unread notices on their own requests (`updateLine`: "… declined: “reason”", "… approved", "… expired: nobody decided in time", "… expires today 17:00: no Business admin has decided yet"), each marked New with Mark as read, and Mark all as read; empty: "Nothing new. When a Business admin decides one of your requests, or one is about to expire, it shows here." **Your requests** (open; `ownRequestList`): waiting first (soonest to expire first), then those decided or expired in the last 30 days (newest first); each a plain line (`OwnRequestRow`): kind, contract, “reason”, "Declined: “…”" when declined, status pill (`ownStatus`: Waiting, Approved, Approved · used, Declined, Expired), time (`ownWhen`; warn colour and "(about to expire)" within 24 hours); meta `ownSummary`. Call: `GET /api/v1/business/access-requests` only.
 - **Tiles** (`Tiles`/`Tile`, `forYouRules.ts` `TILES`, `tileOf`, `tileCounts`): Downloads (blue), Prints (green), Lower level (grey: `LOWER_LEVEL`, `LOWER_RECORD_LEVEL`), Legal holds (red: `REDACT_HELD`, `RELEASE_HOLD`), Quarantine releases (orange; with nobody chosen it counts the server's `total`). A tile filters the list; pressed again it shows every kind.
 - **Needs-you line** (`needsLine`): yellow "Needs you: N" (access requests' `requestCount` plus the release requests' `total`) · oldest · "N expires today" · `EXPIRY_NOTE` "requests nobody decides expire after N days" (`pendingExpiryDays`; never "and the requester is told": nobody is told on expiry). Nothing waiting: green "All clear · nothing is waiting for your decision".
 - **Tools:** Requested by (select), Group by contract (checkbox), Oldest first / Newest first (select), Select / Done selecting.
@@ -620,6 +622,7 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
 - `frontend/sdv-ui/src/r7/firstStartWords.ts`
 - `frontend/sdv-ui/src/r7/ForYou.tsx`
 - `frontend/sdv-ui/src/r7/ForYouPanel.tsx`
+- `frontend/sdv-ui/src/r7/ForYouOwn.tsx`
 - `frontend/sdv-ui/src/r7/forYouRules.ts`
 - `frontend/sdv-ui/src/r7/Governance.tsx`
 - `frontend/sdv-ui/src/r7/Integrations.tsx`

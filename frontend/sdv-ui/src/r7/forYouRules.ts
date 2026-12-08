@@ -518,3 +518,52 @@ export function forYouBadge(needs: number, updates: number): { count: number; to
   const parts = [needs > 0 ? `${needs} need${needs === 1 ? 's' : ''} you` : '', updates > 0 ? plural(updates, 'update') : ''].filter(Boolean)
   return { count, tone: needs > 0 ? 'needs' : undefined, label: parts.join(', ') }
 }
+
+// ---- Task 0118 (0117c, Q-16 B): For you for a Business user ----
+// A Business user asks for an approval by redacting a document on legal hold, which they may do only when a Business
+// admin switched PERMANENT_REDACTION on for them. Then the server lists their own requests (and only theirs), and For
+// you shows those requests and the notices on them. They decide nothing: only a Business admin decides requests.
+
+/** The page's line for everyone but the Business admin (Stewards, and a Business user): nobody else decides. */
+export const FOR_YOU_REQUESTER_LEDE = 'Only a Business admin decides requests. Your own requests and the updates for you are here.'
+/** Whoever may have requests of their own: Stewards, and whoever may redact (a Business user once it is switched on). */
+export const hasOwnRequests = (can: (c: 'CHANGE_SENSITIVITY_LEVEL' | 'PERMANENT_REDACTION') => boolean) =>
+  can('CHANGE_SENSITIVITY_LEVEL') || can('PERMANENT_REDACTION')
+/** Who has a For you at all: the Business admin (decisions) and anyone with requests of their own. */
+export const mayUseForYou = (capabilities: readonly string[]) =>
+  capabilities.includes('APPROVE_SENSITIVE_ACCESS') || hasOwnRequests((c) => capabilities.includes(c))
+/** How far back For you lists a person's decided and expired requests. */
+export const OWN_DAYS = 30
+/** When a request stopped waiting: decided, or (expired with nobody deciding) the end of its wait. */
+export const ownTime = (r: Pick<MyRequest, 'status' | 'decidedAt' | 'expiresAt'>) => (r.status === 'EXPIRED' && !r.decidedAt ? r.expiresAt : r.decidedAt ?? r.expiresAt)
+/** The person's own requests: waiting ones first (the soonest to expire first), then those of the last OWN_DAYS days, newest first. */
+export function ownRequestList(requests: MyRequest[], now = Date.now()): { waiting: MyRequest[]; done: MyRequest[] } {
+  const waiting = requests.filter((r) => r.status === 'PENDING').sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))
+  const done = requests.filter((r) => r.status !== 'PENDING' && now - new Date(ownTime(r)).getTime() <= OWN_DAYS * 86_400_000)
+    .sort((a, b) => ownTime(b).localeCompare(ownTime(a)))
+  return { waiting, done }
+}
+/** The status as the row shows it. */
+export function ownStatus(status: MyRequest['status']): { text: string; tone: 'ok' | 'bad' | 'warn' | '' } {
+  switch (status) {
+    case 'PENDING': return { text: 'Waiting', tone: '' }
+    case 'APPROVED': return { text: 'Approved', tone: 'ok' }
+    case 'USED': return { text: 'Approved · used', tone: 'ok' }
+    case 'DECLINED': return { text: 'Declined', tone: 'bad' }
+    default: return { text: 'Expired', tone: 'warn' }
+  }
+}
+/** The row's time: "asked today 09:40 · expires tomorrow 09:40", "declined today 10:00", "expired yesterday 09:40: nobody decided in time". */
+export function ownWhen(r: MyRequest, now = Date.now()): string {
+  switch (r.status) {
+    case 'PENDING': return `asked ${whenAt(r.requestedAt, now)} · expires ${whenAt(r.expiresAt, now)}`
+    case 'APPROVED': case 'USED': return `approved ${whenAt(ownTime(r), now)}`
+    case 'DECLINED': return `declined ${whenAt(ownTime(r), now)}`
+    default: return `expired ${whenAt(ownTime(r), now)}: nobody decided in time`
+  }
+}
+/** "1 waiting for a Business admin · 2 decided or expired in the last 30 days". */
+export function ownSummary(waiting: number, done: number): string {
+  if (!waiting && !done) return `nothing waiting or decided in the last ${OWN_DAYS} days`
+  return [waiting ? `${waiting} waiting for a Business admin` : '', done ? `${done} decided or expired in the last ${OWN_DAYS} days` : ''].filter(Boolean).join(' · ')
+}

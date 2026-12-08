@@ -217,7 +217,7 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-APR-012` | The request kind is missing or unknown (400). | - |  |
 | `SDV-APR-013` | No document of this tenant has this reference (404). | - |  |
 | `SDV-APR-014` | The document isn't available, so it can't be printed or downloaded (409). | - |  |
-| `SDV-APR-015` | A person's own requests are listed for Stewards only (CHANGE_SENSITIVITY_LEVEL) (403). | - |  |
+| `SDV-APR-015` | A person's own requests are listed only for someone who can ask: Stewards (CHANGE_SENSITIVITY_LEVEL) or, task 0118, whoever may redact (PERMANENT_REDACTION) (403). | - |  |
 | `SDV-APR-017` | The redaction no longer applies: the document changed since it was asked for, or is gone (409). | - |  |
 | `SDV-APR-018` | Task 0110b: an approved print or download can be ended early only by the Business Admin who approved it, while it is unused and valid (409). | INFO line |  |
 | `SDV-SUP-001` | Task 0110b: a support session needs a reason of 3 to 500 characters and a length of 1 to 240 minutes (400). | INFO line |  |

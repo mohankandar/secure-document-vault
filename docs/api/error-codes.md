@@ -685,12 +685,12 @@ Sent by the access requests of task 0028: a Restricted steward's request to prin
 - **What the user should do:** wait until it is available, or, if it was deleted, nothing.
 - **What support should tell the customer:** only an available document can be printed or downloaded.
 
-### SDV-APR-015: own request list needs a Steward
+### SDV-APR-015: own request list needs someone who can ask
 
 - **HTTP status:** 403. Sent by `GET /api/v1/business/access-requests`.
-- **Meaning:** only Stewards make requests, so only they have a list of their own. Nothing was read. The refusal is audited as `AUTHORIZATION_DENIED` (capability `CHANGE_SENSITIVITY_LEVEL`).
+- **Meaning:** only people who can ask for an approval have a list of their own requests: Stewards (`CHANGE_SENSITIVITY_LEVEL`) and, since task 0118, anyone who may redact (`PERMANENT_REDACTION`; a Business user when a Business admin switched it on, since redacting a document on legal hold is how they ask). Nothing was read. The refusal is audited as `AUTHORIZATION_DENIED` (capability `CHANGE_SENSITIVITY_LEVEL`).
 - **What the user should do:** nothing; their role makes no requests.
-- **What support should tell the customer:** this is working as intended.
+- **What support should tell the customer:** this is working as intended. A Business user gets their list (and For you) once a Business admin lets Business users permanently redact.
 
 ### SDV-APR-017: the redaction no longer applies
 

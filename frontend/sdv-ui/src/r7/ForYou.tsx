@@ -5,16 +5,17 @@ import { FailureNotice, exportFailureText, failureText, loadFailed, type Failure
 import { Callout, Dialog, EmptyCard, FoldGroup, PageHead, Pager, SkeletonRows, Tile, Tiles } from './ui'
 import { refusalText } from './Sensitivity'
 import { itemWords } from './problemWords'
-import { markViewed, noticeLine, decisionTime, isDecision, unseenDecisions, useSeenRevision } from './Notices'
+import { markViewed, noticeLine, decisionTime, isDecision, unreadOwnUpdates, unseenDecisions, useSeenRevision } from './Notices'
 import { Viewer } from './Viewer'
 import { DecisionPanel } from './ForYouPanel'
+import { OwnForYou } from './ForYouOwn'
 import {
   approvalLinkDecide, approvalLinkOpen, decideIncidentRelease, decideMany, decideRequest, decidedRecently, incidentReleaseRequests,
   intakeNotices, markIntakeNoticesRead, myRequests, pendingRequests,
   type BulkItem, type DecidedRequest, type IncidentReleaseRequestPage, type IntakeNotices, type MyRequest, type PendingList, type PendingRequest,
 } from './liveApi'
 import {
-  BULK_MAX, DECLINE_HELP, DECLINE_REASON_MAX, LINK_TOKEN_KEY, TILES, arrange, askedAt, bulkProblemLine, decidedMeta, decidedTitle, decidedWhat,
+  BULK_MAX, DECLINE_HELP, FOR_YOU_REQUESTER_LEDE, hasOwnRequests, DECLINE_REASON_MAX, LINK_TOKEN_KEY, TILES, arrange, askedAt, bulkProblemLine, decidedMeta, decidedTitle, decidedWhat,
   declineCount, declineReasonProblem, declineTitle, forYouBadge, groupHead, isTyping, itemExpiresToday, kindLabel, levelCell, linkRefusalWords,
   linkWords, matches, needsLine, nextAfter, panelKey, plural, releaseWhat, requestKey, requestWhat, requesters, sentAgainLine, shownOrder, step,
   tick, tickable, tickedSummary, tileCounts, untickableWhy, waitedFor, waitingItems, waitingOwnLine, waitingWithReleases, whenAt,
@@ -33,24 +34,29 @@ import {
 /** Contracts shown before "Show all contracts". */
 const GROUPS_SHOWN = 20
 
-/** The top bar's count for For you: what waits for an approver, a Steward's unread updates (task 0108: releases by total). */
+/**
+ * The top bar's count for For you: what waits for an approver, a Steward's unread updates (task 0108: releases by
+ * total), and (task 0118) a Business user's unread notices on their own requests.
+ */
 export function useForYouCount() {
   const { can, liveSession, route, forYouRevision } = useStore()
   const approver = can('APPROVE_SENSITIVE_ACCESS')
   const steward = can('CHANGE_SENSITIVITY_LEVEL')
+  const asker = !approver && !steward && hasOwnRequests(can)
   const subject = liveSession?.subject ?? ''
   const seen = useSeenRevision()
   const [badge, setBadge] = useState<ReturnType<typeof forYouBadge>>(null)
   useEffect(() => {
-    if (!approver && !steward) return
+    if (!approver && !steward && !asker) return
     let live = true
     const needs = approver ? Promise.all([pendingRequests(), incidentReleaseRequests().catch(() => null)]).then(([l, r]) => waitingWithReleases(l, r).count).catch(() => 0) : Promise.resolve(0)
     const updates = steward && subject
       ? Promise.all([myRequests().then((rs) => unseenDecisions(subject, rs).length).catch(() => 0), intakeNotices().then((n) => n.unread).catch(() => 0)]).then(([a, b]) => a + b)
+      : asker && subject ? myRequests().then((rs) => unreadOwnUpdates(subject, rs).length).catch(() => 0)
       : Promise.resolve(0)
     void Promise.all([needs, updates]).then(([n, u]) => { if (live) setBadge(forYouBadge(n, u)) })
     return () => { live = false }
-  }, [approver, steward, subject, route.area, forYouRevision, seen])
+  }, [approver, steward, asker, subject, route.area, forYouRevision, seen])
   return badge
 }
 
@@ -58,12 +64,15 @@ export function ForYou() {
   const { can } = useStore()
   const approver = can('APPROVE_SENSITIVE_ACCESS')
   const steward = can('CHANGE_SENSITIVITY_LEVEL')
+  // Task 0118 (0117c): a Business user who may redact asks for approvals too; their For you is their own requests.
+  const asker = hasOwnRequests(can)
   return (
     <div className="v-page">
-      <PageHead crumbs={['For you']} title="For you" lede={approver ? undefined : 'Only a Business admin decides requests. Your own requests and the updates for you are here.'} />
+      <PageHead crumbs={['For you']} title="For you" lede={approver ? undefined : FOR_YOU_REQUESTER_LEDE} />
       <div className="v-body fy">
         {approver ? <Decisions updates={steward ? <Updates /> : null} />
           : steward ? <Updates open />
+          : asker ? <OwnForYou />
           : <Callout tone="warn" title="Only a Business admin decides requests" />}
       </div>
     </div>

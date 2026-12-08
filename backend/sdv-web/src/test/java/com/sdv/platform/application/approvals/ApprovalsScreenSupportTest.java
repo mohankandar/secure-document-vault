@@ -125,6 +125,50 @@ class ApprovalsScreenSupportTest {
         assertEquals(w.clock.instant(), after.decidedAt());
     }
 
+    /**
+     * Task 0118 (0117c): a Business user's For you is built from their own list. A Business user asks by redacting a
+     * document on legal hold. Two Business users of one entity and the same person in another entity: each list holds
+     * only the caller's own requests in that entity, never another's. Each carries what the notices need: waiting with
+     * its expiry, declined with the reason and decision time, expired once nobody decided in time.
+     */
+    @Test
+    void aBusinessUsersOwnListHoldsOnlyTheirOwnRequestsWithWhatTheNoticesNeed() {
+        String bu = "bu-1", other = "bu-2";
+        UUID declined = w.approvals.requestHeldRedaction(TENANT, bu, "Bo User", w.documents.get(C1), SensitivityLevel.CONFIDENTIAL,
+                "Wrong borrower named on page 2", "[]", 1, "c").requestId();
+        w.clock.advance(Duration.ofHours(1));
+        UUID waiting = w.approvals.requestHeldRedaction(TENANT, bu, "Bo User", w.documents.get(S1), SensitivityLevel.STANDARD,
+                "Account number visible", "[]", 1, "c").requestId();
+        UUID othersOwn = w.approvals.requestHeldRedaction(TENANT, other, "Al Other", w.documents.get(S2), SensitivityLevel.STANDARD,
+                "Address visible", "[]", 1, "c").requestId();
+        UUID otherEntity = UUID.randomUUID();
+        w.requests.put(new com.sdv.platform.application.port.AccessRequestRepository.AccessRequest(otherEntity, OTHER_TENANT,
+                AccessRequestKind.REDACT_HELD, S1, null, null, null, "Elsewhere", bu, "Bo User", w.clock.instant(),
+                AccessRequestStatus.PENDING, null, null, null, w.clock.instant().plus(Duration.ofDays(7)), null, null));
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", declined.toString(), Decision.DECLINE, "Not needed on this contract", "c");
+        java.time.Instant decidedAt = w.clock.instant();
+
+        var mine = w.approvals.mine(TENANT, bu, "c");
+        assertEquals(Set.of(declined, waiting), mine.stream().map(AccessRequestService.RequestView::requestId).collect(Collectors.toSet()),
+                "only the caller's own, in this entity: not the other Business user's, not another entity's");
+        var no = mine.stream().filter(r -> r.requestId().equals(declined)).findFirst().orElseThrow();
+        assertEquals(AccessRequestStatus.DECLINED, no.status());
+        assertEquals("Not needed on this contract", no.declineReason(), "the reason the notice shows");
+        assertEquals(decidedAt, no.decidedAt(), "the decision time");
+        var wait = mine.stream().filter(r -> r.requestId().equals(waiting)).findFirst().orElseThrow();
+        assertEquals(AccessRequestStatus.PENDING, wait.status());
+        assertEquals(wait.requestedAt().plus(Duration.ofDays(7)), wait.expiresAt(), "when it is about to expire");
+        assertNull(wait.declineReason());
+        assertEquals(List.of(othersOwn), w.approvals.mine(TENANT, other, "c").stream().map(AccessRequestService.RequestView::requestId).toList());
+        assertEquals(List.of(), w.approvals.mine(TENANT, "bu-3", "c"), "someone who asked nothing has an empty list");
+
+        // Nobody decides in time: the list itself sweeps it to expired, so the notice can say so.
+        w.clock.advance(Duration.ofDays(7));
+        var later = w.approvals.mine(TENANT, bu, "c").stream().filter(r -> r.requestId().equals(waiting)).findFirst().orElseThrow();
+        assertEquals(AccessRequestStatus.EXPIRED, later.status());
+        assertEquals(AccessRequestStatus.PENDING, w.requests.get(otherEntity).status(), "another entity's request is not touched");
+    }
+
     /** Task 0031 (0.2): "Decided recently" lists every Business admin's decisions, newest first, without reasons. */
     @Test
     void decidedRecentlyListsTheDecisionsOfEveryBusinessAdminWithoutReasons() throws Exception {

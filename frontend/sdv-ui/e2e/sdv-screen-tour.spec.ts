@@ -1637,6 +1637,19 @@ async function v2States(page: Page, testInfo: TestInfo, shots: Shot[]) {
   await expect(page.getByRole('img', { name: /Document page 1/ })).toBeVisible({ timeout: 20000 })
   await shoot('viewer-business-user')
 
+  // Task 0118 (0117c): the Business user's For you (their own requests and the updates on them; nothing to decide).
+  // A Business user has it only once a Business admin lets Business users redact (that is how they ask).
+  await openApp(page, '/')
+  const forYou = areaTab(page, 'For you')
+  if (await forYou.isVisible().catch(() => false)) {
+    await forYou.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'For you' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Only a Business admin decides requests.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Your requests' })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: /^(Approve|Decline)/ })).toHaveCount(0)
+    await shoot('for-you-business-user')
+  } else testInfo.annotations.push({ type: 'not-captured', description: 'For you is not on the Business user’s bar: Business users may not redact in this entity, so they have no requests' })
+
   // Viewer as the Restricted steward, and "Let IT look" from the person who opened the document (the granting side).
   await openApp(page, '/')
   await selectRole(page, 'Restricted Steward')

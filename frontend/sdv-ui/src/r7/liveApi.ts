@@ -294,7 +294,7 @@ export type AccessRequestStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'USED' |
 export type MyRequest = { requestId: string; kind: AccessRequestKind; scope: 'DOCUMENT' | 'RECORD'; status: AccessRequestStatus; documentId: string | null; requestedLevel: SensitivityLevel | null; reason: string; requestedAt: string; decidedAt: string | null; expiresAt: string; usedAt: string | null;
   /** Task 0030 (0.3): the record, by its sending system and primary identifier; null when it can't be found, and in the answer to a new request. */ sourceId?: string | null; primaryIdentifier?: string | null; primaryIdentifierLabel?: string | null
   /** Task 0114b: the Business admin's reason, when it was declined (none for declines made before it). */ declineReason?: string | null }
-/** Stewards only (a Business user is refused with SDV-APR-015, so the screens don't ask). */
+/** The caller's own requests only. Stewards, and (task 0118) whoever may redact; anyone else is refused with SDV-APR-015, so the screens don't ask. */
 export const myRequests = () => roleApi<MyRequest[]>('/api/v1/business/access-requests', 'business')
 /** A Restricted Steward asks to print or download one Highly Confidential document once. */
 export const requestPrintOrDownload = (documentId: string, kind: 'PRINT' | 'DOWNLOAD', reason: string) =>

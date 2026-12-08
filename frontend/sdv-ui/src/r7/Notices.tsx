@@ -4,6 +4,7 @@ import { useStore } from './store'
 import { whenWords } from './Sensitivity'
 import { failureText } from './CardError'
 import { LEVEL_NAMES, intakeNotices, markIntakeNoticesRead, myRequests, type IntakeNotices as IntakeNoticeList, type MyRequest } from './liveApi'
+import { OWN_DAYS, hasOwnRequests, whenAt } from './forYouRules'
 
 /**
  * Task 0030 (item 7): in-app notices for requesters. When a request is approved, declined or expires, the requester
@@ -58,22 +59,73 @@ export function useSeenRevision(): number {
   return n
 }
 
-/** "Download on 300000000003 approved · use by tomorrow 18:54". */
-export function noticeLine(r: MyRequest): string {
-  const what = r.kind === 'REDACT_HELD' ? 'Redaction on legal hold' : r.kind === 'RELEASE_HOLD' ? 'Release of a legal hold' : r.kind === 'PRINT' ? 'Print' : r.kind === 'DOWNLOAD' ? 'Download'
+/** What was asked, in a notice: "Print", "Redaction on legal hold", "Lower to Standard", ... */
+export function requestNoun(r: Pick<MyRequest, 'kind' | 'requestedLevel'>): string {
+  return r.kind === 'REDACT_HELD' ? 'Redaction on legal hold' : r.kind === 'RELEASE_HOLD' ? 'Release of a legal hold' : r.kind === 'PRINT' ? 'Print' : r.kind === 'DOWNLOAD' ? 'Download'
     : r.kind === 'LOWER_LEVEL' ? `Lower to ${r.requestedLevel ? LEVEL_NAMES[r.requestedLevel] : 'a lower level'}`
       : `Lower the whole contract to ${r.requestedLevel ? LEVEL_NAMES[r.requestedLevel] : 'a lower level'}`
+}
+
+/** "Download on 300000000003 approved · use by tomorrow 18:54". */
+export function noticeLine(r: MyRequest): string {
+  const what = requestNoun(r)
   const where = r.primaryIdentifier ? ` on ${r.primaryIdentifier}` : ''
   if (r.status === 'APPROVED') return `${what}${where} approved${r.kind === 'PRINT' || r.kind === 'DOWNLOAD' ? ` · use by ${whenWords(r.expiresAt)}` : ''}`
   if (r.status === 'DECLINED') return `${what}${where} declined${r.declineReason ? `: “${r.declineReason}”` : ''}`
   return `${what}${where} expired: nobody decided in time`
 }
 
-/** The notice a requester sees when they open Vero, once per new decision. Stewards only (they have requests). */
+// ---- Task 0118 (0117c, Q-16 B): a Business user's notices on their own requests ----
+// Built from their own request list (nothing else is read): decided (approved, or declined with the reason), about to
+// expire, and expired. What they marked read is kept in this browser per person, in the same place as a Steward's
+// (vero.requests.seen.<subject>), so marking read changes nothing for anyone else. "About to expire" counts once; the
+// expiry itself is a new notice.
+
+/** A waiting request whose wait ends within this many hours is "about to expire". */
+export const EXPIRING_SOON_HOURS = 24
+/** Still waiting, and its wait ends within EXPIRING_SOON_HOURS (by the server's expiry time). */
+export function expiringSoon(r: Pick<MyRequest, 'status' | 'expiresAt'>, now = Date.now()): boolean {
+  if (r.status !== 'PENDING') return false
+  const left = new Date(r.expiresAt).getTime() - now
+  return left > 0 && left <= EXPIRING_SOON_HOURS * 3_600_000
+}
+/** One notice: the request and the state it is about (its status, or EXPIRING while it is about to expire). */
+export type OwnUpdate = { r: MyRequest; state: MyRequest['status'] | 'EXPIRING' }
+/** Every notice the person's own requests give now (decisions of the last OWN_DAYS days), newest first. */
+export function ownUpdates(requests: MyRequest[], now = Date.now()): OwnUpdate[] {
+  const recent = (r: MyRequest) => now - new Date(decisionTime(r)).getTime() <= OWN_DAYS * 86_400_000
+  return requests.flatMap((r): OwnUpdate[] => (isDecision(r) && recent(r) ? [{ r, state: r.status }] : expiringSoon(r, now) ? [{ r, state: 'EXPIRING' }] : []))
+    .sort((a, b) => updateTime(b).localeCompare(updateTime(a)))
+}
+const updateTime = (u: OwnUpdate) => (u.state === 'EXPIRING' ? u.r.requestedAt : decisionTime(u.r))
+/** The notices not marked read yet, against what was marked (request id → state). */
+export const unreadOf = (viewed: Readonly<Record<string, string>>, items: OwnUpdate[]) => items.filter((u) => viewed[u.r.requestId] !== u.state)
+/** This person's unread notices, from this browser's record of what they marked read. */
+export function unreadOwnUpdates(subject: string, requests: MyRequest[], now = Date.now()): OwnUpdate[] {
+  return unreadOf(seenOf(subject, requests).viewed, ownUpdates(requests, now))
+}
+/** Marks these notices read for this person only. */
+export function markOwnUpdatesRead(subject: string, requests: MyRequest[], items: OwnUpdate[]) {
+  if (!subject || !items.length) return
+  const s = seenOf(subject, requests)
+  write(subject, { ...s, viewed: { ...s.viewed, ...Object.fromEntries(items.map((u) => [u.r.requestId, u.state])) } })
+  window.dispatchEvent(new Event(SEEN_EVENT))
+}
+/** "Redaction on legal hold on 300000000001 expires today 18:00: no Business admin has decided yet". */
+export function updateLine(u: OwnUpdate, now = Date.now()): string {
+  if (u.state !== 'EXPIRING') return noticeLine(u.r)
+  return `${requestNoun(u.r)}${u.r.primaryIdentifier ? ` on ${u.r.primaryIdentifier}` : ''} expires ${whenAt(u.r.expiresAt, now)}: no Business admin has decided yet`
+}
+
+/**
+ * The notice a requester sees when they open Vero, once per new decision. Stewards and (task 0118) whoever else may
+ * ask: a Business user who may redact.
+ */
 export function RequestNotices() {
   const { can, liveSession } = useStore()
   const subject = liveSession?.subject ?? ''
-  const requester = can('CHANGE_SENSITIVITY_LEVEL')
+  const requester = hasOwnRequests(can)
+  const steward = can('CHANGE_SENSITIVITY_LEVEL')
   const [news, setNews] = useState<MyRequest[]>([])
   useEffect(() => {
     if (!requester || !subject) return
@@ -94,7 +146,7 @@ export function RequestNotices() {
         <button type="button" className="v-btn quiet icon sm" aria-label="Dismiss" onClick={() => setNews([])}><X size={16} /></button></header>
       <ul>{shown.map((r) => <li key={r.requestId}><b>{noticeLine(r)}</b></li>)}</ul>
       {news.length > shown.length && <span className="faint">and {news.length - shown.length} more.</span>}
-      <span className="faint">Open the document to see it under Requests.</span>
+      <span className="faint">{steward ? 'Open the document to see it under Requests.' : 'See them under For you.'}</span>
     </section>
   )
 }

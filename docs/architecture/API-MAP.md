@@ -235,7 +235,7 @@ All answers carry `no-store` and a strict content security policy.
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | POST | `/api/v1/business/documents/{documentId}/access-requests` | `REQUEST_SENSITIVE_ACCESS` (Restricted Steward); else `SDV-APR-001` | Asks to print or download a Highly Confidential document (`kind`, `reason`). 201. | `AccessRequestService.requestPrintOrDownload` | `ACCESS_REQUEST_CREATED` |
-| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards); else `SDV-APR-015` | The person's own requests; task 0114b: a declined one carries its `declineReason`. | `AccessRequestService.mine` | none |
+| GET | `/api/v1/business/access-requests` | `CHANGE_SENSITIVITY_LEVEL` (Stewards) or, task 0118 (0117c), `PERMANENT_REDACTION` (whoever may redact: a Business user once a Business admin switches it on, since a held-document redaction is how they ask); else `SDV-APR-015` (audited `AUTHORIZATION_DENIED` on `CHANGE_SENSITIVITY_LEVEL`) | Only the caller's own requests (`requested_by` = the caller, this entity), newest first, at most 100, expiring overdue ones first; no right over anyone else's. Fields: `requestId`, `kind`, `scope`, `status`, `documentId`, `requestedLevel`, `reason`, `requestedAt`, `decidedAt`, `expiresAt`, `usedAt`, `sourceId`, `primaryIdentifier`, `primaryIdentifierLabel`, `declineReason` (task 0114b). `Cache-Control: no-store`. | `AccessRequestService.mine` | none (`ACCESS_REQUEST_EXPIRED` for any it expires) |
 
 ## IntakeNoticeController (`WEB/business`)
 

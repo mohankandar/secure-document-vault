@@ -26,15 +26,18 @@ import java.util.List;
  *   <li>{@code POST /documents/{documentId}/access-requests} with {@code {kind, reason}} (kind PRINT or DOWNLOAD): a
  *       Restricted Steward (REQUEST_SENSITIVE_ACCESS) asks to print or download one Highly Confidential document
  *       once (201). Anyone else is refused with SDV-APR-001.</li>
- *   <li>{@code GET /access-requests}: a Steward's own requests and what became of them, expired ones included.
- *       Anyone without CHANGE_SENSITIVITY_LEVEL is refused with SDV-APR-015.</li>
+ *   <li>{@code GET /access-requests}: the caller's own requests (requested_by = the caller, this entity) and what
+ *       became of them, expired ones included. Task 0118 (0117c): besides Stewards (CHANGE_SENSITIVITY_LEVEL), whoever
+ *       may redact (PERMANENT_REDACTION) lists their own, because that is how a Business user asks (a redaction of a
+ *       document on legal hold). It gives no right over anyone else's request. Anyone with neither is refused with
+ *       SDV-APR-015 (audited as a refused CHANGE_SENSITIVITY_LEVEL).</li>
  * </ul>
  */
 @RestController
 @RequestMapping("/api/v1/business")
 public class AccessRequestController {
     static final String REFUSED = "Only a Restricted Steward can ask to print or download a Highly Confidential document.";
-    static final String MINE_REFUSED = "Only a Steward has requests to look at.";
+    static final String MINE_REFUSED = "Only someone who can ask for an approval has requests to look at.";
 
     private final SecurityContextFacade security;
     private final AuthorizationService authorization;
@@ -59,7 +62,10 @@ public class AccessRequestController {
 
     @GetMapping("/access-requests")
     public ResponseEntity<List<AccessRequestService.RequestView>> mine() {
-        SdvPrincipal p = require(Capability.CHANGE_SENSITIVITY_LEVEL, SdvErrorCode.APR_015, MINE_REFUSED);
+        SdvPrincipal p = security.requirePrincipal();
+        if (!authorization.has(p, Capability.PERMANENT_REDACTION)) {
+            p = require(Capability.CHANGE_SENSITIVITY_LEVEL, SdvErrorCode.APR_015, MINE_REFUSED);
+        }
         return SensitivityLevelController.noStore(HttpStatus.OK,
                 requests.mine(p.tenantId(), p.subject(), MDC.get("correlationId")));
     }

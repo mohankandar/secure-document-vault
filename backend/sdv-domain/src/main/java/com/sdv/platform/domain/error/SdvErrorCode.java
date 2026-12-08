@@ -208,7 +208,10 @@ public enum SdvErrorCode {
     APR_013("SDV-APR-013"),
     /** Task 0028: the document isn't available, so it can't be printed or downloaded (409). */
     APR_014("SDV-APR-014"),
-    /** Task 0028: a person's own requests are listed for Stewards only (CHANGE_SENSITIVITY_LEVEL) (403). */
+    /**
+     * Task 0028: a person's own requests are listed only for someone who can ask for an approval: Stewards
+     * (CHANGE_SENSITIVITY_LEVEL) and, task 0118 (0117c), whoever may redact (PERMANENT_REDACTION) (403).
+     */
     APR_015("SDV-APR-015"),
     /** Task 0066: the redaction no longer applies: the document changed since it was asked for, or is gone (409). */
     APR_017("SDV-APR-017"),
