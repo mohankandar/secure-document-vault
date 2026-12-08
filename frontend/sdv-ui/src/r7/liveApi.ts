@@ -3,6 +3,7 @@ import type { BusinessNotifications, EventChange, EventRow, ItNotifications, Rec
 import { ApiRequestError, roleApi, contentBinary, contentDownload, contentExport, type RegisteredExport, type SessionInfo, type SearchSchema, type SearchResponse, type BusinessRecord, type RecordSummary, type SearchSource, type SensitivityLevel } from '../api'
 import type { Field, Source, RecordItem, Doc } from './model'
 import type { SignInTestAnswer } from './signInTestWords'
+import type { ItLook } from './itLookRules'
 
 export const session = () => roleApi<SessionInfo>('/api/v1/session', 'business')
 export const schema = () => roleApi<SearchSchema>('/api/v1/business/search-schema', 'business')
@@ -127,6 +128,29 @@ export const sealedOriginals = (id: string) => roleApi<SealedOriginal[]>(sealedP
 export const openSealedOriginal = (id: string, sealedId: string) => roleApi<ViewerMetadata>(sealedPath(id) + '/' + encodeURIComponent(sealedId) + '/viewer', 'business')
 export const sealedOriginalPage = (id: string, sealedId: string, page: number, viewingId: string) =>
   againWhenBusy(() => contentBinary(sealedPath(id) + '/' + encodeURIComponent(sealedId) + '/viewer/pages/' + page + '?scale=1.25&viewingId=' + encodeURIComponent(viewingId), 'business'))
+/**
+ * Task 0113 item 8, "Let IT look" (server task 0110b). The granter (VIEW_PDF, and the document opens for them) lets one
+ * named IT admin read one document for 15, 30 or 60 minutes; lists their own looks (last 30 days) and ends one early.
+ */
+const itLookBusiness = '/api/v1/business/it-look'
+export const itLookAdmins = () => roleApi<string[]>(itLookBusiness + '/it-admins', 'business')
+export const grantItLook = (documentId: string, body: { itAdminId: string; minutes: number; reason: string }) =>
+  roleApi<ItLook>('/api/v1/business/documents/' + encodeURIComponent(documentId) + '/it-look', 'business', { method: 'POST', body: JSON.stringify(body) })
+export const myItLooks = () => roleApi<ItLook[]>(itLookBusiness, 'business')
+export const endItLook = (grantId: string) => roleApi<ItLook>(itLookBusiness + '/' + encodeURIComponent(grantId) + '/end', 'business', { method: 'POST' })
+/**
+ * The IT admin's side: the looks given to them (last 30 days), and the read-only viewer of one (pages only). A look
+ * that ended, or isn't theirs, answers SDV-ITL-004; one whose document rose to Highly Confidential SDV-ITL-002.
+ */
+const itLookIt = '/api/v1/it/it-look'
+export const itLooksForMe = () => roleApi<ItLook[]>(itLookIt, 'tenantIt')
+export const openItLook = (grantId: string) => roleApi<ViewerMetadata>(itLookIt + '/' + encodeURIComponent(grantId) + '/viewer', 'tenantIt')
+export const itLookPage = (grantId: string, page: number, scale: number, viewingId: string) =>
+  againWhenBusy(() => contentBinary(itLookIt + '/' + encodeURIComponent(grantId) + '/viewer/pages/' + page + '?scale=' + scale + '&viewingId=' + encodeURIComponent(viewingId), 'tenantIt'))
+/** The technical facts of a document (never its content), for IT's technical panel; audited DOCUMENT_TECHNICAL_VIEWED. */
+export type TechnicalDocument = { documentId: string; status: string; sourceId: string | null; sourceName: string | null; mediaType: string | null; sizeBytes: number | null; pageCount: number | null; receivedAt: string | null; availableAt: string | null; keepUntil: string | null; deletedAt: string | null; processingAttempts: number; processingErrorCode: string | null; volumeId: string | null; volumeName: string | null; volumeState: string | null; encryptedSizeBytes: number | null; quarantined: boolean }
+export const technicalDocument = (documentId: string) => roleApi<TechnicalDocument>('/api/v1/operations/documents/' + encodeURIComponent(documentId), 'tenantIt')
+
 /** status APPROVAL_REQUESTED: the document is on legal hold; a Business admin approves first (task 0066). */
 export const permanentRedaction = (id:string,reason:string,regions:CorrectionRegion[]) =>
   roleApi<{status:string}>('/api/v1/business/documents/'+encodeURIComponent(id)+'/redactions','steward',{method:'POST',body:JSON.stringify({reason,confirmed:true,regions})})

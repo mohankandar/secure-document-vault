@@ -110,3 +110,13 @@ describe('the server’s message never reaches the text', () => {
     expect(itemWords('FAILED', null)).toBe('Something went wrong in Vero. Try again.')
   })
 })
+
+describe('errorWords: "Let IT look" (task 0113)', () => {
+  it('every ITL code of the catalog has its own sentence', () => {
+    for (const code of ['SDV-ITL-001', 'SDV-ITL-002', 'SDV-ITL-003', 'SDV-ITL-004', 'SDV-ITL-005']) expect(CODE_WORDS[code]).toBeTruthy()
+  })
+  it('a refusal reads the sentence and the code; a 403 starts with no access', () => {
+    expect(errorWords(err(409, 'SDV-ITL-005')).text).toBe(`${CODE_WORDS['SDV-ITL-005']} (SDV-ITL-005)`)
+    expect(errorWords(err(403, 'SDV-ITL-002')).text).toBe(`${GENERAL_WORDS.notAllowed} ${CODE_WORDS['SDV-ITL-002']} (SDV-ITL-002)`)
+  })
+})

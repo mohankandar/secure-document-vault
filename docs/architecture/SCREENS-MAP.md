@@ -131,18 +131,26 @@ One page for finding records (it replaced Home and the Records workspace). Route
 - **Empty:** "There’s nothing to search yet." (also as a message under the box on Enter); "No records match" with Remove filters and Open all filters; "Records you open will show here."; "Nothing needs attention."
 - **Error:** `LoadErrorCard` for the page; a `Callout` for Recently viewed or Needs attention; the documents strip says "The documents didn’t load." with Try again; a record that fails to open is a toast.
 
-### Document viewer (`Viewer.tsx`)
+### Document viewer (`Viewer.tsx`, `ViewerRail.tsx`, `ViewerPages.tsx`, `ViewerInfo.tsx`, `viewerRules.ts`; task 0113)
 
-- **Who:** `VIEW_PDF`. Opened from Records and from a quarantine incident. Its back button reads "Records" when opened from Records.
-- **Shows:**
-  - page canvas, previews and text search
-  - DocInfo tabs: Ask (development builds only), Details, Requests (stewards only), Comments, Tags, Activity
-  - next-record navigation
+SPEC §5, boards ViewerV2, ViewerDark, IpadV2.
+
+- **Who:** `VIEW_PDF`. Opened from Records and from a quarantine incident (`Quarantine.tsx`). It sits under the app's top bar (`.vw`, fixed below `--top` from 768 px). Its back button reads "Records" when opened from Records, "Incident" from a quarantine incident.
+- **Toolbar** (`Viewer.tsx`): ← back, the document switch (kind · title, identifier · file name · "N of M documents"; it opens the rail's sheet when the rail is not beside the pages), the level badge, Find, **Reading view** (button and key F, `aria-keyshortcuts`; F is ignored while a field has the focus, `viewerRules.ts` `typingIn`, and while a dialog, sheet or More is open), then by role (today's rules): Download, Print (Standard and Confidential, not quarantined); greyed Download, Print and Quarantine with "Ask a Document steward" for the Business admin (`readOnlyActions.ts`); Request download and Request print, "… (approved, use by …)" or "… requested" for Highly Confidential (`REQUEST_SENSITIVE_ACCESS`); **Let IT look** (below); Quarantine (`QUARANTINE_DOCUMENTS`, not quarantined, not in a quarantine review); Level ▾ (`CHANGE_SENSITIVITY_LEVEL`, not quarantined); Redact (`PERMANENT_REDACTION`). Below 1024 px everything after Download sits under **More** (`aria-label` "More actions", a small group under the button; Esc or a click elsewhere closes it); below 640 px Download is only in the details sheet, as before.
+- **Panels:** three, all open each time the viewer opens: the rail (`nav` "Record documents"), the pages, the details (`aside.vw-panel`). The rail folds with ⇤ ("Hide document list"; a slim strip with "Show document list"), the details with ⇥ ("Hide details" / "Show details"). Folding lasts while the person moves through the record (documents, pages) and is undone when another record opens (`record.ref` changes); it is not kept in the browser any more (task 0113 removed `sdv.r7.viewer.docsFolded`). Reading view hides both without changing the folds. From 1200 px all three are side by side; from 900 px the rail is beside the pages and the details open over them (`Drawer`, "Document information" button); below 900 px (iPad portrait, phones) the rail and the details are bottom sheets (`Drawer` `sheet`).
+- **Esc** closes what is on top first (a dialog, a sheet, More), then Reading view, then redaction mode, then the viewer (task 0029, 0113).
+- **Rail** (`ViewerRail.tsx`): "Record N of M" with ‹ › (next record: `GET /api/v1/business/records/{ref}` when its documents aren't loaded; "This record has no viewable documents"; "The next record didn't open"), the identifiers, "Documents · N" (each with its kind, pages or received date, "redacted"). A record of 60 documents or more (`LONG_RECORD`) shows the current document, "Document n of N" and **All N documents ▾**, which opens a filter box ("Type a name, a date or a page count", `filterDocs`: every typed word must be in the kind, file name, "N pages" or the received day) and the list. Then "Pages · N" (with "Matches on N pages" while Find has matches) and the **page thumbnails**: real page pictures from the viewing's previews, page number under each, the current page outlined; marks: a yellow count of Find matches on that page, a black bar on pages with redaction marks drawn in redaction mode. The rail scrolls on its own; the thumbnails scroll on their own (`.vw-thumbscroll`) and keep the current page in sight (`scrollToThumb`); a PDF of 100 pages or more (`LONG_PDF`) draws only the rows near what shows (`thumbWindow`, 2 rows above and below). Not marked (no data on the screen): permanent redactions already applied (the server says only that the document was redacted, not where) and comments (a comment belongs to the document, not to a page).
+- **Pages** (`ViewerPages.tsx` `PageStage`, also used by IT's look): one under the next; each page is asked for once it comes within 900 px of the reading area (`IntersectionObserver`) through `viewerPage` with the viewing's ID (so the server records each page once per viewing, as before); "Loading page N…" until then, the page's failure in words (`DOCUMENT_PROBLEM_WORDS`) if it fails. The current page is the sheet nearest a line 28 % down the reading area. Opening size **Fit width** (`sheetWidth`: the reading area less 48 px, capped at `READING_CAP` 880 px; the page grows when sides fold, never past the cap); **Fit page** (the whole page height); 50–250 % in 25 % steps (`ZOOM_LEVELS`, the server's scale range 0.5–2.5). The server draws at the next 0.25 step up from the width shown (`renderScale`), so folding a side doesn't ask for every page again. The person's last zoom is kept in localStorage `vero.viewer.zoom` (`readZoom` / `keepZoom`; anything unknown opens at Fit width). Ctrl/⌘ + and − step the zoom, Ctrl/⌘ 0 goes back to Fit width (not while a dialog is open).
+- **Page and zoom bar** (`ZoomBar`, toolbar "Page and zoom"): floats at the bottom of the reading area, always visible (also in redaction mode, under the redaction bar): ‹ (Previous page), page number box, "/ N", › (Next page), − (Zoom out), the zoom select (Fit width · N %, Fit page · N %, 50 %–250 %), + (Zoom in), Fit page / Fit width.
+- **Touch** (iPad): a sideways swipe moves one page, and past the first or last page the previous or next document of the record; a pinch zooms (shown at once, kept as the nearest 25 % step when the fingers lift). Pointer events only; the browser still scrolls, sideways too once the page is wider than the area. No swipe or pinch while drawing redaction marks.
+- **Details** (`ViewerInfo.tsx` `DocInfo`): tabs Details, Requests (stewards; count of waiting and approved, new decisions marked until the tab is opened), Comments (count), Tags, Activity, Ask (development builds only, `import.meta.env.DEV`). Details: file name, pages, received, sensitivity, set by (a record's higher level reads "The contract's level", task 0113 fixed the missing word), keeping, protection, corrections, the Steward's last 3 requests, Technical details (document and submission IDs). Activity starts with the granter's open "Let IT look" for this document (`ItLooksHere`, End now). **Ask** is a shell for a later release: "Ask about this contract", "Answers only from contract … · N documents · only what you can see. Redacted text is never used.", a disabled box and Ask button, "Doesn't search other records; for that, use Records." Nothing is sent. There is no Ask card anywhere else.
+- **States kept:** "Opening secure document…" (`Loading`, the mark after 0.3 s); a document that didn't open: `ErrorCard` "This document didn't open." with the reason in words (SDV-DOC-012 too slow, SDV-DOC-013 too large and the other DOC codes) and Try again; `SDV-SEN-008` "You can't open this document." and `SDV-QUA-001` "temporarily unavailable" as a plain note (no Try again, nothing about the document); quarantined banner; sealed-original bar and dialog (`SealedOriginal.tsx`); find bar ("Find text in this document", up to 100 characters, "N matches", the first match's page shown, highlights on the page); redaction mode (banner, marks, "N regions marked", Cancel, Review; `RedactionReview` "Apply permanent redaction", reason 10–500 characters, "cannot be undone" check; "Sent for approval" when the document is on legal hold); Level dialog (`LevelDialog`, inline over the pages); request popovers (`RequestPopover`); Quarantine dialog; print flow (Highly Confidential: print event first, its `printId`, an unfinished approved print reused, `SDV-DOC-014`); download; refusals "You can't do this. Your role doesn't allow it. Ask your Business admin if you need it."; toasts.
+- **Let IT look** (task 0113 item 8, board RoleScreens view 3, `ItLook.tsx` `ItLookDialog`, rules in `itLookRules.ts`): offered to someone who opened the document (`VIEW_PDF`), never to an IT admin (`SDV-ITL-003`), never in a quarantine review or for a quarantined document; greyed with "Never for Highly Confidential documents." for Highly Confidential or an unknown level (`lookOffer`). The dialog "Let IT look at this document": the document and its identifier, "IT can open this one document for a short time to fix a problem. They can't download, print or change it. It's recorded in the audit."; **Who in IT** (from `GET /api/v1/business/it-look/it-admins`, user IDs; one is chosen at once; none: "No IT admin has signed in to this entity in the last 30 days. Ask one to sign in once, then try again."); **Ticket or reason** (3–200 characters, counted "n/200"); **For how long** 15 / 30 / 60 minutes (30 first); "Never for Highly Confidential documents. You can end it any time under Activity."; Cancel and **Let IT look** (enabled only when `lookFormProblem` finds nothing). Sends `POST /api/v1/business/documents/{id}/it-look`; a refusal shows inline in the catalog's words (`SDV-ITL-001` to `-005` in `problemWords.ts`). Done: toast "IT can look now". The open looks at this document (`GET /api/v1/business/it-look`, filtered to this document and still open) show at the top of Activity with "End now" (`POST /api/v1/business/it-look/{grantId}/end`).
 - **Calls:**
   - opening the document:
     - `GET /api/v1/business/documents/{id}/viewer`
     - `.../viewer/pages/{n}?scale=&viewingId=`
-    - `.../viewer/previews?first=&count=&viewingId=`
+    - `.../viewer/previews?first=&count=&viewingId=` (chunks of 12, only for thumbnails on screen)
     - `.../viewer/search?q=&viewingId=`
   - download and print:
     - Download: `GET .../download`
@@ -155,11 +163,9 @@ One page for finding records (it replaced Home and the Records workspace). Route
   - levels and requests:
     - Level history: `GET /api/v1/business/documents/{id}/sensitivity/history`
     - My requests: `GET /api/v1/business/access-requests`
+  - Let IT look: `GET /api/v1/business/it-look/it-admins`, `POST /api/v1/business/documents/{id}/it-look`, `GET /api/v1/business/it-look`, `POST /api/v1/business/it-look/{grantId}/end`
 - **Highly Confidential documents** use the request popover and grants (`Sensitivity.tsx`). `SealedOriginalBar` shows for `REQUEST_SENSITIVE_ACCESS`.
-- **Error:**
-  - `SDV-SEN-008` on opening shows the locked message.
-  - `SDV-QUA-001` shows "unavailable".
-  - Other `SDV-DOC` codes use `DOCUMENT_PROBLEM_WORDS`.
+- **Dark theme:** every colour from the tokens; the pages and thumbnails stay light (`--paper`, `--paper-ink`).
 
 ### Sensitivity (`Sensitivity.tsx`)
 
@@ -320,8 +326,18 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 ## IT (`TenantAdmin.tsx`)
 
 - **Who:** `IT_ADMIN` (`CONFIGURE_INGESTION_SOURCES`).
-- **Not on a screen yet (task 0110b, server side only):** support sessions (`/api/v1/admin/support-sessions`), the looks given to the IT Admin and their read-only viewer (`/api/v1/it/it-look/**`), the technical view of a document (`GET /api/v1/operations/documents/{documentId}`). On the business side, "Let IT look" (`/api/v1/business/documents/{documentId}/it-look`, `/api/v1/business/it-look/**`) and ending a grant early (`/api/v1/admin/access-requests/{requestId}/end-grant`) have no screen either. Screens come in tasks 0112, 0113 and 0116.
+- **Not on a screen yet (task 0110b, server side only):** support sessions (`/api/v1/admin/support-sessions`) and ending a grant early (`/api/v1/admin/access-requests/{requestId}/end-grant`). Screens come in task 0116.
 - **Frame:** `AreaFrame`. The Storage tab is marked when `GET /api/v1/admin/storage-volumes` shows a volume that `volumeNeedsAttention`.
+
+### Access granted (`ItLook.tsx` `ItLooks`, `ItLookViewer`; task 0113)
+
+Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and IpadV2 "Let IT look · IT side"; the board puts this list under IT › Status, which comes with task 0116.
+
+- **Shows:** "Let IT look": the looks given to this IT admin that are open now ("Let IT look · a document", "Granted by … · “reason” · N min left", Open); "Ended, last 30 days" folded (granted by, reason, minutes, when, "Ended early" or "Time ran out"). The server's list carries no document name, so the list can't name it; the opened look does.
+- **Opening a look** (`ItLookViewer`, over the page under the app's top bar): a dark banner "Looking · <granter> let you look at <document kind> for <reason>. View only. · mm:ss left · Done"; the pages (`PageStage`, same zoom, page bar, swipe and pinch as the viewer; no Find, Download, Print, Redact, Level, Comments or Tags); a **Technical view** panel (a fold-out under the pages below 900 px): file name and pages (from the viewer's answer), stored in (volume), size, type, received from and when, status, attempts and error code (from the technical view of the document), document ID, viewing ID; "When time runs out the page closes and says so."
+- **Ends:** when the countdown reaches 0, or any call answers `SDV-ITL-004`, the look closes with the toast "This look has ended". Done or Esc closes it. The list is asked for again every 30 seconds while no look is open.
+- **Calls:** `GET /api/v1/it/it-look`; `GET /api/v1/it/it-look/{grantId}/viewer`; `GET /api/v1/it/it-look/{grantId}/viewer/pages/{n}?scale=&viewingId=`; `GET /api/v1/operations/documents/{documentId}` (the technical view; audited `DOCUMENT_TECHNICAL_VIEWED`, once per opening). Never a business document endpoint.
+- **Loading:** `SkeletonRows`. **Empty:** "Nobody has let you look at a document right now." **Error:** `ErrorCard` "Your looks didn't load."; a look that doesn't open shows the refusal in words (`SDV-ITL-002` when the document became Highly Confidential).
 
 ### Storage (`Storage.tsx`)
 
@@ -580,6 +596,12 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 - `frontend/sdv-ui/src/r7/TenantAdmin.tsx`
 - `frontend/sdv-ui/src/r7/ui.tsx`
 - `frontend/sdv-ui/src/r7/Viewer.tsx`
+- `frontend/sdv-ui/src/r7/ViewerInfo.tsx`
+- `frontend/sdv-ui/src/r7/ViewerPages.tsx`
+- `frontend/sdv-ui/src/r7/ViewerRail.tsx`
+- `frontend/sdv-ui/src/r7/viewerRules.ts`
+- `frontend/sdv-ui/src/r7/ItLook.tsx`
+- `frontend/sdv-ui/src/r7/itLookRules.ts`
 - `frontend/sdv-ui/src/r7/topbar/AccountMenu.tsx`
 - `frontend/sdv-ui/src/r7/topbar/topbar.css`
 - `frontend/sdv-ui/src/r7/topbar/TopBar.tsx`
@@ -590,7 +612,6 @@ File paths are relative to `frontend/sdv-ui/src/`.
 
 | File:line | Kind | Observation |
 |---|---|---|
-| `r7/Viewer.tsx:611` | defect | The text `` `The 's level` `` is missing the record word, so it reads "The 's level". |
 | `r7/About.tsx:52` | naming | The Build line falls back to `'SDV'` when the server sends no `productCode`. |
 | `r7/ApprovalLink.tsx:44` | defect | `REDACT_HELD`, `RELEASE_HOLD` and `LOWER_RECORD_LEVEL` requests all read "Lower the level of one document". |
 | `r7/ApprovalLink.tsx:47` | doc-code gap | Shows the server's `message`, against the task 0044 rule that screens never show server text. |

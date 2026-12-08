@@ -163,6 +163,12 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-SCH-001': 'Vero can’t search with these criteria. Change the search and try again.',
   'SDV-SCH-002': 'This record isn’t there, or the link is wrong. Search for the record again.',
   'SDV-SCH-003': 'Vero couldn’t load Recently viewed. Reload the page.',
+  // Task 0113: "Let IT look" (docs/api/error-codes.md, ITL).
+  'SDV-ITL-001': 'Choose who in IT, write the ticket or reason (3 to 200 characters) and choose 15, 30 or 60 minutes. Nothing was changed.',
+  'SDV-ITL-002': '“Let IT look” is never given for a Highly Confidential document. IT can work from the technical view of the document instead.',
+  'SDV-ITL-003': 'Name an IT admin who has signed in to this entity; ask them to sign in once if needed. IT can’t give itself a look.',
+  'SDV-ITL-004': 'This look has ended, or it was given to someone else. Ask the person who raised the ticket to grant it again.',
+  'SDV-ITL-005': 'This IT admin can look at this document already. End that look first if it should be shorter or longer. Nothing was changed.',
 }
 
 /** Task 0044: the four kinds of error a screen shows. */
