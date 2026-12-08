@@ -179,6 +179,20 @@ class AccessRequestPostgresTest {
         actions.recordPrint(T1, H, Clearance.ALL, "rs-1", "c");
         assertEquals("USED", status(print));
         assertEquals("SDV-SEN-009", code(() -> actions.recordPrint(T1, H, Clearance.ALL, "rs-1", "c")), "used once more");
+        assertEquals("SDV-APR-018", code(() -> grants.endEarly(T1, print.toString(), "ba-1", "c")), "a used grant can't be ended");
+
+        // Task 0110b: the approving Business Admin ends an unused grant early; the row passes the table's checks.
+        UUID download = ask(T1, "rs-1", H, "DOWNLOAD");
+        approvals.decide(T1, "ba-1", "Bea Admin", download.toString(), AccessRequestService.Decision.APPROVE, "c");
+        assertEquals("SDV-APR-018", code(() -> grants.endEarly(T1, download.toString(), "ba-2", "c")), "another admin");
+        assertEquals("SDV-APR-018", code(() -> grants.endEarly(T2, download.toString(), "ba-1", "c")), "another tenant");
+        grants.endEarly(T1, download.toString(), "ba-1", "end-early");
+        assertEquals("EXPIRED", status(download));
+        assertEquals(1, count("select count(*) from audit_events where tenant_id='" + T1
+                + "' and action='SENSITIVE_ACCESS_GRANT_ENDED' and correlation_id='end-early'"));
+        assertEquals("SDV-SEN-009", code(() -> guard.requirePrintOrDownload(intake.findDocumentByIdForTenant(T1, H).orElseThrow(),
+                Clearance.ALL, DocumentAccessGuard.Attempt.DOWNLOAD, "rs-1", "c",
+                com.sdv.platform.application.access.SensitiveAccessGrants.Use.USE)), "an ended grant is gone");
 
         // Two uses at the same moment: exactly one gets the grant.
         UUID race = ask(T1, "rs-1", H2, "PRINT");

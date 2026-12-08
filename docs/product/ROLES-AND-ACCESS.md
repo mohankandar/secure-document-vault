@@ -114,7 +114,7 @@ An approved print or download of a Highly Confidential document is a grant for o
 
 ## 7. What changes from today
 
-Against `docs/architecture/SECURITY-MAP.md`, `APPROVALS-MAP.md`, `AUDIT-MAP.md`, `OPERATIONS-MAP.md` and `NOTIFICATIONS-MAP.md` at `b3c618a`. Task 0110 builds them on `release/vero-v2`, in two pull requests: **0110a** (items 1, 2, 3, 6, 12) and **0110b** (items 7 to 11). The screens come in tasks 0112, 0113 and 0116.
+Against `docs/architecture/SECURITY-MAP.md`, `APPROVALS-MAP.md`, `AUDIT-MAP.md`, `OPERATIONS-MAP.md` and `NOTIFICATIONS-MAP.md` at `b3c618a`. Task 0110 builds them on `release/vero-v2`, in two pull requests: **0110a** (items 1, 2, 3, 6, 12; merged, PR #97) and **0110b** (items 7 to 11; server side, see `docs/work/0110-report.md`). The screens come in tasks 0112, 0113 and 0116.
 
 1. **Business user:** `VIEW_CONFIDENTIAL` – → ✓ (built in, not configurable).
 2. **Business admin:** gains `SEARCH_RECORDS`, `VIEW_PDF`, `VIEW_CONFIDENTIAL` (read-only), `ADD_DOCUMENT_TAG` and `ADD_DOCUMENT_COMMENT` (built in, not configurable). `VIEW_CONFIDENTIAL` comes off the Business admin's forbidden grants. Download, print, redaction, level change and quarantine (also by filter) become forbidden grants for the Business admin.

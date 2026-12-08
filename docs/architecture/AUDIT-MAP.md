@@ -49,7 +49,7 @@ Screens:
 
 ## Every audit action written by the backend
 
-Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every `*_ACTION` constant, and the helper methods that pass an action on (`DocumentContent.event`, `appendAudit`, `auditRecordLevel` and the like). 97 action codes. "Server sentence" means `AuditSentences` has a sentence for it (the CSV exports and sealed reports); "Screen sentence" means `auditWords.ts` has one (the Audit list). Without one, both fall back to "who · Humanized code".
+Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every `*_ACTION` constant, and the helper methods that pass an action on (`DocumentContent.event`, `appendAudit`, `auditRecordLevel` and the like). 106 action codes. "Server sentence" means `AuditSentences` has a sentence for it (the CSV exports and sealed reports); "Screen sentence" means `auditWords.ts` has one (the Audit list). Without one, both fall back to "who · Humanized code".
 
 | Action code | Class that writes it | Server sentence | Screen sentence |
 |---|---|---|---|
@@ -91,6 +91,7 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `DOCUMENT_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | no |
 | `DOCUMENT_SENSITIVITY_RAISED` | `SensitivityLevelService` (APP/sensitivity, a Steward); `DocumentIntakeService` (a duplicate raising the level, actor `SOURCE`) | yes | no |
 | `DOCUMENT_TAG_ADDED` | `DocumentActionService` | yes | yes |
+| `DOCUMENT_TECHNICAL_VIEWED` | `TechnicalDocumentService` (APP/operations; task 0110b) | yes | no |
 | `DOCUMENT_TEXT_SEARCHED` | `DocumentViewerService` | yes | yes |
 | `DOCUMENT_UNCORRECTED_COPY_RECEIVED` | `DocumentIntakeService` | yes | yes |
 | `DOCUMENT_VIEW_OPENED` | `DocumentViewerService` | yes | yes |
@@ -105,6 +106,10 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `INTAKE_FAILED` | `IntakeRefusals` (WEB/ingestion) | no | no |
 | `INTAKE_REFUSED` | `IntakeRefusals` | yes | yes |
 | `INTAKE_REPORT_EXPORTED` | `IntakeReportService` (APP/reports) | yes | yes |
+| `IT_LOOK_ENDED` | `ItLookService` (APP/itlook; task 0110b; SYSTEM when by time) | yes | no |
+| `IT_LOOK_GRANTED` | `ItLookService` | yes | no |
+| `IT_LOOK_OPENED` | `ItLookService` | yes | no |
+| `IT_LOOK_REFUSED` | `ItLookService` (DENIED) | yes | no |
 | `LEGAL_HOLD_PLACED` | `LegalHoldService` (APP/legalhold) | yes | yes |
 | `LEGAL_HOLD_RELEASED` | `LegalHoldService` | yes | yes |
 | `LEGAL_HOLD_RELEASE_REFUSED` | `LegalHoldService` | yes | no |
@@ -136,6 +141,7 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `ROLE_CONFLICT_DETECTED` | `RoleConflictService` (APP/roles) | yes | no |
 | `ROLE_CONFLICT_ENDED` | `RoleConflictService` | yes | no |
 | `SEALED_ORIGINAL_DESTROYED` | `EraseHandlersConfiguration` (WEB/erase), through `DocumentContent.event`; constant in `SealedOriginalService` | yes | yes |
+| `SENSITIVE_ACCESS_GRANT_ENDED` | `SensitiveAccessGrantStore` (task 0110b) | yes | no |
 | `SENSITIVE_ACCESS_GRANT_RETURNED` | `SensitiveAccessGrantStore` | no | yes |
 | `SENSITIVE_ACCESS_GRANT_USED` | `SensitiveAccessGrantStore` | yes | yes |
 | `SENSITIVITY_REPORT_EXPORTED` | `SensitivityReportService` (APP/reports) | yes | yes |
@@ -143,11 +149,14 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `SOURCE_FIELD_REVISED` | `MetadataFieldAdminService` | yes | yes |
 | `STEWARD_NOTICE_READ` | `StewardNoticeService` (APP/reports) | yes | yes |
 | `STORAGE_FOLDER_CHECKED` | `StorageVolumeAdminService` (APP/storage) | yes | yes |
+| `STORAGE_LEFTOVERS_REMOVED` | `LeftoverFilesJob` (WEB/storage, task 0108; actor `SYSTEM` / `storage-cleanup`, one per volume and daily run; details `partFiles`, `orphanFiles`, `failed`, `minAgeHours`; outcome `FAILED` when something could not be checked or removed) | yes | yes |
 | `STORAGE_REPORT_EXPORTED` | `StorageReportService` (APP/reports) | yes | yes |
 | `STORAGE_VOLUME_CREATED` | `StorageVolumeAdminService` | yes | yes |
 | `STORAGE_VOLUME_UPDATED` | `StorageVolumeAdminService` | yes | yes |
-| `STORAGE_LEFTOVERS_REMOVED` | `LeftoverFilesJob` (WEB/storage, task 0108; actor `SYSTEM` / `storage-cleanup`, one per volume and daily run; details `partFiles`, `orphanFiles`, `failed`, `minAgeHours`; outcome `FAILED` when something could not be checked or removed) | yes | yes |
 | `SUBMISSION_CREATED` | `SubmissionService` | yes | yes |
+| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time) | yes | no |
+| `SUPPORT_SESSION_GRANTED` | `SupportSessionService` | yes | no |
+| `SUPPORT_SESSION_USED` | `SupportSessionService` (written from `CapabilityPolicyService.recordSupportSessionUse`, at most once a minute per session, person and capability) | yes | no |
 | `TIME_ZONE_CHANGED` | `NotificationsController` | no | no |
 | `USAGE_EXPORTED` | `UsageExports` (WEB/licensing) | yes | no |
 
@@ -227,7 +236,7 @@ Related code mapped in other areas: `OperationsController` and `JdbcOperationalR
 
 | File:line | Kind | One sentence |
 |---|---|---|
-| `frontend/sdv-ui/src/r7/auditWords.ts:40` | duplicate | The screen's sentences have no entry for 29 action codes the backend writes (for example `DOCUMENT_ACCESS_REFUSED`, `ACCESS_REQUEST_*`, `DOCUMENT_SENSITIVITY_RAISED`, `ROLE_CONFLICT_DETECTED`, `USAGE_EXPORTED`), so the Audit list shows "who · Humanized code" where the CSV export (`AuditSentences`) shows a sentence, although `AuditSentences.java:11-13` says the two must say the same thing. |
+| `frontend/sdv-ui/src/r7/auditWords.ts:40` | duplicate | The screen's sentences have no entry for 38 action codes the backend writes (for example `DOCUMENT_ACCESS_REFUSED`, `ACCESS_REQUEST_*`, `DOCUMENT_SENSITIVITY_RAISED`, `ROLE_CONFLICT_DETECTED`, `USAGE_EXPORTED`), so the Audit list shows "who · Humanized code" where the CSV export (`AuditSentences`) shows a sentence, although `AuditSentences.java:11-13` says the two must say the same thing. |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditSentences.java:66` | missing doc | No server sentence for 11 written codes (`APPROVAL_LINK_USED`, `FIRST_START_REFUSED`, `INTAKE_FAILED`, `NOTIFICATION_CHANNELS_CONNECTED`, `NOTIFICATION_RECIPIENT_ADDED`, `NOTIFICATION_RECIPIENT_REMOVED`, `NOTIFICATION_SETTING_CHANGED`, `RECORD_SENSITIVITY_KEPT`, `RECORD_SENSITIVITY_SET`, `SENSITIVE_ACCESS_GRANT_RETURNED`, `TIME_ZONE_CHANGED`); exports and sealed reports fall back to the humanized code. |
 | `frontend/sdv-ui/src/r7/auditWords.ts:45` | duplicate | The screen says why a download failed and (line 84) "searched all fields", while `AuditSentences.java:77` and `:90` do not, so screen and export sentences differ for `DOCUMENT_DOWNLOAD_FAILED` and `BUSINESS_SEARCH`. |
 | `frontend/sdv-ui/src/r7/auditWords.ts:23` | duplicate | The screen's capability words lack `GENERATE_AUDIT_REPORT` and `VIEW_RESTRICTIONS`, which the server copy has (`AuditSentences.java:35-36`), so a refused sealed-report attempt reads "tried to do something" on screen. |

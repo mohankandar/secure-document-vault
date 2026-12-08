@@ -338,6 +338,7 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 ## IT (`TenantAdmin.tsx`)
 
 - **Who:** `IT_ADMIN` (`CONFIGURE_INGESTION_SOURCES`).
+- **Not on a screen yet (task 0110b, server side only):** support sessions (`/api/v1/admin/support-sessions`), the looks given to the IT Admin and their read-only viewer (`/api/v1/it/it-look/**`), the technical view of a document (`GET /api/v1/operations/documents/{documentId}`). On the business side, "Let IT look" (`/api/v1/business/documents/{documentId}/it-look`, `/api/v1/business/it-look/**`) and ending a grant early (`/api/v1/admin/access-requests/{requestId}/end-grant`) have no screen either. Screens come in tasks 0112, 0113 and 0116.
 - **Frame:** `AreaFrame`. The Storage tab is marked when `GET /api/v1/admin/storage-volumes` shows a volume that `volumeNeedsAttention`.
 
 ### Storage (`Storage.tsx`)
@@ -419,7 +420,7 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 
 ## Platform operations (`Operations.tsx`, `opsWords.ts`)
 
-- **Who:** `PLATFORM_OPERATIONS_ADMIN` (`VIEW_TECHNICAL_FAILURES`).
+- **Who:** `PLATFORM_OPERATIONS_ADMIN` (`VIEW_TECHNICAL_FAILURES`). Task 0110b: the server gives Platform Operations its capabilities in an entity only during a support session (`GET /api/v1/support-session` tells whether one is open); outside one the area's calls are refused. The screen does not show the session yet (task 0116).
 - **Frame:** `AreaFrame`.
 
 ### Overview

@@ -1,5 +1,7 @@
 package com.sdv.platform.web.operations;
 
+import com.sdv.platform.application.port.TechnicalDocumentRepository;
+import com.sdv.platform.application.operations.TechnicalDocumentService;
 import com.sdv.platform.application.audit.AuditQueryService;
 import com.sdv.platform.application.operations.OperationsService;
 import com.sdv.platform.domain.audit.AuditOutcome;
@@ -29,12 +31,15 @@ public class OperationsController {
     private final OperationsService operations;
     private final AuditQueryService audit;
     private final RetentionSweepMonitor retentionSweepMonitor;
+    private final TechnicalDocumentService technicalDocuments;
 
     public OperationsController(SecurityContextFacade security,
                                 AuthorizationService authorization,
                                 OperationsService operations,
                                 AuditQueryService audit,
-                                RetentionSweepMonitor retentionSweepMonitor) {
+                                RetentionSweepMonitor retentionSweepMonitor,
+                                TechnicalDocumentService technicalDocuments) {
+        this.technicalDocuments = technicalDocuments;
         this.security = security;
         this.authorization = authorization;
         this.operations = operations;
@@ -52,6 +57,17 @@ public class OperationsController {
     public OperationsService.OperationsSummary summary() {
         SdvPrincipal principal = requireTechnicalView();
         return operations.summary(principal.tenantId());
+    }
+
+    /**
+     * Task 0110b: the technical facts of one document (status, sending system, size, pages, storage volume, where it
+     * failed), never content; for IT Admin, and Platform Operations inside a support session. Audited.
+     */
+    @GetMapping("/documents/{documentId}")
+    public TechnicalDocumentRepository.TechnicalDocument technicalDocument(
+            @PathVariable String documentId) {
+        SdvPrincipal principal = requireTechnicalView();
+        return technicalDocuments.view(principal.tenantId(), documentId, principal.subject(), correlationId());
     }
 
     @GetMapping("/retention-status")

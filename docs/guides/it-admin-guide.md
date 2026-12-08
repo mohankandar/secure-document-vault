@@ -80,8 +80,9 @@ Adding a volume: name and folder, Vero writes a test file there, then In use or 
 again by themselves. A sending system that asks more often than `SDV_INTAKE_REQUESTS_PER_MINUTE` gets it too. If it lasts, see the runbook (`SDV_DB_POOL_MAX`, `SDV_PDF_*`). Under heavy PDF work a readiness answer
 can take a few seconds: give probes a time-out of 10 seconds or more.
 
-System information (`/api/v1/system/info`) needs sign-in; only IT Admin and Platform Operations see profiles and the
-database's state there. Without sign-in, use readiness and the start-up log.
+System information (`/api/v1/system/info`) needs sign-in; only IT Admin (and Platform Operations during a support
+session) see profiles and the database's state there; health details are for the IT Admin only. Without sign-in, use
+readiness and the start-up log.
 
 Requests are limited in size (`413 SDV-SYS-019`); uploads have the sending system's own limit.
 
@@ -139,6 +140,20 @@ link to a sending system (last 7 days). Each has a reference: the same one is in
 own; a caller's `X-Correlation-Id` is logged beside it.
 
 The **Audit report** tab makes a sealed copy of the audit, as for the Business Admin.
+
+## Support sessions and "Let IT look"
+
+**Support session.** The vendor's Platform Operations see nothing in your entity unless you let them in: open a support
+session for at most 4 hours with a reason (`POST /api/v1/admin/support-sessions`), and end it any time
+(`…/{sessionId}/end`); any IT Admin of the entity can end it. One is open at a time; it ends by itself. Opening, ending and
+every use are in the audit trail. Screens come later; until then use the API.
+
+**"Let IT look".** You can't open documents. Someone who can open one may let you read it, read-only, for 15, 30 or 60
+minutes, with a ticket reference (never a Highly Confidential document). Your looks: `GET /api/v1/it/it-look`. You must
+have signed in to the entity as IT Admin before someone can name you.
+
+**Technical view of a document:** `GET /api/v1/operations/documents/{documentId}`: status, sending system, size, pages,
+storage volume, attempts and error code; never its content. Each look is audited.
 
 ## Platform packages
 

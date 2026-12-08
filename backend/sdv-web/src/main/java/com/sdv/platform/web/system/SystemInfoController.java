@@ -1,7 +1,6 @@
 package com.sdv.platform.web.system;
 
 import com.sdv.platform.security.auth.SecurityContextFacade;
-import com.sdv.platform.security.SdvRole;
 import com.sdv.platform.web.schema.DatabaseSchemaCheck;
 import com.sdv.platform.web.schema.SchemaVersion;
 import org.slf4j.MDC;
@@ -22,8 +21,12 @@ public final class SystemInfoController {
     private final DatabaseSchemaCheck schemaCheck;
     private final SecurityContextFacade security;
 
-    public SystemInfoController(Environment environment, DatabaseSchemaCheck schemaCheck, SecurityContextFacade security) {
+    private final com.sdv.platform.security.auth.AuthorizationService authorization;
+
+    public SystemInfoController(Environment environment, DatabaseSchemaCheck schemaCheck, SecurityContextFacade security,
+                                com.sdv.platform.security.auth.AuthorizationService authorization) {
         this.security = security;
+        this.authorization = authorization;
         this.environment = environment;
         this.schemaCheck = schemaCheck;
     }
@@ -34,9 +37,10 @@ public final class SystemInfoController {
                 .orElse("development");
         List<String> profiles = Arrays.asList(environment.getActiveProfiles());
         SchemaVersion.Status schema = schemaCheck.status();
-        // Task 0071: signed in only; how it runs and the database's state only for who looks after it.
-        boolean technical = security.requirePrincipal().roles().stream()
-                .anyMatch(r -> r == SdvRole.IT_ADMIN || r == SdvRole.PLATFORM_OPERATIONS_ADMIN);
+        // Task 0071: signed in only; how it runs and the database's state only for who looks after it. Task 0110b: by the
+        // technical capability, so Platform Operations sees them only inside a support session.
+        boolean technical = authorization.has(security.requirePrincipal(),
+                com.sdv.platform.security.Capability.VIEW_TECHNICAL_FAILURES);
 
         return new SystemInfo(
                 "SDV",

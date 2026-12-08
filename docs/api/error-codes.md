@@ -692,6 +692,73 @@ Sent by the access requests of task 0028: a Restricted steward's request to prin
 - **What the user should do:** decline the request. The Steward can ask again.
 - **What support should tell the customer:** the marked areas belonged to an earlier version of the document.
 
+### SDV-APR-018: the grant can't be ended early
+
+- **HTTP status:** 409. Task 0110b: ending an approved print or download before it is used.
+- **Meaning:** only the Business Admin who approved it can end it, and only while it is approved, unused and still valid. Nothing was changed.
+- **What the user should do:** refresh the list: the grant may have been used, ended or expired meanwhile.
+- **What support should tell the customer:** the person who approved the grant ends it; a used or expired grant is over already.
+
+## Support sessions (SUP)
+
+### SDV-SUP-001: the support session isn't valid
+
+- **HTTP status:** 400. Task 0110b.
+- **Meaning:** a support session needs a reason of 3 to 500 characters and a length of 1 to 240 minutes (at most 4 hours). Nothing was changed.
+- **What the user should do:** write a reason and choose a length up to 4 hours.
+- **What support should tell the customer:** a new session is needed for work longer than 4 hours.
+
+### SDV-SUP-002: a support session is open already
+
+- **HTTP status:** 409. Task 0110b.
+- **Meaning:** this entity has an open support session; only one is open at a time. Nothing was changed.
+- **What the user should do:** end the open session first, or let it run.
+- **What support should tell the customer:** one session per entity at a time, by design.
+
+### SDV-SUP-003: no such support session
+
+- **HTTP status:** 404. Task 0110b.
+- **Meaning:** no open support session with this reference in this entity; it may have ended or expired.
+- **What the user should do:** refresh the IT status page.
+- **What support should tell the customer:** sessions end by themselves at their end time.
+
+## Let IT look (ITL)
+
+### SDV-ITL-001: "Let IT look" isn't valid
+
+- **HTTP status:** 400. Task 0110b.
+- **Meaning:** it needs 15, 30 or 60 minutes, a ticket reference or reason of 3 to 200 characters and the IT Admin's user ID. Nothing was changed.
+- **What the user should do:** fill in the ticket reference, the length and the IT Admin.
+- **What support should tell the customer:** these are the only choices.
+
+### SDV-ITL-002: not for Highly Confidential
+
+- **HTTP status:** 403. Task 0110b.
+- **Meaning:** "Let IT look" is never given for a Highly Confidential document, also when its level rose after the grant. The refusal is audited.
+- **What the user should do:** IT works from the technical view of the document instead.
+- **What support should tell the customer:** Highly Confidential documents are for Restricted Stewards only, by design.
+
+### SDV-ITL-003: only an IT Admin of this entity
+
+- **HTTP status:** 403. Task 0110b.
+- **Meaning:** the person named hasn't signed in as an IT Admin of this entity, or the granter is an IT Admin (IT can't grant itself a look).
+- **What the user should do:** name an IT Admin who has signed in to this entity; ask them to sign in once if needed.
+- **What support should tell the customer:** Vero knows a person's roles from their sign-ins.
+
+### SDV-ITL-004: no such look
+
+- **HTTP status:** 404. Task 0110b.
+- **Meaning:** no open "Let IT look" with this reference for this person: it ended, expired, or was given to someone else.
+- **What the user should do:** ask the person who raised the ticket to grant it again.
+- **What support should tell the customer:** each look is for one named IT Admin and ends by itself.
+
+### SDV-ITL-005: this IT Admin can look already
+
+- **HTTP status:** 409. Task 0110b.
+- **Meaning:** an open "Let IT look" for this document and this IT Admin exists. Nothing was changed.
+- **What the user should do:** end it first if it should be shorter or longer.
+- **What support should tell the customer:** one open look per document and IT Admin.
+
 ## Intake (INT)
 
 ### SDV-INT-001: intake notices need a Steward

@@ -125,6 +125,39 @@ class AccessRequestApprovalsTest {
     }
 
     @Test
+    void theBusinessAdminWhoApprovedAGrantEndsItEarlyAndItIsAudited() {
+        // Task 0110b (ROLES-AND-ACCESS.md 6, "Grants that exist today").
+        UUID request = ask(RS, H1, "PRINT");
+        approve(ADMIN, request);
+
+        var ended = w.grants.endEarly(TENANT, request.toString(), ADMIN, "c");
+
+        assertEquals(request, ended.requestId());
+        assertEquals(AccessRequestStatus.EXPIRED, w.requests.get(request).status());
+        assertEquals("SDV-SEN-009", code(() -> print(RS, H1)), "the grant can no longer be used");
+        AuditEvent event = w.last(SensitiveAccessGrantStore.ENDED_EARLY_ACTION);
+        assertEquals(ADMIN, event.actorId());
+        assertTrue(event.safeDetailsJson().contains(request.toString()));
+        assertTrue(event.safeDetailsJson().contains("\"kind\":\"PRINT\""));
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(TENANT, request.toString(), ADMIN, "c")), "only once");
+    }
+
+    @Test
+    void onlyTheApprovingBusinessAdminEndsAnApprovedUnusedPrintOrDownloadGrant() {
+        UUID request = ask(RS, H1, "DOWNLOAD");
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(TENANT, request.toString(), ADMIN, "c")), "still pending");
+        approve(ADMIN, request);
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(TENANT, request.toString(), ADMIN_2, "c")), "another admin");
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(TENANT, request.toString(), RS, "c")), "the requester");
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(OTHER_TENANT, request.toString(), ADMIN, "c")), "another entity");
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(TENANT, "nonsense", ADMIN, "c")), "malformed");
+        assertEquals(AccessRequestStatus.APPROVED, w.requests.get(request).status());
+
+        w.clock.advance(Duration.ofHours(24));
+        assertEquals("SDV-APR-018", code(() -> w.grants.endEarly(TENANT, request.toString(), ADMIN, "c")), "past its window");
+    }
+
+    @Test
     void anOverduePrintRequestNoLongerBlocksANewOne() {
         // Task 0107 (#24).
         UUID first = ask(RS, H1, "PRINT");
