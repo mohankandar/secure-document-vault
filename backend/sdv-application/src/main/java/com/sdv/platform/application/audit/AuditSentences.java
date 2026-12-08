@@ -164,6 +164,16 @@ public final class AuditSentences {
             case "ACCESS_REQUEST_DECISION_REFUSED" -> w + " tried to decide a request; Vero refused it";
             case "ACCESS_REQUEST_EXPIRED" -> "A request " + requestWords(text(d, "kind"), null, f) + " expired";
             case "SENSITIVE_ACCESS_GRANT_USED" -> w + " used an approval to " + ("DOWNLOAD".equals(text(d, "kind")) ? "download " : "print ") + f;
+            // Task 0110b: grants ended early, "Let IT look", support sessions, IT's technical view. Reasons stay in the details.
+            case "SENSITIVE_ACCESS_GRANT_ENDED" -> w + " ended an approval to " + ("DOWNLOAD".equals(text(d, "kind")) ? "download " : "print ") + f + " before it was used";
+            case "IT_LOOK_GRANTED" -> w + " let an IT Admin look at " + f + (number(d, "minutes") != null ? " for " + number(d, "minutes") + " minutes" : "");
+            case "IT_LOOK_OPENED" -> w + " opened " + f + " through \"Let IT look\" (read-only)";
+            case "IT_LOOK_ENDED" -> "EXPIRED".equals(text(d, "endReason")) ? "An IT Admin's look at " + f + " ended by itself" : w + " ended an IT Admin's look at " + f;
+            case "IT_LOOK_REFUSED" -> w + " tried to use \"Let IT look\" on " + f + "; Vero refused it";
+            case "SUPPORT_SESSION_GRANTED" -> w + " opened a support session" + (number(d, "minutes") != null ? " for " + number(d, "minutes") + " minutes" : "");
+            case "SUPPORT_SESSION_ENDED" -> "EXPIRED".equals(text(d, "endReason")) ? "A support session ended by itself" : w + " ended the support session";
+            case "SUPPORT_SESSION_USED" -> w + " used the support session";
+            case "DOCUMENT_TECHNICAL_VIEWED" -> w + " looked at the technical details of " + f;
             case "RETENTION_POLICY_UPDATED" -> d.path("indefinite").asBoolean(false) && d.path("indefinite").isBoolean()
                     ? w + " changed how long to keep new documents: keep them forever"
                     : w + " changed how long to keep new documents to " + ruleWords(d);

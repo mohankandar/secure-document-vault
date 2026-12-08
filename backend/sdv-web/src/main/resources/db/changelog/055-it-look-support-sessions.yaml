@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 055-it-look-support-sessions
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/055-it-look-support-sessions.sql
+            relativeToChangelogFile: false

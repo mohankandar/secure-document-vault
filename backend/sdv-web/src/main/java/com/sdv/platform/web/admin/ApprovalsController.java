@@ -1,5 +1,6 @@
 package com.sdv.platform.web.admin;
 
+import com.sdv.platform.application.approvals.SensitiveAccessGrantStore;
 import com.sdv.platform.application.approvals.AccessRequestService;
 import com.sdv.platform.domain.error.CodedRefusal;
 import com.sdv.platform.domain.error.SdvErrorCode;
@@ -40,12 +41,15 @@ public class ApprovalsController {
     private final SecurityContextFacade security;
     private final AuthorizationService authorization;
     private final AccessRequestService requests;
+    private final SensitiveAccessGrantStore grants;
 
     public ApprovalsController(SecurityContextFacade security, AuthorizationService authorization,
-                               AccessRequestService requests) {
+                               AccessRequestService requests,
+                               SensitiveAccessGrantStore grants) {
         this.security = security;
         this.authorization = authorization;
         this.requests = requests;
+        this.grants = grants;
     }
 
     @GetMapping
@@ -74,6 +78,13 @@ public class ApprovalsController {
         SdvPrincipal p = requireApprover();
         return noStore(requests.decide(p.tenantId(), p.subject(), p.displayName(), requestId,
                 AccessRequestService.Decision.DECLINE, MDC.get("correlationId")));
+    }
+
+    /** Task 0110b: the approving Business Admin ends an unused print or download grant early (SDV-APR-018 otherwise). */
+    @PostMapping("/{requestId}/end-grant")
+    public ResponseEntity<SensitiveAccessGrantStore.EndedGrant> endGrant(@PathVariable String requestId) {
+        SdvPrincipal p = requireApprover();
+        return noStore(grants.endEarly(p.tenantId(), requestId, p.subject(), MDC.get("correlationId")));
     }
 
     @PostMapping("/decisions")

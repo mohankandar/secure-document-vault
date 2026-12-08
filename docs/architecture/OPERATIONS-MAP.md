@@ -17,15 +17,15 @@ gives support a diagnostic bundle without secrets. It also holds the one error b
 
 | Role | What they see |
 |---|---|
-| Platform Operations Admin (`PLATFORM_OPERATIONS_ADMIN`) | Platform operations area: Overview, Problems, Storage (read-only), Health (services, checks, cleanup), Audit, About |
+| Platform Operations Admin (`PLATFORM_OPERATIONS_ADMIN`) | Platform operations area: Overview, Problems, Storage (read-only), Health (services, checks, cleanup), Audit, About. Task 0110b: only in an entity whose IT Admin has a support session open (`SupportSessionGate`); otherwise nothing there but `GET /api/v1/support-session` |
 | IT Admin (`IT_ADMIN`) | IT › Problems (with the Checks list and the diagnostic bundle), IT › About (with the licence) |
-| Every signed-in person | `GET /api/v1/system/info` (version and status; profiles and database state only for the two roles above) |
+| Every signed-in person | `GET /api/v1/system/info` (version and status; profiles and database state only with `VIEW_TECHNICAL_FAILURES`) |
 | Load balancers, orchestrators (no sign-in) | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info` |
 | Sending systems and every caller | the error body, `X-Correlation-Id`, `Retry-After` on the busy answer |
 
-Both technical roles hold the capability `VIEW_TECHNICAL_FAILURES` (`backend/sdv-security/.../RoleCapabilities.java`).
-The `/actuator/health/dependencies` details are shown only to `IT_ADMIN` and `PLATFORM_OPERATIONS_ADMIN`
-(`application.yml`, `management.endpoint.health.roles`).
+Both technical roles hold the capability `VIEW_TECHNICAL_FAILURES` (`backend/sdv-security/.../RoleCapabilities.java`);
+Platform Operations only inside a support session (task 0110b, SECURITY-MAP). The `/actuator/health/dependencies` details
+are shown only to `IT_ADMIN` (`application.yml`, `management.endpoint.health.roles`; Platform Operations removed in 0110b).
 
 Screens (all in `frontend/sdv-ui/src/r7/`): `Operations.tsx` (Overview, Storage, Health tabs and the area frame),
 `Problems.tsx`, `Checks.tsx`, `About.tsx`; words in `opsWords.ts`, `problemWords.ts`, `checkWords.ts`. IT reaches
@@ -38,6 +38,7 @@ Screens (all in `frontend/sdv-ui/src/r7/`): `Operations.tsx` (Overview, Storage,
 |---|---|---|---|---|
 | Overall health, used by probes. Liveness is the process only; readiness is the database version, a database ping, the sign-in hub's keys and the erase log | `WEB/schema/DatabaseSchemaHealthIndicator`, `DatabaseConnectionHealthIndicator`, `ReadinessOnly`; `application.yml` health groups | `GET /actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` | `databasechangelog`, platform version tables (read) | none |
 | Readiness says "busy" with `SDV-SYS-018` and `Retry-After` when the only reason is a full connection pool | `WEB/schema/ReadinessBusyAnswer.doFilterInternal` | `GET /actuator/health/readiness` | none | none |
+| Task 0110b. Technical view of one document for IT (and Platform Operations in a support session): status, sending system, type, size, pages, dates, attempts and error code, storage volume, quarantined; any level; never content | `WEB/operations/OperationsController.technicalDocument` (`VIEW_TECHNICAL_FAILURES`); `APP/operations/TechnicalDocumentService.view`; `PER/grants/JdbcTechnicalDocumentRepository` | `GET /api/v1/operations/documents/{documentId}` | `documents`, `ingestion_sources`, `document_storage_refs`, `storage_volumes`, `quarantined_documents` (read) | `DOCUMENT_TECHNICAL_VIEWED` |
 | Vero's own checks, every 60 s, beside platform-core's: database version, busy answers, storage, unidentified intake attempts, key service, erase log, login system | `WEB/monitoring/VeroMonitoringConfiguration` (beans `veroSchemaCheck`, `veroBusyCheck`, `veroStorageCheck`, `veroIntakeAttemptsCheck`, `veroKeyServiceCheck`, `veroEraseLogCheck`, `veroLoginSystemCheck`, `signInKeysCheck`); `VeroCheck`; codes in `VeroCheckCode` | `GET /actuator/health/dependencies` (platform-core) and `GET /api/v1/operations/checks` | `tenants`, storage volumes, unidentified attempts (read through their services) | none |
 | List the checks for IT and Platform operations, with cause and fix only when not working | `WEB/operations/ChecksController.checks`; `UI/Checks.tsx`, `checkWords.ts` | `GET /api/v1/operations/checks` | none | none |
 | Download the diagnostic bundle for support; key-service settings are taken out first | `WEB/operations/ChecksController.bundle`, `KeyServiceSettingsFilter.filter`; `UI/Checks.tsx` | `GET /api/v1/operations/diagnostic-bundle` | `audit_events` (write) | `DIAGNOSTIC_BUNDLE_DOWNLOADED` (target `INSTALLATION`/`vero`, details: bytes) |
@@ -106,7 +107,7 @@ sign-in.
 | Diagnostic bundle: settings `platform.crypto.*`, `spring.cloud.vault.*` and any name like `role id`/`secret id` are removed from `configuration.properties`; the manifest checksum is rewritten; an unreadable bundle is refused | `KeyServiceSettingsFilter` |
 | The bundle is audited before it is sent | `ChecksController.bundle` |
 | `/actuator/info` says nothing about the process; no build-info file is shipped | `application.yml` `management.info.process.enabled`; `VeroMonitoringConfiguration.veroVersion` |
-| System info: profiles and database state only for `IT_ADMIN` and `PLATFORM_OPERATIONS_ADMIN`; needs a sign-in | `SystemInfoController.systemInfo` |
+| System info: profiles and database state only with `VIEW_TECHNICAL_FAILURES` (`AuthorizationService.has`, so Platform Operations only in a support session); needs a sign-in | `SystemInfoController.systemInfo` |
 
 ### Error codes (`SdvErrorCode`)
 
@@ -217,6 +218,15 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-APR-014` | The document isn't available, so it can't be printed or downloaded (409). | - |  |
 | `SDV-APR-015` | A person's own requests are listed for Stewards only (CHANGE_SENSITIVITY_LEVEL) (403). | - |  |
 | `SDV-APR-017` | The redaction no longer applies: the document changed since it was asked for, or is gone (409). | - |  |
+| `SDV-APR-018` | Task 0110b: an approved print or download can be ended early only by the Business Admin who approved it, while it is unused and valid (409). | INFO line |  |
+| `SDV-SUP-001` | Task 0110b: a support session needs a reason of 3 to 500 characters and a length of 1 to 240 minutes (400). | INFO line |  |
+| `SDV-SUP-002` | Task 0110b: a support session is open for this entity already; end it first (409). | INFO line |  |
+| `SDV-SUP-003` | Task 0110b: no open support session with this reference in this entity (404). | INFO line |  |
+| `SDV-ITL-001` | Task 0110b: "Let IT look" needs 15, 30 or 60 minutes, a ticket reference or reason of 3 to 200 characters and an IT Admin's user ID (400). | INFO line |  |
+| `SDV-ITL-002` | Task 0110b: "Let IT look" is never given for a Highly Confidential document (403). | INFO line | audited `IT_LOOK_REFUSED` |
+| `SDV-ITL-003` | Task 0110b: the person named isn't an IT Admin of this entity, or an IT Admin tried to grant it (403). | INFO line | audited `IT_LOOK_REFUSED` |
+| `SDV-ITL-004` | Task 0110b: no open "Let IT look" with this reference for this person (404). | INFO line |  |
+| `SDV-ITL-005` | Task 0110b: this IT Admin can already look at this document (409). | INFO line |  |
 | `SDV-INT-001` | Intake notices (an uncorrected copy sent again) are for Document stewards (403). | - |  |
 | `SDV-INT-002` | No notice of this tenant has this reference (404). | - |  |
 | `SDV-INT-003` | Marking notices read needs 1 to 100 notice references (400). | - |  |
@@ -336,7 +346,7 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 
 ## Tests
 
-Backend (`backend/sdv-web/src/test/java/...`): `VeroMonitoringTest`, `VeroVersionTest`, `EraseLogVerdict` (helper),
+Backend (`backend/sdv-web/src/test/java/...`): `TechnicalDocumentServiceTest`, `GrantsPostgresTest` (technical view, CI only), `VeroMonitoringTest`, `VeroVersionTest`, `EraseLogVerdict` (helper),
 `SystemInfoControllerTest`, `InfoBaselineTest`, `HttpJsonBaselineTest`, `UsageReportingTest`, `BusyAnswerTest`,
 `BusyAnswersTest`, `FullPoolBaselineTest`, `CallerAddressTest`, `RequestBodyLimitTest`, `DocumentCodesAnswerTest`,
 `ErrorCodesDocumentedTest`, `ErrorPlumbingTest`, `InternalChecksTest`, `SignInCodesTest`, `IntakeRefusalsTest`,
@@ -355,6 +365,9 @@ event `DIAGNOSTIC_BUNDLE_DOWNLOADED`), `GET /api/v1/operations/capacity-banner` 
 
 `backend/sdv-application/src/main/java/com/sdv/platform/application/ApplicationModule.java` (empty module marker)
 `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/BusyAnswers.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/operations/TechnicalDocumentService.java` (task 0110b)
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/TechnicalDocumentRepository.java` (task 0110b)
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/grants/JdbcTechnicalDocumentRepository.java` (task 0110b)
 `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/OperationsService.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/ProblemRecordResolver.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/OperationalRepository.java`

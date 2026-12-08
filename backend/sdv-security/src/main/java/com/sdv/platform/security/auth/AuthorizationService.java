@@ -26,6 +26,8 @@ public class AuthorizationService {
             // Task 0038: SDV-ROL-006, with the action in plain words.
             throw new CapabilityDenied(capability);
         }
+        // Task 0110b: Platform Operations acting inside a support session is recorded (SUPPORT_SESSION_USED).
+        capabilities.recordSupportSessionUse(principal, capability);
     }
 
     /** Task 0029: whether the person holds the capability, without auditing a refusal (for "one of two" checks). */

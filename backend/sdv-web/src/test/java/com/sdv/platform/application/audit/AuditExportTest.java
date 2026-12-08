@@ -204,6 +204,18 @@ class AuditExportTest {
         assertEquals("Ari Admin · Something new happened", s.apply("SOMETHING_NEW_HAPPENED", null));
         assertEquals("Ari Admin put a document on legal hold", s.apply("LEGAL_HOLD_PLACED", "{\"holdId\":\"h\"}"));
         assertEquals("Ari Admin released the legal hold on a document", s.apply("LEGAL_HOLD_RELEASED", null));
+        // Task 0110b.
+        assertEquals("Ari Admin ended an approval to download a document before it was used", s.apply("SENSITIVE_ACCESS_GRANT_ENDED", "{\"kind\":\"DOWNLOAD\"}"));
+        assertEquals("Ari Admin let an IT Admin look at a document for 30 minutes", s.apply("IT_LOOK_GRANTED", "{\"minutes\":30,\"ticket\":\"INC-7\"}"));
+        assertEquals("Ari Admin opened a document through \"Let IT look\" (read-only)", s.apply("IT_LOOK_OPENED", null));
+        assertEquals("Ari Admin ended an IT Admin's look at a document", s.apply("IT_LOOK_ENDED", "{\"endReason\":\"ENDED_BY_GRANTER\"}"));
+        assertEquals("An IT Admin's look at a document ended by itself", s.apply("IT_LOOK_ENDED", "{\"endReason\":\"EXPIRED\"}"));
+        assertEquals("Ari Admin tried to use \"Let IT look\" on a document; Vero refused it", s.apply("IT_LOOK_REFUSED", null));
+        assertEquals("Ari Admin opened a support session for 240 minutes", s.apply("SUPPORT_SESSION_GRANTED", "{\"minutes\":240,\"reason\":\"INC-42\"}"));
+        assertEquals("Ari Admin ended the support session", s.apply("SUPPORT_SESSION_ENDED", "{\"endReason\":\"ENDED_BY_IT\"}"));
+        assertEquals("A support session ended by itself", s.apply("SUPPORT_SESSION_ENDED", "{\"endReason\":\"EXPIRED\"}"));
+        assertEquals("Ari Admin used the support session", s.apply("SUPPORT_SESSION_USED", "{\"capability\":\"VIEW_TECHNICAL_FAILURES\"}"));
+        assertEquals("Ari Admin looked at the technical details of a document", s.apply("DOCUMENT_TECHNICAL_VIEWED", null));
         AuditQueryService.AuditEntry system = AuditQueryService.AuditEntry.from(new AuditQueryPort.Row(new AuditEvent(UUID.randomUUID(), TENANT,
                 "SYSTEM", "retention-sweep", "DOCUMENT_RETENTION_DELETED", "DOCUMENT", "x", NOW, null, AuditOutcome.SUCCESS, null), null));
         assertEquals("Vero deleted a document for good, as the keeping rule says", AuditSentences.sentence(system));

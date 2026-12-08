@@ -210,6 +210,24 @@ public enum SdvErrorCode {
     APR_015("SDV-APR-015"),
     /** Task 0066: the redaction no longer applies: the document changed since it was asked for, or is gone (409). */
     APR_017("SDV-APR-017"),
+    /** Task 0110b: an approved print or download can be ended early only by the Business Admin who approved it, while it is unused and valid (409). */
+    APR_018("SDV-APR-018", false, true),
+    /** Task 0110b: a support session needs a reason of 3 to 500 characters and a length of 1 to 240 minutes (400). */
+    SUP_001("SDV-SUP-001", false, true),
+    /** Task 0110b: a support session is open for this entity already; end it first (409). */
+    SUP_002("SDV-SUP-002", false, true),
+    /** Task 0110b: no open support session with this reference in this entity (404). */
+    SUP_003("SDV-SUP-003", false, true),
+    /** Task 0110b: "Let IT look" needs 15, 30 or 60 minutes, a ticket reference or reason of 3 to 200 characters and an IT Admin's user ID (400). */
+    ITL_001("SDV-ITL-001", false, true),
+    /** Task 0110b: "Let IT look" is never given for a Highly Confidential document (403). */
+    ITL_002("SDV-ITL-002", false, true),
+    /** Task 0110b: the person named isn't an IT Admin of this entity, or an IT Admin tried to grant it (403). */
+    ITL_003("SDV-ITL-003", false, true),
+    /** Task 0110b: no open "Let IT look" with this reference for this person (404). */
+    ITL_004("SDV-ITL-004", false, true),
+    /** Task 0110b: this IT Admin can already look at this document (409). */
+    ITL_005("SDV-ITL-005", false, true),
     /** Task 0032: intake notices (an uncorrected copy sent again) are for Document stewards (403). */
     INT_001("SDV-INT-001"),
     /** Task 0033: no notice of this tenant has this reference (404). */
