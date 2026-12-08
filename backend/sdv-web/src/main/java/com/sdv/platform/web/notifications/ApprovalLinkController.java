@@ -70,7 +70,12 @@ public class ApprovalLinkController {
         this.identity = identity;
     }
 
-    public record LinkRequest(String token) { }
+    /** Task 0114b: reason is needed only to confirm a Decline link (3 to 500 characters, kept for the requester). */
+    public record LinkRequest(String token, String reason) {
+        public LinkRequest(String token) {
+            this(token, null);
+        }
+    }
 
     /**
      * state: READY (decide with the button), DECIDED (just now), ALREADY_DECIDED (by someone, in Vero or by a link),
@@ -121,7 +126,7 @@ public class ApprovalLinkController {
         authorization.require(p, Capability.APPROVE_SENSITIVE_ACCESS);
         AccessRequestService.DecisionView done = requests.decide(p.tenantId(), p.subject(), p.displayName(), veroId.get().toString(),
                 action == ApprovalAction.APPROVE ? AccessRequestService.Decision.APPROVE : AccessRequestService.Decision.DECLINE,
-                MDC.get("correlationId"));
+                action == ApprovalAction.APPROVE ? null : body.reason(), MDC.get("correlationId"));
         return new View("DECIDED", action.name(), null, null, null, done.status().name(), p.displayName(), clock.instant());
     }
 

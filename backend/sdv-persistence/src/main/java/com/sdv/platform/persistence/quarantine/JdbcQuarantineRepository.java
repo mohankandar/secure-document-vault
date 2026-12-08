@@ -448,14 +448,33 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
     }
 
     @Override
-    public boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at) {
+    public boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at,
+                                 String declineReason) {
         return jdbc.update("""
                 update quarantine_release_requests
-                   set status=:status, decided_by=:by, decided_by_display_name=:byName, decided_at=:at
+                   set status=:status, decided_by=:by, decided_by_display_name=:byName, decided_at=:at,
+                       decline_reason=:declineReason
                  where tenant_id=:tenantId and request_id=:id and status='PENDING'
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("id", requestId)
                 .addValue("status", status).addValue("by", by).addValue("byName", byName)
-                .addValue("at", Timestamp.from(at))) == 1;
+                .addValue("at", Timestamp.from(at)).addValue("declineReason", declineReason)) == 1;
+    }
+
+    @Override
+    public Optional<DeclinedRelease> findLastDeclined(UUID tenantId, UUID incidentId) {
+        return jdbc.query("""
+                select request_id, requested_by, decided_by_display_name, decided_by, decided_at, decline_reason
+                  from quarantine_release_requests
+                 where tenant_id=:tenantId and incident_id=:id and status='DECLINED'
+                 order by decided_at desc, request_id
+                 limit 1
+                """, incident(tenantId, incidentId), (rs, row) -> {
+                    String name = rs.getString("decided_by_display_name");
+                    Timestamp at = rs.getTimestamp("decided_at");
+                    return new DeclinedRelease(rs.getObject("request_id", UUID.class), rs.getString("requested_by"),
+                            name == null || name.isBlank() ? rs.getString("decided_by") : name,
+                            at == null ? null : at.toInstant(), rs.getString("decline_reason"));
+                }).stream().findFirst();
     }
 
     @Override

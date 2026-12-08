@@ -556,14 +556,18 @@ public class AccessRequestService {
         return at == null ? null : LocalDate.ofInstant(at, ZoneOffset.UTC);
     }
 
-    /** One decision, from the approvals list. A whole-record request is decided here, one at a time. */
+    /**
+     * One decision, from the approvals list. A whole-record request is decided here, one at a time. Task 0114b: a
+     * decline carries its reason (3 to 500 characters, else SDV-APR-002), kept for the requester; ignored on approval.
+     */
     public DecisionView decide(UUID tenantId, String actorId, String actorName, String requestReference,
-                               Decision decision, String correlationId) {
+                               Decision decision, String declineReason, String correlationId) {
         requireTenant(tenantId);
         requireActor(actorId);
         Objects.requireNonNull(decision, "decision");
+        String why = declineReason(decision, declineReason);
         grants.expireDue(tenantId, correlationId);
-        return decideOne(tenantId, actorId, actorName, requestReference, decision, false, correlationId);
+        return decideOne(tenantId, actorId, actorName, requestReference, decision, why, false, correlationId);
     }
 
     /**
@@ -571,10 +575,11 @@ public class AccessRequestService {
      * rest. Whole-record requests are refused here (SDV-APR-009): they are decided one at a time.
      */
     public BulkResult decideMany(UUID tenantId, String actorId, String actorName, String decisionText,
-                                 List<String> requestReferences, String correlationId) {
+                                 List<String> requestReferences, String declineReason, String correlationId) {
         requireTenant(tenantId);
         requireActor(actorId);
         Decision decision = decision(decisionText);
+        String why = declineReason(decision, declineReason);
         if (requestReferences == null || requestReferences.isEmpty() || requestReferences.size() > BULK_MAX) {
             throw new CodedRefusal.BadRequest(SdvErrorCode.APR_010,
                     "Choose from 1 to " + BULK_MAX + " requests to decide at once.");
@@ -583,7 +588,7 @@ public class AccessRequestService {
         List<BulkItem> results = new ArrayList<>();
         for (String reference : new LinkedHashSet<>(requestReferences)) {
             try {
-                DecisionView done = decideOne(tenantId, actorId, actorName, reference, decision, true, correlationId);
+                DecisionView done = decideOne(tenantId, actorId, actorName, reference, decision, why, true, correlationId);
                 results.add(new BulkItem(done.requestId().toString(), done.status().name(), null, null));
             } catch (RuntimeException ex) {
                 if (ex instanceof CodedRefusal coded) {
@@ -597,8 +602,13 @@ public class AccessRequestService {
         return new BulkResult(List.copyOf(results), (int) done, results.size() - (int) done);
     }
 
+    /** Task 0114b: the reason of a decline, checked as a request's reason (SDV-APR-002); null for an approval. */
+    private static String declineReason(Decision decision, String reason) {
+        return decision == Decision.DECLINE ? reasonOf(reason, SdvErrorCode.APR_002) : null;
+    }
+
     private DecisionView decideOne(UUID tenantId, String actorId, String actorName, String reference, Decision decision,
-                                   boolean bulk, String correlationId) {
+                                   String declineReason, boolean bulk, String correlationId) {
         UUID requestId = referenceOf(reference, SdvErrorCode.APR_007, NO_REQUEST);
         try {
             return transactions.execute(status -> {
@@ -643,7 +653,8 @@ public class AccessRequestService {
                 details.put("requestedBy", r.requestedBy());
                 if (decision == Decision.DECLINE) {
                     stillWaiting(requests.decide(tenantId, requestId, AccessRequestStatus.DECLINED, actorId, blankToNull(actorName), now,
-                            r.expiresAt()));
+                            r.expiresAt(), declineReason));
+                    details.put("declineReasonGiven", true); // that a reason was given, never its text (task 0114b)
                     append(tenantId, "USER", actorId, actorName, DECLINED_ACTION, targetType(r), targetId(r), now,
                             correlationId, AuditOutcome.SUCCESS, details);
                     tell(VeroEvent.REQUEST_DECLINED, r, null);
@@ -655,18 +666,18 @@ public class AccessRequestService {
                     case PRINT, DOWNLOAD -> {
                         grantEnds = now.plus(settings.grantWindow(tenantId));
                         stillWaiting(requests.decide(tenantId, requestId, AccessRequestStatus.APPROVED, actorId, blankToNull(actorName),
-                                now, grantEnds));
+                                now, grantEnds, null));
                         details.put("grantExpiresAt", grantEnds.toString());
                     }
                     case LOWER_LEVEL -> {
                         lowerDocument(r, actorId, actorName, now, correlationId);
                         stillWaiting(requests.decide(tenantId, requestId, AccessRequestStatus.APPROVED, actorId, blankToNull(actorName),
-                                now, r.expiresAt()));
+                                now, r.expiresAt(), null));
                         details.put("requestedLevel", r.requestedLevel().name());
                     }
                     case RELEASE_HOLD -> {
                         stillWaiting(requests.decide(tenantId, requestId, AccessRequestStatus.APPROVED, actorId, blankToNull(actorName),
-                                now, r.expiresAt()));
+                                now, r.expiresAt(), null));
                         details.put("holdId", hold.holdId().toString());
                         holdReleases.releaseApproved(tenantId, hold.holdId(), requestId, r.requestedBy(), actorId, actorName, now, correlationId);
                     }
@@ -675,12 +686,12 @@ public class AccessRequestService {
                         requests.lockDocument(tenantId, r.documentId()).orElseThrow(AccessRequestService::redactionNoLongerApplies);
                         if (!requests.approveHeldRedaction(tenantId, requestId, r.documentId())) throw redactionNoLongerApplies();
                         stillWaiting(requests.decide(tenantId, requestId, AccessRequestStatus.APPROVED, actorId, blankToNull(actorName),
-                                now, r.expiresAt()));
+                                now, r.expiresAt(), null));
                     }
                     case LOWER_RECORD_LEVEL -> {
                         lowerRecord(r, actorId, actorName, now, correlationId);
                         stillWaiting(requests.decide(tenantId, requestId, AccessRequestStatus.APPROVED, actorId, blankToNull(actorName),
-                                now, r.expiresAt()));
+                                now, r.expiresAt(), null));
                         details.put("requestedLevel", r.requestedLevel().name());
                     }
                 }
@@ -879,7 +890,7 @@ public class AccessRequestService {
     /**
      * A request as its requester sees it. Task 0030 (0.3): sourceId, primaryIdentifier and primaryIdentifierLabel name
      * the record (the document's record, or the whole record asked about); null when it can't be found, and in the
-     * answer to a new request.
+     * answer to a new request. Task 0114b: declineReason is the Business Admin's reason when it was declined.
      */
     public record RequestView(
             UUID requestId,
@@ -895,7 +906,8 @@ public class AccessRequestService {
             Instant usedAt,
             UUID sourceId,
             String primaryIdentifier,
-            String primaryIdentifierLabel) {
+            String primaryIdentifierLabel,
+            String declineReason) {
         static RequestView of(AccessRequest r) {
             return of(r, null, null, null);
         }
@@ -903,7 +915,7 @@ public class AccessRequestService {
         static RequestView of(AccessRequest r, UUID sourceId, String identifier, String label) {
             return new RequestView(r.requestId(), r.kind(), r.kind().scope(), r.status(), r.documentId(),
                     r.requestedLevel(), r.reason(), r.requestedAt(), r.decidedAt(), r.expiresAt(), r.usedAt(),
-                    sourceId, identifier, label);
+                    sourceId, identifier, label, r.declineReason());
         }
     }
 

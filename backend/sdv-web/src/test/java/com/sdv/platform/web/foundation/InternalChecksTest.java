@@ -69,8 +69,8 @@ class InternalChecksTest {
                 mock(RecordSensitivityRepository.class), mock(com.sdv.platform.application.approvals.SensitiveAccessGrantStore.class),
                 com.sdv.platform.application.approvals.ApprovalSettings.defaults(), mock(AuditEventPort.class),
                 mock(PlatformTransactionManager.class), java.time.Clock.systemUTC());
-        internal(() -> approvals.decide(null, "ba-1", null, UUID.randomUUID().toString(), AccessRequestService.Decision.APPROVE, "c"));
-        internal(() -> approvals.decide(TENANT, " ", null, UUID.randomUUID().toString(), AccessRequestService.Decision.APPROVE, "c"));
+        internal(() -> approvals.decide(null, "ba-1", null, UUID.randomUUID().toString(), AccessRequestService.Decision.APPROVE, null, "c"));
+        internal(() -> approvals.decide(TENANT, " ", null, UUID.randomUUID().toString(), AccessRequestService.Decision.APPROVE, null, "c"));
 
         LegalHoldService holds = new LegalHoldService(mock(com.sdv.platform.application.port.LegalHoldRepository.class),
                 new DocumentAccessGuard(mock(BusinessRecordRepository.class), mock(AuditEventPort.class)),

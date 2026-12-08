@@ -28,6 +28,10 @@ class ApprovalsScreenSupportTest {
     private static final ObjectMapper JSON = com.sdv.platform.application.json.VeroJson.mapper();
     private final ApprovalsFixture w = new ApprovalsFixture();
 
+    private static String code(org.junit.jupiter.api.function.Executable call) {
+        return ((com.sdv.platform.domain.error.CodedRefusal) assertThrows(RuntimeException.class, call)).errorCode().code();
+    }
+
     private UUID ask(String actor, UUID document, String kind) {
         return w.approvals.requestPrintOrDownload(TENANT, actor, "Person " + actor, RESTRICTED, document.toString(), kind,
                 "Hearing bundle", "c").requestId();
@@ -50,7 +54,7 @@ class ApprovalsScreenSupportTest {
         List<String> ids = fiftyWaiting();
         assertEquals(50, w.approvals.pending(TENANT, null, null, "c").requestCount());
 
-        var result = w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "APPROVE", ids, "c");
+        var result = w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "APPROVE", ids, null, "c");
         assertEquals(50, result.decided());
         assertEquals(0, result.notDecided());
         assertTrue(result.results().stream().allMatch(r -> "APPROVED".equals(r.outcome())));
@@ -66,10 +70,10 @@ class ApprovalsScreenSupportTest {
     void anyBusinessAdminOfTheTenantDecidesAndEachDecisionNamesItsOwnApprover() {
         List<String> ids = fiftyWaiting();
         // Two admins work through the same list at the same time: each decides what is still waiting.
-        var first = w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "APPROVE", ids.subList(0, 30), "c");
+        var first = w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "APPROVE", ids.subList(0, 30), null, "c");
         assertEquals(30, first.decided());
         assertEquals(20, w.approvals.pending(TENANT, null, null, "c").requestCount(), "the second admin sees what is left");
-        var second = w.approvals.decideMany(TENANT, ADMIN_2, "Ben Admin", "DECLINE", ids, "c");
+        var second = w.approvals.decideMany(TENANT, ADMIN_2, "Ben Admin", "DECLINE", ids, "Not needed now", "c");
         assertEquals(20, second.decided(), "the other 20");
         assertEquals(30, second.notDecided());
         assertTrue(second.results().stream().filter(r -> "REFUSED".equals(r.outcome()))
@@ -107,14 +111,15 @@ class ApprovalsScreenSupportTest {
         Set<String> keys = new TreeSet<>();
         for (Iterator<String> it = row.propertyNames().iterator(); it.hasNext(); ) keys.add(it.next());
         assertEquals(new TreeSet<>(List.of("requestId", "kind", "scope", "status", "documentId", "requestedLevel", "reason",
-                "requestedAt", "decidedAt", "expiresAt", "usedAt", "sourceId", "primaryIdentifier", "primaryIdentifierLabel")),
-                keys, "exactly these fields: no title, file name or content");
+                "requestedAt", "decidedAt", "expiresAt", "usedAt", "sourceId", "primaryIdentifier", "primaryIdentifierLabel",
+                "declineReason")),
+                keys, "exactly these fields: no title, file name or content (task 0114b adds the decline reason)");
         String json = JSON.writeValueAsString(mine).toLowerCase();
         assertFalse(json.contains(".pdf"));
         assertFalse(json.contains("secret-name"));
 
         // The decision shows up in the list the requester's notice is built from.
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", print.toString(), Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", print.toString(), Decision.APPROVE, null, "c");
         var after = w.approvals.mine(TENANT, RS, "c").stream().filter(r -> r.requestId().equals(print)).findFirst().orElseThrow();
         assertEquals(AccessRequestStatus.APPROVED, after.status());
         assertEquals(w.clock.instant(), after.decidedAt());
@@ -124,7 +129,7 @@ class ApprovalsScreenSupportTest {
     @Test
     void decidedRecentlyListsTheDecisionsOfEveryBusinessAdminWithoutReasons() throws Exception {
         UUID old = ask(RS, H1, "DOWNLOAD");
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", old.toString(), Decision.DECLINE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", old.toString(), Decision.DECLINE, "Not needed now", "c");
         w.clock.advance(Duration.ofDays(31));
         UUID print = ask(RS, H1, "PRINT");
         UUID download = ask("rs-2", H2, "DOWNLOAD");
@@ -132,11 +137,11 @@ class ApprovalsScreenSupportTest {
         UUID record = w.levels.requestLowerRecord(TENANT, RS, "Rae Restricted", RESTRICTED, recordRef(CONTRACT_B), "STANDARD",
                 "Closed", "c").requestId();
         UUID waiting = ask("rs-3", H2, "PRINT");
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", print.toString(), Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", print.toString(), Decision.APPROVE, null, "c");
         w.clock.advance(Duration.ofMinutes(1));
-        w.approvals.decide(TENANT, ADMIN_2, "Ben Admin", download.toString(), Decision.DECLINE, "c");
+        w.approvals.decide(TENANT, ADMIN_2, "Ben Admin", download.toString(), Decision.DECLINE, "Not needed now", "c");
         w.clock.advance(Duration.ofMinutes(1));
-        w.approvals.decide(TENANT, ADMIN_2, null, record.toString(), Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN_2, null, record.toString(), Decision.APPROVE, null, "c");
 
         var decided = w.approvals.decidedRecently(TENANT);
         assertEquals(List.of(record, download, print), decided.stream().map(AccessRequestService.DecidedView::requestId).toList(),
@@ -186,11 +191,11 @@ class ApprovalsScreenSupportTest {
         w.clock.advance(Duration.ofDays(31));
         ask(RS, H2, "DOWNLOAD");                                   // expires undecided after 7 days
         UUID declined = ask(RS, H1, "PRINT");
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", declined.toString(), Decision.DECLINE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", declined.toString(), Decision.DECLINE, "Not needed now", "c");
         w.clock.advance(Duration.ofDays(8));
         ask(RS, H2, "PRINT");                                      // waiting
         UUID approved = ask(RS, H1, "DOWNLOAD");
-        w.approvals.decide(TENANT, ADMIN, "Bea Admin", approved.toString(), Decision.APPROVE, "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", approved.toString(), Decision.APPROVE, null, "c");
         ask(RS_2, H1, "PRINT");                                    // someone else, waiting
 
         AccessRequestService.PendingList list = w.approvals.pending(TENANT, null, null, "c");
@@ -207,5 +212,36 @@ class ApprovalsScreenSupportTest {
         w.settings = new ApprovalSettings("24", "7", TENANT + "=6", "");
         w.build();
         assertEquals(6, w.approvals.pending(TENANT, null, null, "c").grantHours());
+    }
+
+    /**
+     * Task 0114b (Q-11): every decline carries a reason of 3 to 500 characters (bulk: one for all), kept for the
+     * requester on their own request; the audit says a reason was given, never its text; an approval keeps none.
+     */
+    @Test
+    void aDeclineCarriesItsReasonToTheRequesterAndOnlyTheFactOfItToTheAudit() throws Exception {
+        UUID one = ask(RS, H1, "PRINT");
+        for (String bad : new String[] { null, "", "  ", "no", "x".repeat(501) }) {
+            assertEquals("SDV-APR-002", code(() -> w.approvals.decide(TENANT, ADMIN, "Bea Admin", one.toString(), Decision.DECLINE, bad, "c")));
+            assertEquals("SDV-APR-002", code(() -> w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "DECLINE", List.of(one.toString()), bad, "c")));
+        }
+        assertEquals(AccessRequestStatus.PENDING, w.approvals.mine(TENANT, RS, "c").getFirst().status(), "nothing decided on a refusal");
+
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", one.toString(), Decision.DECLINE, "  Court date moved, ask again in March  ", "c");
+        UUID two = ask(RS, H2, "DOWNLOAD");
+        UUID three = ask(RS, H1, "DOWNLOAD");
+        w.approvals.decideMany(TENANT, ADMIN, "Bea Admin", "DECLINE", List.of(two.toString()), "Not for this case", "c");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", three.toString(), Decision.APPROVE, "ignored on approval", "c");
+
+        java.util.Map<UUID, String> mine = new java.util.HashMap<>();
+        for (AccessRequestService.RequestView v : w.approvals.mine(TENANT, RS, "c")) mine.put(v.requestId(), v.declineReason());
+        assertEquals("Court date moved, ask again in March", mine.get(one), "kept trimmed");
+        assertEquals("Not for this case", mine.get(two), "bulk: the one reason for all");
+        assertNull(mine.get(three), "an approval keeps none");
+        var declined = w.events.stream().filter(e -> e.action().equals(AccessRequestService.DECLINED_ACTION)).toList();
+        assertEquals(2, declined.size());
+        assertTrue(declined.stream().allMatch(e -> e.safeDetailsJson().contains("\"declineReasonGiven\":true")));
+        assertTrue(w.events.stream().noneMatch(e -> e.safeDetailsJson().contains("Court date") || e.safeDetailsJson().contains("Not for this case")
+                || e.safeDetailsJson().contains("ignored on approval")), "never the text");
     }
 }

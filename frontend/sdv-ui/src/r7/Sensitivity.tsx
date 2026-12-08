@@ -71,6 +71,7 @@ export function RequestItem({ r, word }: { r: MyRequest; word: string }) {
       <b>{KIND_WORDS(r, word)}{r.scope === 'RECORD' && <span className="v-req-whole">Whole {word}</span>}</b>
       <span className="faint">Sent {sent} · “{r.reason}”</span>
       <span className={`v-req-st ${state.tone}`}>{state.text}</span>
+      {r.status === 'DECLINED' && r.declineReason && <span className="faint">Declined: “{r.declineReason}”</span>}
     </li>
   )
 }

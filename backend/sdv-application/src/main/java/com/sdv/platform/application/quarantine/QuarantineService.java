@@ -546,6 +546,10 @@ public class QuarantineService {
         List<QuarantinedDocumentView> visible = new ArrayList<>();
         for (Visible v : page.rows()) visible.add(QuarantinedDocumentView.of(v.row(), v.level()));
         ReleaseRequest pending = quarantine.findPendingRequest(actor.tenantId(), incidentId).orElse(null);
+        // Task 0114b: the person who asked for a release that was declined sees why, while nothing new waits.
+        DeclinedReleaseView declined = pending != null ? null : quarantine.findLastDeclined(actor.tenantId(), incidentId)
+                .filter(d -> actor.actorId().equals(d.requestedBy()))
+                .map(d -> new DeclinedReleaseView(d.decidedByName(), d.decidedAt(), d.declineReason())).orElse(null);
         Progress progress = progress(actor.tenantId(), incidentId);
         return new IncidentView(incident.incidentId(), incident.name(), incident.reason(), incident.scope(),
                 incident.status(), incident.createdByName(), incident.createdAt(), incident.closedAt(), narrow(c.inForce()),
@@ -553,7 +557,7 @@ public class QuarantineService {
                 pending == null ? null : pending.requestId(),
                 pending == null ? null : pending.requestedByName(), pending == null ? null : pending.expiresAt(),
                 progress.preparing(), progress.prepared(), progress.expected(), PAGE,
-                c.releasing() && incident.open(), c.released(), page.next(), singleReleases(actor, incident));
+                c.releasing() && incident.open(), c.released(), page.next(), singleReleases(actor, incident), declined);
     }
 
     /** Documents of levels the person can't open: counted from the incident, never listed. */
@@ -793,8 +797,10 @@ public class QuarantineService {
      * small incident is released when this returns. The incident, and its filter's blocking, ends only when every
      * document is released.
      */
-    public ReleaseRequestView decide(Actor actor, String requestReference, boolean approve) {
+    public ReleaseRequestView decide(Actor actor, String requestReference, boolean approve, String declineReason) {
         UUID requestId = parse(requestReference, SdvErrorCode.QUA_010, NO_REQUEST);
+        // Task 0114b: a decline carries its reason (3 to 500 characters, else SDV-QUA-004), kept for the requester.
+        String declineWhy = approve ? null : reason(declineReason);
         Instant now = clock.instant();
         transactions.executeWithoutResult(status -> expire(actor.tenantId(), now, actor.correlationId()));
         ReleaseRequest decided = transactions.execute(status -> {
@@ -809,7 +815,8 @@ public class QuarantineService {
             Incident incident = quarantine.lockIncident(actor.tenantId(), request.incidentId())
                     .orElseThrow(() -> new CodedRefusal.NotFound(SdvErrorCode.QUA_007, NO_INCIDENT));
             String decision = approve ? "APPROVED" : "DECLINED";
-            if (!quarantine.decideRequest(actor.tenantId(), requestId, decision, actor.actorId(), displayName(actor), now)) {
+            if (!quarantine.decideRequest(actor.tenantId(), requestId, decision, actor.actorId(), displayName(actor), now,
+                    declineWhy)) {
                 throw new CodedRefusal.Conflict(SdvErrorCode.QUA_010, "This request was already decided, or it expired.");
             }
             if (approve && incident.open() && progress(actor.tenantId(), incident.incidentId()).preparing()) {
@@ -820,6 +827,7 @@ public class QuarantineService {
             details.put("requestId", requestId.toString());
             details.put("requestedBy", request.requestedBy());
             if (approve) details.put("documentCount", incident.open() ? c.inForce() : 0);
+            else details.put("declineReasonGiven", true); // that a reason was given, never its text (task 0114b)
             append(actor, approve ? RELEASE_APPROVED_ACTION : RELEASE_DECLINED_ACTION, INCIDENT_TARGET,
                     incident.incidentId().toString(), now, details);
             if (approve) {
@@ -1035,7 +1043,12 @@ public class QuarantineService {
                                boolean preparing, long preparedCount, Long expectedCount, int listLimit,
                                boolean releasing, long releasedCount, String next,
                                /* Task 0071: for the incident's creator; null for anyone else. */
-                               List<SingleRelease> singleReleases) { }
+                               List<SingleRelease> singleReleases,
+                               /* Task 0114b: for the person whose release request was declined; null for anyone else. */
+                               DeclinedReleaseView declinedRelease) { }
+
+    /** Task 0114b: who declined the person's release request, when and why (the reason is null for older declines). */
+    public record DeclinedReleaseView(String declinedByName, Instant declinedAt, String reason) { }
 
     public record QuarantinedDocumentView(UUID quarantineId, UUID documentId, String primaryIdentifierLabel,
                                           String primaryIdentifier, SensitivityLevel level, Instant receivedAt,

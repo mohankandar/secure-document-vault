@@ -24,7 +24,7 @@ class HeldRedactionApprovalTest {
     }
 
     private void decide(String actor, AccessRequestService.RequestView r, AccessRequestService.Decision d) {
-        f.approvals.decide(TENANT, actor, "Priya Natarajan", r.requestId().toString(), d, "c");
+        f.approvals.decide(TENANT, actor, "Priya Natarajan", r.requestId().toString(), d, "Not needed now", "c");
     }
 
     @Test
@@ -46,7 +46,7 @@ class HeldRedactionApprovalTest {
     void nobodyApprovesTheirOwnAndNoneIsDecidedInBulk() {
         var asked = ask();
         assertEquals("SDV-APR-006", code(() -> decide(STEWARD_ID, asked, AccessRequestService.Decision.APPROVE)));
-        var bulk = f.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", List.of(asked.requestId().toString()), "c");
+        var bulk = f.approvals.decideMany(TENANT, ADMIN, null, "APPROVE", List.of(asked.requestId().toString()), null, "c");
         assertEquals("SDV-APR-009", bulk.results().getFirst().code());
         assertTrue(f.requests.heldApproved.isEmpty());
     }

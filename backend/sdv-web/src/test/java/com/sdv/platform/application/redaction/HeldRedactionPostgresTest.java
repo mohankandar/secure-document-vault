@@ -202,7 +202,7 @@ class HeldRedactionPostgresTest {
     }
 
     private void decide(UUID request, AccessRequestService.Decision decision) {
-        approvals.decide(T, "ba", "Bea Admin", request.toString(), decision, "c");
+        approvals.decide(T, "ba", "Bea Admin", request.toString(), decision, "Not needed now", "c");
     }
 
     @Test
@@ -297,9 +297,9 @@ class HeldRedactionPostgresTest {
         assertEquals("SDV-APR-004", code(() -> approvals.requestHoldRelease(T, "cy", "Cy Admin", holdId, "Case closed", "c")), "one at a time");
         assertEquals(second.holdId(), approvals.holdReleasesWaiting(T, "c").getFirst().holdId());
         assertEquals("SDV-APR-006", code(() -> decide(release, AccessRequestService.Decision.APPROVE)), "nobody their own");
-        assertEquals("SDV-APR-009", approvals.decideMany(T, "cy", "Cy", "APPROVE", List.of(release.toString()), "c").results().getFirst().code());
+        assertEquals("SDV-APR-009", approvals.decideMany(T, "cy", "Cy", "APPROVE", List.of(release.toString()), null, "c").results().getFirst().code());
         assertTrue(held.onHold(T, HELD));
-        approvals.decide(T, "cy", "Cy Admin", release.toString(), AccessRequestService.Decision.APPROVE, "c");
+        approvals.decide(T, "cy", "Cy Admin", release.toString(), AccessRequestService.Decision.APPROVE, null, "c");
         assertFalse(held.onHold(T, HELD));
         assertTrue(approvals.holdReleasesWaiting(T, "c").isEmpty());
         assertEquals("1", one("select count(*) from audit_events where tenant_id='" + T + "' and action='LEGAL_HOLD_RELEASED' and actor_id='cy' and safe_details->>'requestedBy'='ba'"));
@@ -313,7 +313,7 @@ class HeldRedactionPostgresTest {
         // Released otherwise meanwhile: no longer approved.
         UUID stale = approvals.requestHoldRelease(T, "ba", "Bea Admin", third, "Case closed", "c").requestId();
         holds.release(T, "ba", "Bea Admin", third, "c");
-        assertEquals("SDV-HLD-008", code(() -> approvals.decide(T, "cy", "Cy", stale.toString(), AccessRequestService.Decision.APPROVE, "c")));
+        assertEquals("SDV-HLD-008", code(() -> approvals.decide(T, "cy", "Cy", stale.toString(), AccessRequestService.Decision.APPROVE, null, "c")));
         assertThrows(RuntimeException.class, () -> sql("update access_requests set hold_id=null where request_id='" + stale + "'"));
 
         // 5. A hold placed between the redaction's start and its staging: refused, the original is untouched.

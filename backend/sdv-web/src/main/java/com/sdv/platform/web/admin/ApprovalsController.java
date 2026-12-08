@@ -70,14 +70,15 @@ public class ApprovalsController {
     public ResponseEntity<AccessRequestService.DecisionView> approve(@PathVariable String requestId) {
         SdvPrincipal p = requireApprover();
         return noStore(requests.decide(p.tenantId(), p.subject(), p.displayName(), requestId,
-                AccessRequestService.Decision.APPROVE, MDC.get("correlationId")));
+                AccessRequestService.Decision.APPROVE, null, MDC.get("correlationId")));
     }
 
     @PostMapping("/{requestId}/decline")
-    public ResponseEntity<AccessRequestService.DecisionView> decline(@PathVariable String requestId) {
+    public ResponseEntity<AccessRequestService.DecisionView> decline(@PathVariable String requestId,
+                                                                     @RequestBody(required = false) DeclineRequest body) {
         SdvPrincipal p = requireApprover();
         return noStore(requests.decide(p.tenantId(), p.subject(), p.displayName(), requestId,
-                AccessRequestService.Decision.DECLINE, MDC.get("correlationId")));
+                AccessRequestService.Decision.DECLINE, body == null ? null : body.reason(), MDC.get("correlationId")));
     }
 
     /** Task 0110b: the approving Business Admin ends an unused print or download grant early (SDV-APR-018 otherwise). */
@@ -90,9 +91,9 @@ public class ApprovalsController {
     @PostMapping("/decisions")
     public ResponseEntity<AccessRequestService.BulkResult> decideMany(@RequestBody(required = false) BulkDecision body) {
         SdvPrincipal p = requireApprover();
-        BulkDecision b = body == null ? new BulkDecision(null, null) : body;
+        BulkDecision b = body == null ? new BulkDecision(null, null, null) : body;
         return noStore(requests.decideMany(p.tenantId(), p.subject(), p.displayName(), b.decision(), b.requestIds(),
-                MDC.get("correlationId")));
+                b.reason(), MDC.get("correlationId")));
     }
 
     private SdvPrincipal requireApprover() {
@@ -109,5 +110,9 @@ public class ApprovalsController {
         return ResponseEntity.status(HttpStatus.OK).cacheControl(CacheControl.noStore().cachePrivate().mustRevalidate()).body(body);
     }
 
-    public record BulkDecision(String decision, List<String> requestIds) { }
+    /** Task 0114b: reason is required to decline (one for all), 3 to 500 characters; ignored on approval. */
+    public record BulkDecision(String decision, List<String> requestIds, String reason) { }
+
+    /** Task 0114b: a decline's reason, 3 to 500 characters, kept for the requester. */
+    public record DeclineRequest(String reason) { }
 }

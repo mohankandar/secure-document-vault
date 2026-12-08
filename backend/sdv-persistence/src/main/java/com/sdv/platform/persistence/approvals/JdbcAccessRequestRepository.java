@@ -29,7 +29,7 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
     static final String COLUMNS = """
             request_id, tenant_id, kind, document_id, source_id, record_id, requested_level, reason, requested_by,
             requested_by_display_name, requested_at, status, decided_by, decided_by_display_name, decided_at,
-            expires_at, used_at
+            expires_at, used_at, decline_reason
             """;
     /** The record's primary identifier of document d and its label: the one rule (task 0056). */
     static final String PRIMARY_IDENTIFIER = PrimaryIdentifierSql.join("d.tenant_id", "d.submission_id");
@@ -155,11 +155,11 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
 
     @Override
     public boolean decide(UUID tenantId, UUID requestId, AccessRequestStatus status, String decidedBy, String decidedByName,
-                       Instant decidedAt, Instant expiresAt) {
+                       Instant decidedAt, Instant expiresAt, String declineReason) {
         int updated = jdbc.update("""
                 update access_requests
                    set status=:status, decided_by=:decidedBy, decided_by_display_name=:decidedByName,
-                       decided_at=:decidedAt, expires_at=:expiresAt
+                       decided_at=:decidedAt, expires_at=:expiresAt, decline_reason=:declineReason
                  where tenant_id=:tenantId and request_id=:id and status='PENDING'
                 """, new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
@@ -168,7 +168,8 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
                 .addValue("decidedBy", decidedBy)
                 .addValue("decidedByName", decidedByName)
                 .addValue("decidedAt", Timestamp.from(decidedAt))
-                .addValue("expiresAt", Timestamp.from(expiresAt)));
+                .addValue("expiresAt", Timestamp.from(expiresAt))
+                .addValue("declineReason", declineReason));
         if (updated > 1) throw new InternalCheckFailed("The decision changed more than one pending request.");
         return updated == 1;
     }
@@ -189,7 +190,7 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
                  where a.tenant_id=:tenantId and a.request_id=due.request_id
                 returning a.request_id, a.tenant_id, a.kind, a.document_id, a.source_id, a.record_id, a.requested_level,
                           a.reason, a.requested_by, a.requested_by_display_name, a.requested_at, due.was as status,
-                          a.decided_by, a.decided_by_display_name, a.decided_at, a.expires_at, a.used_at
+                          a.decided_by, a.decided_by_display_name, a.decided_at, a.expires_at, a.used_at, a.decline_reason
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("now", Timestamp.from(now)),
                 (rs, row) -> request(rs));
     }
@@ -483,7 +484,8 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
                 rs.getString("decided_by_display_name"),
                 instant(rs, "decided_at"),
                 instant(rs, "expires_at"),
-                instant(rs, "used_at"));
+                instant(rs, "used_at"),
+                rs.getString("decline_reason"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

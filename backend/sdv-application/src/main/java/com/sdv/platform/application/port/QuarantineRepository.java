@@ -175,7 +175,14 @@ public interface QuarantineRepository extends QuarantineLookup {
     /** Task 0108: how many release requests are waiting. */
     long countPendingRequests(UUID tenantId);
 
-    boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at);
+    /** Task 0114b: declineReason is kept with a decline (changeset 056); null for an approval. */
+    boolean decideRequest(UUID tenantId, UUID requestId, String status, String by, String byName, Instant at,
+                          String declineReason);
+
+    /** Task 0114b: the incident's most recent declined release request, with its reason, if any. */
+    Optional<DeclinedRelease> findLastDeclined(UUID tenantId, UUID incidentId);
+
+    record DeclinedRelease(UUID requestId, String requestedBy, String decidedByName, Instant decidedAt, String declineReason) { }
 
     /** Pending requests whose time ran out become EXPIRED; returns them. */
     List<ReleaseRequest> expireRequests(UUID tenantId, Instant now);

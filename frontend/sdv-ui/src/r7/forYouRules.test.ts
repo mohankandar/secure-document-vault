@@ -189,9 +189,8 @@ describe('decline', () => {
     expect(declineReasonProblem('x'.repeat(501))).toMatch(/up to 500/)
     expect(declineCount(' abc ')).toBe('3/500')
   })
-  it('never promises that the requester is told (open question Q-11)', () => {
-    expect(DECLINE_HELP).toBe('Say why, in a sentence.')
-    expect(DECLINE_HELP).not.toMatch(/told/)
+  it('says the requester sees the reason (task 0114b: the server keeps it, Q-11 answered A)', () => {
+    expect(DECLINE_HELP).toBe('The requester sees your reason.')
   })
   it('names whose request it is', () => {
     expect(declineTitle([item(req('a', { kind: 'PRINT' }))])).toBe('Decline Dana Ortiz’s print?')

@@ -328,14 +328,19 @@ final class ApprovalsFixture {
 
         /** Task 0037: as the SQL, nothing changes (false) when the request is no longer pending. */
         @Override public synchronized boolean decide(UUID tenantId, UUID requestId, AccessRequestStatus status, String decidedBy,
-                                                     String decidedByName, Instant decidedAt, Instant expiresAt) {
+                                                     String decidedByName, Instant decidedAt, Instant expiresAt,
+                                                     String declineReason) {
             Runnable meanwhile = decidedMeanwhile;
             decidedMeanwhile = null;
             if (meanwhile != null) meanwhile.run();
             AccessRequest r = rows.get(requestId);
             if (r == null || r.status() != AccessRequestStatus.PENDING) return false;
             if (decidedBy.equals(r.requestedBy())) throw new IllegalStateException("ck_access_requests_not_own");
-            rows.put(requestId, copy(r, status, decidedBy, decidedByName, decidedAt, expiresAt, null));
+            AccessRequest decided = copy(r, status, decidedBy, decidedByName, decidedAt, expiresAt, null);
+            rows.put(requestId, new AccessRequest(decided.requestId(), decided.tenantId(), decided.kind(), decided.documentId(),
+                    decided.sourceId(), decided.recordId(), decided.requestedLevel(), decided.reason(), decided.requestedBy(),
+                    decided.requestedByName(), decided.requestedAt(), status, decidedBy, decidedByName, decidedAt, expiresAt,
+                    null, declineReason));
             return true;
         }
 
@@ -486,7 +491,7 @@ final class ApprovalsFixture {
                                           Instant decidedAt, Instant expiresAt, Instant usedAt) {
             return new AccessRequest(r.requestId(), r.tenantId(), r.kind(), r.documentId(), r.sourceId(), r.recordId(),
                     r.requestedLevel(), r.reason(), r.requestedBy(), r.requestedByName(), r.requestedAt(), status, decidedBy,
-                    decidedByName, decidedAt, expiresAt, usedAt);
+                    decidedByName, decidedAt, expiresAt, usedAt, r.declineReason());
         }
     }
 }

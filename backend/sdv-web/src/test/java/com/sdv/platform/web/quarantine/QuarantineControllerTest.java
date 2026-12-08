@@ -141,8 +141,11 @@ class QuarantineControllerTest {
         mvc.perform(get("/api/v1/admin/quarantine-releases")).andExpect(status().isOk());
         mvc.perform(post("/api/v1/admin/quarantine-releases/" + request + "/approve")).andExpect(status().isOk());
         mvc.perform(post("/api/v1/admin/quarantine-releases/" + request + "/decline")).andExpect(status().isOk());
-        verify(service).decide(any(), eq(request.toString()), eq(true));
-        verify(service).decide(any(), eq(request.toString()), eq(false));
+        verify(service).decide(any(), eq(request.toString()), eq(true), isNull());
+        verify(service).decide(any(), eq(request.toString()), eq(false), isNull());
+        mvc.perform(post("/api/v1/admin/quarantine-releases/" + request + "/decline").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Legal is still reviewing\"}")).andExpect(status().isOk());
+        verify(service).decide(any(), eq(request.toString()), eq(false), eq("Legal is still reviewing")); // task 0114b
         // Task 0114: the documents of the incident whose release waits, for the decision panel (a page at a time).
         mvc.perform(get("/api/v1/admin/quarantine-releases/incidents/" + request + "/documents").param("after", "next-page"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
@@ -150,7 +153,7 @@ class QuarantineControllerTest {
         // No bulk endpoint for these requests.
         mvc.perform(post("/api/v1/admin/quarantine-releases/decisions").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(result -> assertTrue(result.getResponse().getStatus() >= 400, "no bulk decision"));
-        verify(service, never()).decide(any(), eq("decisions"), anyBoolean());
+        verify(service, never()).decide(any(), eq("decisions"), anyBoolean(), any());
     }
 
     @Test

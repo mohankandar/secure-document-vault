@@ -76,10 +76,11 @@ public interface AccessRequestRepository {
 
     /**
      * Records a decision on a PENDING request. Task 0037: false when no pending request changed (someone else decided
-     * it at the same moment); the caller refuses with SDV-APR-008.
+     * it at the same moment); the caller refuses with SDV-APR-008. Task 0114b: declineReason is kept with a decline
+     * (null for any other decision).
      */
     boolean decide(UUID tenantId, UUID requestId, AccessRequestStatus status, String decidedBy, String decidedByName,
-                Instant decidedAt, Instant expiresAt);
+                Instant decidedAt, Instant expiresAt, String declineReason);
 
     /**
      * Pending requests whose time is up, and approved print or download grants whose use window has ended, become
@@ -170,7 +171,17 @@ public interface AccessRequestRepository {
             String decidedByName,
             Instant decidedAt,
             Instant expiresAt,
-            Instant usedAt) {
+            Instant usedAt,
+            String declineReason) {
+        /** Task 0114b: declineReason is the Business Admin's reason for a decline (changeset 056); null otherwise. */
+        public AccessRequest(UUID requestId, UUID tenantId, AccessRequestKind kind, UUID documentId, UUID sourceId,
+                             UUID recordId, SensitivityLevel requestedLevel, String reason, String requestedBy,
+                             String requestedByName, Instant requestedAt, AccessRequestStatus status, String decidedBy,
+                             String decidedByName, Instant decidedAt, Instant expiresAt, Instant usedAt) {
+            this(requestId, tenantId, kind, documentId, sourceId, recordId, requestedLevel, reason, requestedBy,
+                    requestedByName, requestedAt, status, decidedBy, decidedByName, decidedAt, expiresAt, usedAt, null);
+        }
+
         /** The name to show for the requester: their name when known, otherwise the sign-in subject. */
         public String requesterShown() {
             return requestedByName == null || requestedByName.isBlank() ? requestedBy : requestedByName;

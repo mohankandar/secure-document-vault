@@ -173,7 +173,7 @@ function Decisions({ updates }: { updates: React.ReactNode }) {
     const action = approve ? 'APPROVE' : 'DECLINE'
     try {
       if (link && w.key === linkKey && link.answer?.action === action) {
-        const a = await approvalLinkDecide(link.token)
+        const a = await approvalLinkDecide(link.token, approve ? undefined : reason)
         putLinkAside()
         if (a.state !== 'DECIDED') {
           setProblem({ key: w.key, title: approve ? 'Not approved' : 'Not declined', lines: [a.state === 'REFUSED' ? linkRefusalWords(a.code) : linkWords(a).title] })

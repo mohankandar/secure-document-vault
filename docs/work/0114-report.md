@@ -106,4 +106,42 @@ Test expectations changed on purpose:
 4. **Group behaviour.** Are contract groups that no longer fold, and Select all in place of Approve all, acceptable?
 5. **E-mail address.** The "Approval waiting" messages still link to `/governance/approvals` (`VeroEvent.java`). The screen sends that address to For you. Changing the address itself is a small server change, left for a later task.
 
-0114 partially done: the decline reason is asked for and sent, but the server keeps none and the requester is not told until Q-11 (a schema change) is answered; everything else is built and checked.
+
+## 0114b: stored decline reasons (Q-11 answered A after #102 merged)
+
+Branch `feat/decline-reasons`, its own PR into `release/vero-v2`.
+
+- **Changeset 056** (`056-decline-reasons.sql`). It adds a nullable `decline_reason varchar(500)` to `access_requests` and to `quarantine_release_requests`.
+  - A check on each (`ck_…_decline_reason`): only on a `DECLINED` row, trimmed, 3 to 500 characters.
+  - Additive: no data changed. Older declines have no reason.
+- **Every decline carries a reason.**
+  - Which calls: the single decline, the bulk decline (one reason for all), a Decline e-mail link (`{token, reason}`) and the decline of a whole-incident release.
+  - Refusals: `SDV-APR-002` for access requests, `SDV-QUA-004` for quarantine releases. Both are documented in `docs/api/error-codes.md`.
+  - An approval keeps no reason.
+- **The requester sees it.**
+  - On their own request: `RequestView.declineReason`, shown in the viewer's request list.
+  - In the in-app notice and in For you › Updates: "… declined: “…”".
+  - A whole-incident release: the person who asked sees who declined it, when and why, in the incident (`IncidentView.declinedRelease`). Nobody else sees it, and it is hidden while a new request waits.
+  - E-mail, Teams and Slack don't carry it.
+- **The audit** records only `declineReasonGiven: true`, never the text.
+- **Screen.** The decline dialog's help line now reads "The requester sees your reason." The Quarantine banner says "under For you".
+- **Tests.**
+  - `ApprovalsScreenSupportTest` (+1), `QuarantineServiceTest` (+1), `ApprovalsControllerTest`, `QuarantineControllerTest`, `ApprovalLinkControllerTest` (+1).
+  - PostgreSQL checks in `AccessRequestPostgresTest` and `QuarantinePostgresTest`: the column, its check, and `findLastDeclined`.
+  - Frontend: 2 render tests.
+  - About 40 existing test calls gained the new reason argument. Two field guards (the requester's request fields, the request shapes baseline) gained the new field. The changeset checksum baseline gained line 056, as its rule says. Two frontend tests that pinned the old neutral help line changed with it.
+- **Upgrade script.** `Test-SDV-SchemaUpgrade.ps1` now knows 056: the `-From` choices, the reviewable-SQL check and step "4zh. After 056".
+- **A bug the upgrade check found.**
+  - The first run's PostgreSQL tests failed in `AccessRequestPostgresTest`: expiring overdue requests (`expireDue`) has its own `returning` list, which lacked the new column the row mapper now reads.
+  - Fixed by adding `a.decline_reason`. Every other query that uses the mapper uses the shared column list.
+  - The in-memory tests could not see it; this is why the upgrade check is required.
+- **Maps.** DATA (changeset 056, both tables), API, APPROVALS, QUARANTINE and AUDIT.
+
+| Command | Result |
+|---|---|
+| `cd frontend/sdv-ui; npm test` / `npm run typecheck` / `npm run build` | 234 passed / clean / built |
+| `pwsh ./scripts/Test-SDV-MapCoverage.ps1` | 0 left out |
+| `pwsh ./Build-SDV-All.ps1` | BUILD SUCCESS; sdv-web 880 tests, 0 failures, 65 skipped |
+| `pwsh ./Test-SDV-SchemaUpgrade.ps1 -From 056` | first run: failed (the `expireDue` bug above). After the fix: **PASS in 672 s** (16 steps would run, only 056; step 4zh; holds, requests, grants and reports on PostgreSQL; nothing else changed; up to date at 56 changesets) |
+
+0114 done

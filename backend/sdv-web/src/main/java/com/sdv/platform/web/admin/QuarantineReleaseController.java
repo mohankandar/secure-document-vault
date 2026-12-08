@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,12 +54,13 @@ public class QuarantineReleaseController {
 
     @PostMapping("/{requestId}/approve")
     public ResponseEntity<QuarantineService.ReleaseRequestView> approve(@PathVariable String requestId) {
-        return noStore(quarantine.decide(approver(), requestId, true));
+        return noStore(quarantine.decide(approver(), requestId, true, null));
     }
 
     @PostMapping("/{requestId}/decline")
-    public ResponseEntity<QuarantineService.ReleaseRequestView> decline(@PathVariable String requestId) {
-        return noStore(quarantine.decide(approver(), requestId, false));
+    public ResponseEntity<QuarantineService.ReleaseRequestView> decline(@PathVariable String requestId,
+                                                                        @RequestBody(required = false) DeclineRequest body) {
+        return noStore(quarantine.decide(approver(), requestId, false, body == null ? null : body.reason()));
     }
 
     private QuarantineService.Actor approver() {
@@ -75,4 +77,7 @@ public class QuarantineReleaseController {
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate().mustRevalidate()).body(body);
     }
+
+    /** Task 0114b: a decline's reason, 3 to 500 characters (else SDV-QUA-004), kept for the requester. */
+    public record DeclineRequest(String reason) { }
 }
