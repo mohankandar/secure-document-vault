@@ -112,6 +112,21 @@ not stop them; the stop scripts do.
 2. Unseal Vault (step 3 above).
 3. Start Vero (owner test or local start, above).
 
+## The sign-in page look (task 0111, once)
+
+A `vero-keycloak` made by `New-SdvLocalKeycloak.ps1` after task 0111 has Vero's sign-in page theme mounted from
+`dev/keycloak/themes/vero`. The container made before it does not, and it is never made again, so the owner copies the
+theme in once (nothing is removed; the copy stays with the container):
+
+```
+docker cp dev/keycloak/themes/vero/. vero-keycloak:/opt/keycloak/themes/vero
+docker restart vero-keycloak
+pwsh ./Set-SDV-DevKeycloak.ps1
+```
+
+The last step turns the theme on for the realm (it says "realm: sign-in page theme vero"). Until then it reports that
+the theme is missing and the page keeps Keycloak's own look. After a later change to the theme, copy it in again.
+
 ## Never
 
 Remove or recreate `sdv-postgres`, `sdv-vault`, `vero-keycloak` or `vero-keycloak-db`, or their volumes; run

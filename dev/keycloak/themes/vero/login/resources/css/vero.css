@@ -1,0 +1,62 @@
+/* Task 0111 item 6: Vero's look on Keycloak's login pages. Values from frontend/sdv-ui/src/r7/r7.css (SPEC §2). */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --page: #f2f3f4; --surface: #ffffff; --ink: #15171a; --on-ink: #ffffff; --muted: #626872;
+  --line: #e1e3e6; --field: #828993; --bad-bg: #f8e5e3; --bad-ink: #8f2a20;
+  --mark: url('../img/mark.svg');
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1113; --surface: #17191c; --ink: #e8e9eb; --on-ink: #17191c; --muted: #9aa0a8;
+    --line: #2a2e33; --field: #6b7280; --bad-bg: #3d1714; --bad-ink: #f19a8f;
+    --mark: url('../img/mark-dark.svg');
+  }
+}
+
+html, body, .login-pf body, .login-pf-page { background: var(--page) !important; background-image: none !important; }
+body, input, button, select, textarea { font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif !important; color: var(--ink); }
+
+/* The heading: the mark, then the product name (messages_en.properties). */
+#kc-header-wrapper {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  color: var(--ink); font-size: 22px; font-weight: 600; letter-spacing: 0; text-transform: none; padding: 48px 0 20px;
+}
+#kc-header-wrapper::before { content: ''; width: 32px; height: 32px; background: var(--mark) center / contain no-repeat; }
+
+/* The card. */
+.card-pf, .login-pf-page .card-pf {
+  background: var(--surface); color: var(--ink); border: 0; border-top: 0; border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 2px 8px rgba(0, 0, 0, .04); max-width: 440px; padding: 32px;
+}
+@media (prefers-color-scheme: dark) { .card-pf, .login-pf-page .card-pf { border: 1px solid var(--line); box-shadow: none; } }
+#kc-page-title { color: var(--ink); font-size: 20px; font-weight: 600; }
+.login-pf-page .login-pf-header { margin-bottom: 20px; }
+label, .control-label, .pf-c-form__label-text { color: var(--ink); font-weight: 500; font-size: 14px; }
+#kc-info, #kc-info-wrapper, .login-pf-page .login-pf-signup { background: transparent; color: var(--muted); border-color: var(--line); }
+
+/* Fields. */
+.form-control, .pf-c-form-control, input[type=text], input[type=password], input[type=email] {
+  background: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--field) !important;
+  border-radius: 6px !important; height: 40px; box-shadow: none !important; font-size: 15px;
+}
+.form-control:focus, input:focus { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink) !important; border-color: var(--ink) !important; }
+
+/* The button: ink, as everywhere in Vero. */
+.btn-primary, .pf-c-button.pf-m-primary, #kc-login {
+  background: var(--ink) !important; color: var(--on-ink) !important; border: 0 !important; border-radius: 6px !important;
+  height: 40px; font-weight: 500; font-size: 15px; background-image: none !important; box-shadow: none !important;
+  transition: transform 120ms cubic-bezier(.2, 0, 0, 1), opacity 120ms;
+}
+.btn-primary:active, #kc-login:active { transform: scale(.97); }
+.btn-primary:focus-visible, #kc-login:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink) !important; }
+.btn-default, .pf-c-button.pf-m-secondary { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--line) !important; border-radius: 6px !important; }
+a, a:hover, .login-pf-page a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Messages: a refusal in the bad colours; others quiet. */
+.alert, .pf-c-alert { border-radius: 6px; border: 0; box-shadow: none; background: var(--surface); color: var(--ink); }
+.alert-error, .pf-m-danger, .alert-warning { background: var(--bad-bg) !important; color: var(--bad-ink) !important; }
+.alert .pficon, .alert .kc-feedback-text { color: inherit; }
+#input-error, .kc-feedback-text, .pf-c-form__helper-text.pf-m-error { color: var(--bad-ink); }
+
+@media (prefers-reduced-motion: reduce) { .btn-primary, #kc-login { transition: none; } .btn-primary:active, #kc-login:active { transform: none; } }

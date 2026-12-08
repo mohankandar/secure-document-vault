@@ -4,10 +4,20 @@ import './topbar.css'
 
 // Product-neutral top bar: data in, events out. No Vero business logic lives here.
 
-export type TopBarTab = { id: string; label: string; /** e.g. items needing attention */ count?: number; countLabel?: string }
+export type TopBarTab = {
+  id: string
+  label: string
+  /** e.g. items needing attention */
+  count?: number
+  countLabel?: string
+  /** Task 0111 (SPEC §3, §9): yellow for "needs you" (For you), red for problems (Operations). */
+  countTone?: 'needs' | 'bad'
+}
 
 type Props = {
   productName: string
+  /** The product's mark, shown before its name (task 0111). */
+  mark?: ReactNode
   tabs: TopBarTab[]
   currentTabId?: string
   onSelectTab: (id: string) => void
@@ -21,16 +31,16 @@ type Props = {
   extra?: ReactNode
 }
 
-export function TopBar({ productName, tabs, currentTabId, onSelectTab, onOpenCommand, commandLabel = 'Go to…', commandShortcut = 'Ctrl K', account, extra }: Props) {
+export function TopBar({ productName, mark, tabs, currentTabId, onSelectTab, onOpenCommand, commandLabel = 'Go to…', commandShortcut = 'Ctrl K', account, extra }: Props) {
   return (
     <header className="tb">
-      <a className="tb-brand" href="#/" aria-label={`${productName} home`} onClick={(e) => { e.preventDefault(); if (tabs[0]) onSelectTab(tabs[0].id) }}>{productName}<i aria-hidden /></a>
+      <a className="tb-brand" href="#/" aria-label={`${productName} home`} onClick={(e) => { e.preventDefault(); if (tabs[0]) onSelectTab(tabs[0].id) }}>{mark}<span>{productName}</span></a>
       {tabs.length > 0 && (
         <nav className="tb-tabs" aria-label="Areas">
           {tabs.map((t) => (
             <button key={t.id} type="button" className="tb-tab" aria-current={t.id === currentTabId ? 'page' : undefined} onClick={() => onSelectTab(t.id)}>
               {t.label}
-              {t.count != null && t.count > 0 && <span className="tb-count" aria-label={t.countLabel ?? `${t.count} need attention`}>{t.count}</span>}
+              {t.count != null && t.count > 0 && <span className={`tb-count${t.countTone ? ` ${t.countTone}` : ''}`} aria-label={t.countLabel ?? `${t.count} need attention`}>{t.count}</span>}
             </button>
           ))}
         </nav>

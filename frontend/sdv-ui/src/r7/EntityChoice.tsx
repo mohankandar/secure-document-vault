@@ -3,6 +3,8 @@ import { ApiRequestError, getChosenEntity, setChosenEntity } from '../api'
 import { RESTART_EVENT, isLocalSecurityMode } from '../auth'
 import { activateFirstEntity, entitySwitched, firstStart, sessionEntities, type SessionEntities } from './liveApi'
 import { firstStartProblem, firstStartRefusal } from './firstStartWords'
+import { Loading } from './Mark'
+import { CenterCard } from './ui'
 
 // Task 0041 (owner answer 5): the minimum entity choice. The person lands on the entity used last (kept in this
 // browser); the chooser shows only when there is none, or it is no longer theirs; the account menu switches; every
@@ -42,15 +44,15 @@ function restart() {
 /** Shown instead of the app while no entity is chosen and more than one is open, or none is activated yet. */
 export function EntityChooser({ entities }: { entities: SessionEntities }) {
   if (entities.entities.length === 0) return <FirstStartOrWait entities={entities} />
-  return <div className="v-body">
-    <h1 className="v-title">Choose an entity</h1>
+  return <CenterCard label="Choose an entity">
+    <h1 className="v-center-title">Choose an entity</h1>
     <p className="muted">You work in one entity at a time. You can switch later in the account menu.</p>
-    <ul aria-label="Your entities">
+    <ul className="v-center-list" aria-label="Your entities">
       {entities.entities.map((e) => (
-        <li key={e.entityId}><button type="button" className="v-btn" onClick={() => switchEntity(e.entityId, null)}>{e.name}</button></li>
+        <li key={e.entityId}><button type="button" className="v-btn block" onClick={() => switchEntity(e.entityId, null)}>{e.name}</button></li>
       ))}
     </ul>
-  </div>
+  </CenterCard>
 }
 
 /**
@@ -64,14 +66,14 @@ function FirstStartOrWait({ entities }: { entities: SessionEntities }) {
     firstStart().then((f) => { if (live) setSlots(f.slots) }).catch(() => { if (live) setSlots([]) })
     return () => { live = false }
   }, [])
-  if (slots === null) return <div className="v-body">Looking for the first start…</div>
+  if (slots === null) return <Loading label="Looking for the first start…" />
   if (slots.length > 0) return <FirstStartForm slots={slots} />
-  return <div className="v-body" role="status">
-    <strong>No entity is activated yet.</strong>{' '}
+  return <CenterCard mark label="No entity is activated yet"><div role="status" className="stack" style={{ gap: 8 }}>
+    <strong>No entity is activated yet.</strong>
     <span className="muted">{entities.activatableSlots.length > 0
       ? `IT activates the first entity on this screen; after that, as Business Admin you can activate ${entities.activatableSlots.join(', ')}.`
       : 'IT activates the first entity on this screen. Ask your IT Admin.'}</span>
-  </div>
+  </div></CenterCard>
 }
 
 function FirstStartForm({ slots }: { slots: string[] }) {
@@ -96,12 +98,12 @@ function FirstStartForm({ slots }: { slots: string[] }) {
       setBusy(false)
     })
   }
-  return <div className="v-body">
-    <h1 className="v-title">Activate the first entity</h1>
+  return <CenterCard label="Activate the first entity">
+    <h1 className="v-center-title">Activate the first entity</h1>
     <p className="muted">Vero is installed. As IT Admin, give the first entity its name and choose this install&apos;s licence file
       (the same file setup stored). This screen is shown once: after the first entity is active, it is gone.</p>
     {failure && <div className="v-callout bad" role="alert">{failure.text}{failure.reference ? ` Reference: ${failure.reference}.` : ''}</div>}
-    <div className="stack" style={{ maxWidth: 520 }}>
+    <div className="stack">
       <label className="v-field"><span>Entity</span>
         <select className="v-input" value={slot} onChange={(e) => setSlot(e.target.value)}>
           {slots.length > 1 && <option value="">Choose…</option>}
@@ -115,5 +117,5 @@ function FirstStartForm({ slots }: { slots: string[] }) {
       {problem && <small className="muted">{problem}</small>}
       <div><button type="button" className="v-btn primary" disabled={busy || !!problem} onClick={send}>{busy ? 'Activating…' : 'Activate'}</button></div>
     </div>
-  </div>
+  </CenterCard>
 }

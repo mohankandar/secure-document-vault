@@ -21,10 +21,10 @@ const AREA_TAB_BY_ROLE: Record<string, string> = {
   'Business User': 'Home',
   'Document Steward': 'Home',
   'Restricted Steward': 'Home',
-  'Business Administrator': 'Business administration',
+  'Business Administrator': 'Admin',
   'IT Administrator': 'IT',
-  'Platform Operations Administrator': 'Platform operations',
-  'Local Administrator (IT + Business admin)': 'Business administration',
+  'Platform Operations Administrator': 'Operations',
+  'Local Administrator (IT + Business admin)': 'Admin',
 }
 
 // ---- Task 0040 (owner answers, third round, item 3): the server's answers when a step fails ----
