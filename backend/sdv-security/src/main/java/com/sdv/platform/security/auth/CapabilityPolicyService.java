@@ -28,8 +28,12 @@ public class CapabilityPolicyService {
     private static final Set<SdvRole> CONFIGURABLE_ROLES = EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.DOCUMENT_STEWARD);
 
     private static final Map<String, String> FORBIDDEN_REASONS = Map.of(
-            "ADMINS_NEVER_SEE_SENSITIVE_DOCUMENTS",
-            "Business Admin, IT Admin and Platform Operations can never see or ask for Confidential or Highly Confidential documents.",
+            "ONLY_RESTRICTED_STEWARDS_SEE_HIGHLY_CONFIDENTIAL",
+            "Only a Restricted Steward can see or ask for Highly Confidential documents.",
+            "TECHNICAL_ROLES_NEVER_SEE_CONTENT",
+            "IT Admin and Platform Operations never see, download, print or redact document content.",
+            "BUSINESS_ADMIN_READS_ONLY",
+            "A Business Admin reads documents but never downloads, prints, redacts, changes a level or quarantines.",
             "STEWARDS_NEVER_APPROVE_SENSITIVE_ACCESS",
             "Document Stewards and Restricted Stewards can never approve requests to print or download sensitive documents; only a Business Admin does.");
 

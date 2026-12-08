@@ -41,19 +41,20 @@ class RoleSeparationAtSignInTest {
         assertEquals("SDV-ROL-004", assertThrows(SignInRefusedException.class, () -> it.converter().convert(
                 person(List.of("vero-restricted", "vero-it", "vero-users"), java.util.Map.of()))).answer().code().code());
         assertEquals(1, it.conflicts.size());
+        // Task 0110: a Business Admin never holds the Business User role either, so nothing is left there too.
         for (String admin : List.of("vero-business-admins")) {
             var f = grantsLoadedBySetup();
-            var auth = f.converter().convert(person(List.of("vero-restricted", admin, "vero-users"), java.util.Map.of("name", "Pat Lee")));
-            assertEquals(Set.of(SdvRole.BUSINESS_USER), ((SdvPrincipal) auth.getPrincipal()).roles(), admin);
-            assertTrue(auth.getAuthorities().stream().noneMatch(a -> a.getAuthority().contains("ADMIN")
-                    || a.getAuthority().contains("RESTRICTED")), admin);
+            assertEquals("SDV-ROL-004", assertThrows(SignInRefusedException.class, () -> f.converter().convert(
+                    person(List.of("vero-restricted", admin, "vero-users"), java.util.Map.of("name", "Pat Lee"))))
+                    .answer().code().code(), admin);
             assertEquals(1, f.conflicts.size(), admin);
             var conflict = f.conflicts.get(0);
             assertEquals(RoleConflictReporter.Source.LOGIN_GROUPS, conflict.source());
             assertEquals(ENTITY_A, conflict.tenantId());
             assertEquals("person-1", conflict.subject());
             assertEquals("Pat Lee", conflict.displayName());
-            assertFalse(conflict.withheld().contains(SdvRole.BUSINESS_USER));
+            assertTrue(conflict.withheld().containsAll(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN,
+                    SdvRole.BUSINESS_USER)), admin);
         }
     }
 
@@ -61,8 +62,9 @@ class RoleSeparationAtSignInTest {
     void oneGroupGrantedBothRolesIsAConflictForEveryMember() {
         var f = new OidcJwtAuthenticationConverterTest();
         f.grant(ENTITY_A, "legal", "RESTRICTED_STEWARD", "BUSINESS_ADMIN", "BUSINESS_USER");
-        var p = (SdvPrincipal) f.converter().convert(person(List.of("legal"), java.util.Map.of())).getPrincipal();
-        assertEquals(Set.of(SdvRole.BUSINESS_USER), p.roles());
+        // Task 0110: Business Admin + Business User is a conflict too, so every role is withheld: refused, reported.
+        assertEquals("SDV-ROL-004", assertThrows(SignInRefusedException.class, () -> f.converter().convert(
+                person(List.of("legal"), java.util.Map.of()))).answer().code().code());
         assertEquals(1, f.conflicts.size());
     }
 

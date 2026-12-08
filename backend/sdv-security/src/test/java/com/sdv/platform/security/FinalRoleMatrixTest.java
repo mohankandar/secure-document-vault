@@ -33,7 +33,9 @@ class FinalRoleMatrixTest {
         restricted.add(Capability.QUARANTINE_BY_FILTER);
         restricted.add(Capability.VIEW_HIGHLY_CONFIDENTIAL);
         restricted.add(Capability.REQUEST_SENSITIVE_ACCESS);
-        EXPECTED.put(SdvRole.BUSINESS_USER, EnumSet.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF));
+        // Task 0110: Business users open Confidential documents without a request.
+        EXPECTED.put(SdvRole.BUSINESS_USER, EnumSet.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF,
+                Capability.VIEW_CONFIDENTIAL));
         EXPECTED.put(SdvRole.DOCUMENT_STEWARD, steward);
         EXPECTED.put(SdvRole.RESTRICTED_STEWARD, restricted);
         EXPECTED.put(SdvRole.BUSINESS_ADMIN, EnumSet.of(
@@ -43,7 +45,10 @@ class FinalRoleMatrixTest {
                 // Task 0050: the sealed audit report, for the Business Admin and IT Admin (no auditor role).
                 Capability.GENERATE_AUDIT_REPORT,
                 // Task 0055: the Restrictions page, Business Admin only.
-                Capability.VIEW_RESTRICTIONS));
+                Capability.VIEW_RESTRICTIONS,
+                // Task 0110: reads Standard and Confidential documents, read-only, with tags and notes.
+                Capability.SEARCH_RECORDS, Capability.VIEW_PDF, Capability.VIEW_CONFIDENTIAL,
+                Capability.ADD_DOCUMENT_TAG, Capability.ADD_DOCUMENT_COMMENT));
         EXPECTED.put(SdvRole.IT_ADMIN, EnumSet.of(
                 Capability.CONFIGURE_INGESTION_SOURCES, Capability.CONFIGURE_TENANT_AUTH,
                 Capability.CONFIGURE_STORAGE_KEY_PROVIDER, Capability.VIEW_TECHNICAL_FAILURES, Capability.GENERATE_AUDIT_REPORT));
@@ -109,7 +114,7 @@ class FinalRoleMatrixTest {
     @Test
     void v1RoleMatrixIsExact() {
         assertEquals(
-                Set.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF),
+                Set.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF, Capability.VIEW_CONFIDENTIAL),
                 RoleCapabilities.capabilities(EnumSet.of(SdvRole.BUSINESS_USER)));
 
         assertEquals(
@@ -136,7 +141,12 @@ class FinalRoleMatrixTest {
                         Capability.MANAGE_LEGAL_HOLD,
                         Capability.VIEW_INTAKE_REPORTS,
                         Capability.GENERATE_AUDIT_REPORT,
-                        Capability.VIEW_RESTRICTIONS),
+                        Capability.VIEW_RESTRICTIONS,
+                        Capability.SEARCH_RECORDS,
+                        Capability.VIEW_PDF,
+                        Capability.VIEW_CONFIDENTIAL,
+                        Capability.ADD_DOCUMENT_TAG,
+                        Capability.ADD_DOCUMENT_COMMENT),
                 RoleCapabilities.capabilities(EnumSet.of(SdvRole.BUSINESS_ADMIN)));
 
         assertEquals(
@@ -154,23 +164,22 @@ class FinalRoleMatrixTest {
                 RoleCapabilities.capabilities(EnumSet.of(SdvRole.PLATFORM_OPERATIONS_ADMIN)));
     }
 
+    /**
+     * Task 0110 (docs/product/ROLES-AND-ACCESS.md section 4): what the Business Admin reads and never does. The
+     * Business User + Business Admin combination is withheld at sign-in (SdvAccessRulesTest).
+     */
     @Test
-    void explicitlyAssignedRolesComposeWithoutImplicitAdminContentAccess() {
-        assertEquals(
-                Set.of(
-                        Capability.SEARCH_RECORDS,
-                        Capability.VIEW_PDF,
-                        Capability.CONFIGURE_METADATA_SEARCH,
-                        Capability.CONFIGURE_RETENTION,
-                        Capability.CONFIGURE_BUSINESS_LIMITS,
-                        Capability.CONFIGURE_ROLE_PERMISSIONS,
-                        Capability.APPROVE_SENSITIVE_ACCESS,
-                        Capability.MANAGE_LEGAL_HOLD,
-                        Capability.VIEW_INTAKE_REPORTS,
-                        Capability.GENERATE_AUDIT_REPORT,
-                        Capability.VIEW_RESTRICTIONS),
-                RoleCapabilities.capabilities(EnumSet.of(
-                        SdvRole.BUSINESS_USER,
-                        SdvRole.BUSINESS_ADMIN)));
+    void theBusinessAdminReadsButNeverTakesOutOrChangesADocument() {
+        Set<Capability> admin = RoleCapabilities.capabilities(SdvRole.BUSINESS_ADMIN);
+        for (Capability reads : List.of(Capability.SEARCH_RECORDS, Capability.VIEW_PDF, Capability.VIEW_CONFIDENTIAL,
+                Capability.ADD_DOCUMENT_TAG, Capability.ADD_DOCUMENT_COMMENT)) {
+            assertTrue(admin.contains(reads), reads.name());
+        }
+        for (Capability never : List.of(Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS,
+                Capability.DOWNLOAD_CURRENT_PDF, Capability.PRINT_DOCUMENT, Capability.PERMANENT_REDACTION,
+                Capability.CHANGE_SENSITIVITY_LEVEL, Capability.QUARANTINE_DOCUMENTS, Capability.QUARANTINE_BY_FILTER)) {
+            assertTrue(!admin.contains(never), never.name());
+            assertTrue(SdvAccessRules.forbiddenGrant(SdvRole.BUSINESS_ADMIN, never) != null, never.name());
+        }
     }
 }

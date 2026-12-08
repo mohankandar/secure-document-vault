@@ -45,6 +45,8 @@ class SdvAccessRulesTest {
             withheld.add(SdvRole.RESTRICTED_STEWARD);
             if (heldAdmins.contains(SdvRole.BUSINESS_ADMIN)) withheld.add(SdvRole.DOCUMENT_STEWARD);
             if (heldAdmins.contains(SdvRole.IT_ADMIN)) withheld.addAll(EnumSet.of(SdvRole.DOCUMENT_STEWARD, SdvRole.BUSINESS_USER));
+            // Task 0110: a Business Admin never holds the Business User role either.
+            if (heldAdmins.contains(SdvRole.BUSINESS_ADMIN)) withheld.add(SdvRole.BUSINESS_USER);
             EnumSet<SdvRole> kept = EnumSet.copyOf(held);
             kept.removeAll(withheld);
             assertEquals(kept, resolution.granted(), held.toString());
@@ -56,8 +58,9 @@ class SdvAccessRulesTest {
     @Test
     void anAdminNeverHoldsARoleThatOpensDocuments() {
         var steward = resolve(SdvRole.BUSINESS_ADMIN, SdvRole.DOCUMENT_STEWARD, SdvRole.BUSINESS_USER);
-        assertEquals(List.of(SdvAccessRules.BUSINESS_ADMIN_NOT_STEWARD), steward.brokenRules());
-        assertEquals(Set.of(SdvRole.BUSINESS_USER), steward.granted());
+        assertEquals(List.of(SdvAccessRules.BUSINESS_ADMIN_NOT_STEWARD, SdvAccessRules.BUSINESS_ADMIN_NOT_BUSINESS_USER),
+                steward.brokenRules());
+        assertEquals(Set.of(), steward.granted());
         for (SdvRole document : List.of(SdvRole.BUSINESS_USER, SdvRole.DOCUMENT_STEWARD)) {
             var it = resolve(SdvRole.IT_ADMIN, document, SdvRole.PLATFORM_OPERATIONS_ADMIN);
             assertEquals(List.of(SdvAccessRules.IT_ADMIN_NOT_DOCUMENT_ROLE), it.brokenRules(), document.name());
@@ -70,7 +73,6 @@ class SdvAccessRulesTest {
         for (Set<SdvRole> held : List.of(
                 EnumSet.of(SdvRole.RESTRICTED_STEWARD),
                 EnumSet.of(SdvRole.RESTRICTED_STEWARD, SdvRole.DOCUMENT_STEWARD, SdvRole.BUSINESS_USER),
-                EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.BUSINESS_ADMIN),
                 EnumSet.of(SdvRole.DOCUMENT_STEWARD, SdvRole.PLATFORM_OPERATIONS_ADMIN),
                 EnumSet.of(SdvRole.BUSINESS_ADMIN, SdvRole.IT_ADMIN, SdvRole.PLATFORM_OPERATIONS_ADMIN),
                 EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.DOCUMENT_STEWARD))) {
@@ -80,13 +82,40 @@ class SdvAccessRulesTest {
         }
     }
 
+    /** Task 0110: the Business Admin + Business User combination is withheld whole; the other roles stay. */
+    @Test
+    void aBusinessAdminIsNeverAlsoABusinessUser() {
+        var resolution = resolve(SdvRole.BUSINESS_ADMIN, SdvRole.BUSINESS_USER, SdvRole.PLATFORM_OPERATIONS_ADMIN);
+        assertEquals(List.of(SdvAccessRules.BUSINESS_ADMIN_NOT_BUSINESS_USER), resolution.brokenRules());
+        assertEquals(EnumSet.of(SdvRole.BUSINESS_ADMIN, SdvRole.BUSINESS_USER), resolution.withheld());
+        assertEquals(Set.of(SdvRole.PLATFORM_OPERATIONS_ADMIN), resolution.granted());
+    }
+
+    /** Task 0110: every ✗ of docs/product/ROLES-AND-ACCESS.md section 4 is a forbidden grant. */
     @Test
     void eachForbiddenGrantIsListed() {
         for (SdvRole admin : ADMINS) {
-            for (Capability c : List.of(Capability.VIEW_CONFIDENTIAL, Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS)) {
+            for (Capability c : List.of(Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS,
+                    Capability.DOWNLOAD_CURRENT_PDF, Capability.PRINT_DOCUMENT, Capability.PERMANENT_REDACTION)) {
                 assertNotNull(SdvAccessRules.forbiddenGrant(admin, c), admin + " / " + c);
             }
             assertNull(SdvAccessRules.forbiddenGrant(admin, Capability.APPROVE_SENSITIVE_ACCESS), admin.name());
+        }
+        for (SdvRole technical : List.of(SdvRole.IT_ADMIN, SdvRole.PLATFORM_OPERATIONS_ADMIN)) {
+            assertNotNull(SdvAccessRules.forbiddenGrant(technical, Capability.VIEW_CONFIDENTIAL), technical.name());
+        }
+        assertNull(SdvAccessRules.forbiddenGrant(SdvRole.BUSINESS_ADMIN, Capability.VIEW_CONFIDENTIAL));
+        for (Capability c : List.of(Capability.CHANGE_SENSITIVITY_LEVEL, Capability.QUARANTINE_DOCUMENTS,
+                Capability.QUARANTINE_BY_FILTER)) {
+            assertNotNull(SdvAccessRules.forbiddenGrant(SdvRole.BUSINESS_ADMIN, c), c.name());
+        }
+        for (Capability c : List.of(Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS)) {
+            assertNotNull(SdvAccessRules.forbiddenGrant(SdvRole.BUSINESS_USER, c), c.name());
+        }
+        for (Capability c : List.of(Capability.VIEW_CONFIDENTIAL, Capability.DOWNLOAD_CURRENT_PDF,
+                Capability.PRINT_DOCUMENT, Capability.PERMANENT_REDACTION, Capability.ADD_DOCUMENT_TAG,
+                Capability.ADD_DOCUMENT_COMMENT)) {
+            assertNull(SdvAccessRules.forbiddenGrant(SdvRole.BUSINESS_USER, c), c.name());
         }
         for (SdvRole steward : List.of(SdvRole.DOCUMENT_STEWARD, SdvRole.RESTRICTED_STEWARD)) {
             assertNotNull(SdvAccessRules.forbiddenGrant(steward, Capability.APPROVE_SENSITIVE_ACCESS), steward.name());

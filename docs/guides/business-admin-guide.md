@@ -1,7 +1,9 @@
 # Business Admin guide
 
-For the person who sets the rules for documents in Vero. You never see a document, its title or its file name: your pages
-show the record's identifier, the received date, the page count and the level.
+For the person who sets the rules for documents in Vero. You can search records and read Standard and Confidential
+documents, and add tags and notes, but never print, download, redact, change a level or quarantine. You never see a Highly
+Confidential document. Your approval and governance pages show the record's identifier, the received date, the page count
+and the level.
 
 ## Who may do what
 
@@ -10,18 +12,20 @@ roles** explains each role.
 
 | | Business User | Document Steward | Restricted Steward | Business Admin | IT Admin | Platform Operations |
 |---|---|---|---|---|---|---|
-| Open Standard documents | yes | yes | yes | no | no | no |
-| Open Confidential | no (locked) | yes | yes | no | no | no |
-| Open Highly Confidential | no (locked) | no (locked) | yes | no | no | no |
-| Print, download | Standard, when you allow it | Standard, Confidential | and Highly Confidential with your approval | no | no | no |
-| Redact, tag, comment | when you allow it, what they can open | what they can open | what they can open | no | no | no |
+| Open Standard documents | yes | yes | yes | yes (read only) | no | no |
+| Open Confidential | yes | yes | yes | yes (read only) | no | no |
+| Open Highly Confidential | no (locked) | no (locked) | yes | no (locked) | no | no |
+| Print, download | Standard and Confidential, when you allow it | Standard, Confidential | and Highly Confidential with your approval | no | no | no |
+| Tag, comment | when you allow it | what they can open | what they can open | yes | no | no |
+| Redact | when you allow it | what they can open | what they can open | no | no | no |
 | Approve requests, legal holds, reports | no | no | no | yes | no | no |
 
 **Roles & permissions** turns print, download, tags, comments and permanent redaction on or off for Business Users and
 Document Stewards. Everything else is fixed, and Restricted Steward is fixed completely.
 
 **Roles never held together.** If a person's groups give both, Vero withholds the conflicting roles and reports it:
-Restricted Steward with any admin role; Business Admin with Document Steward; IT Admin with any role that opens documents.
+Restricted Steward with any admin role; Business Admin with Document Steward or Business User; IT Admin with any role
+that opens documents.
 
 ## Entities
 

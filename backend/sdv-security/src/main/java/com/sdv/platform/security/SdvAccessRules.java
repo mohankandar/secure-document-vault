@@ -21,6 +21,12 @@ public final class SdvAccessRules {
     /** Task 0062: an IT Admin never has a role that opens documents. */
     public static final String IT_ADMIN_NOT_DOCUMENT_ROLE = "IT_ADMIN_NOT_DOCUMENT_ROLE";
 
+    /**
+     * Task 0110 (ROLES-AND-ACCESS.md section 5): a Business Admin approves what Business Users ask for, and now reads
+     * documents itself, so nobody is both.
+     */
+    public static final String BUSINESS_ADMIN_NOT_BUSINESS_USER = "BUSINESS_ADMIN_NOT_BUSINESS_USER";
+
     public static final RoleSeparationPolicy<SdvRole> SEPARATION = new RoleSeparationPolicy<>(List.of(
             new RoleSeparationRule<>(RESTRICTED_STEWARD_NOT_ADMIN,
                     EnumSet.of(SdvRole.RESTRICTED_STEWARD),
@@ -30,14 +36,33 @@ public final class SdvAccessRules {
                     EnumSet.of(SdvRole.DOCUMENT_STEWARD)),
             new RoleSeparationRule<>(IT_ADMIN_NOT_DOCUMENT_ROLE,
                     EnumSet.of(SdvRole.IT_ADMIN),
-                    EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.DOCUMENT_STEWARD, SdvRole.RESTRICTED_STEWARD))));
+                    EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.DOCUMENT_STEWARD, SdvRole.RESTRICTED_STEWARD)),
+            new RoleSeparationRule<>(BUSINESS_ADMIN_NOT_BUSINESS_USER,
+                    EnumSet.of(SdvRole.BUSINESS_ADMIN),
+                    EnumSet.of(SdvRole.BUSINESS_USER))));
 
-    /** Rule 2: what a Business Admin's role-permission override may never give. */
+    /**
+     * Rule 2: what a Business Admin's role-permission override may never give. Task 0110: every ✗ of
+     * docs/product/ROLES-AND-ACCESS.md section 4. Whatever is stored, these are never in effect
+     * ({@code CapabilityPolicyService.effectiveCapabilities}).
+     */
     public static final List<ForbiddenGrant<SdvRole, Capability>> FORBIDDEN_GRANTS = List.of(
-            new ForbiddenGrant<>("ADMINS_NEVER_SEE_SENSITIVE_DOCUMENTS",
-                    EnumSet.of(SdvRole.BUSINESS_ADMIN, SdvRole.IT_ADMIN, SdvRole.PLATFORM_OPERATIONS_ADMIN),
-                    EnumSet.of(Capability.VIEW_CONFIDENTIAL, Capability.VIEW_HIGHLY_CONFIDENTIAL,
-                            Capability.REQUEST_SENSITIVE_ACCESS)),
+            // Highly Confidential is for the Restricted Steward only.
+            new ForbiddenGrant<>("ONLY_RESTRICTED_STEWARDS_SEE_HIGHLY_CONFIDENTIAL",
+                    EnumSet.of(SdvRole.BUSINESS_USER, SdvRole.BUSINESS_ADMIN, SdvRole.IT_ADMIN,
+                            SdvRole.PLATFORM_OPERATIONS_ADMIN),
+                    EnumSet.of(Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS)),
+            // Technical roles never see content (one document only through "Let IT look", which is no capability).
+            new ForbiddenGrant<>("TECHNICAL_ROLES_NEVER_SEE_CONTENT",
+                    EnumSet.of(SdvRole.IT_ADMIN, SdvRole.PLATFORM_OPERATIONS_ADMIN),
+                    EnumSet.of(Capability.VIEW_CONFIDENTIAL, Capability.DOWNLOAD_CURRENT_PDF,
+                            Capability.PRINT_DOCUMENT, Capability.PERMANENT_REDACTION)),
+            // The Business Admin reads, never takes a document out or changes it.
+            new ForbiddenGrant<>("BUSINESS_ADMIN_READS_ONLY",
+                    EnumSet.of(SdvRole.BUSINESS_ADMIN),
+                    EnumSet.of(Capability.DOWNLOAD_CURRENT_PDF, Capability.PRINT_DOCUMENT,
+                            Capability.PERMANENT_REDACTION, Capability.CHANGE_SENSITIVITY_LEVEL,
+                            Capability.QUARANTINE_DOCUMENTS, Capability.QUARANTINE_BY_FILTER)),
             new ForbiddenGrant<>("STEWARDS_NEVER_APPROVE_SENSITIVE_ACCESS",
                     EnumSet.of(SdvRole.DOCUMENT_STEWARD, SdvRole.RESTRICTED_STEWARD),
                     EnumSet.of(Capability.APPROVE_SENSITIVE_ACCESS)));

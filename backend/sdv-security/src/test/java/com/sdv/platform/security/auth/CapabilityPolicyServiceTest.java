@@ -38,14 +38,20 @@ class CapabilityPolicyServiceTest {
 
     @Test
     void sensitiveViewingIsNeverGivenToAnAdminRole() {
+        // Task 0110: Highly Confidential for no admin; Confidential for no technical role (the Business Admin reads it).
         for (SdvRole admin : List.of(SdvRole.BUSINESS_ADMIN, SdvRole.IT_ADMIN, SdvRole.PLATFORM_OPERATIONS_ADMIN)) {
-            for (Capability c : List.of(Capability.VIEW_CONFIDENTIAL, Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS)) {
+            for (Capability c : List.of(Capability.VIEW_HIGHLY_CONFIDENTIAL, Capability.REQUEST_SENSITIVE_ACCESS,
+                    Capability.DOWNLOAD_CURRENT_PDF, Capability.PRINT_DOCUMENT, Capability.PERMANENT_REDACTION)) {
                 assertEquals("SDV-ROL-001", refusalCode(admin, c), admin + " / " + c);
             }
         }
+        for (SdvRole technical : List.of(SdvRole.IT_ADMIN, SdvRole.PLATFORM_OPERATIONS_ADMIN)) {
+            assertEquals("SDV-ROL-001", refusalCode(technical, Capability.VIEW_CONFIDENTIAL), technical.name());
+        }
         var ex = assertThrows(CodedRefusal.BadRequest.class, () -> service.replace(TENANT, SdvRole.BUSINESS_ADMIN,
-                Map.of(Capability.VIEW_CONFIDENTIAL.name(), true), "admin"));
-        assertTrue(ex.getMessage().contains("BUSINESS_ADMIN can never be given VIEW_CONFIDENTIAL"), ex.getMessage());
+                Map.of(Capability.PRINT_DOCUMENT.name(), true), "admin"));
+        assertTrue(ex.getMessage().contains("BUSINESS_ADMIN can never be given PRINT_DOCUMENT"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("never downloads, prints"), ex.getMessage());
         assertTrue(writes.isEmpty());
     }
 
@@ -59,7 +65,7 @@ class CapabilityPolicyServiceTest {
     @Test
     void fixedRolesAndOtherCapabilitiesAreRefusedWithTheirOwnCodes() {
         assertEquals("SDV-ROL-002", refusalCode(SdvRole.RESTRICTED_STEWARD, Capability.PRINT_DOCUMENT));
-        assertEquals("SDV-ROL-002", refusalCode(SdvRole.BUSINESS_ADMIN, Capability.PRINT_DOCUMENT));
+        assertEquals("SDV-ROL-002", refusalCode(SdvRole.BUSINESS_ADMIN, Capability.CONFIGURE_RETENTION));
         assertEquals("SDV-ROL-003", refusalCode(SdvRole.BUSINESS_USER, Capability.VIEW_CONFIDENTIAL));
         assertEquals("SDV-ROL-003", refusalCode(SdvRole.DOCUMENT_STEWARD, Capability.MANAGE_LEGAL_HOLD));
         var ex = assertThrows(CodedRefusal.BadRequest.class, () -> service.replace(TENANT, SdvRole.BUSINESS_USER,
@@ -86,10 +92,12 @@ class CapabilityPolicyServiceTest {
     void aStoredForbiddenRowNeverTakesEffect() {
         stored.put("DOCUMENT_STEWARD", Map.of(Capability.APPROVE_SENSITIVE_ACCESS.name(), true));
         stored.put("BUSINESS_USER", Map.of(Capability.VIEW_HIGHLY_CONFIDENTIAL.name(), true));
-        stored.put("BUSINESS_ADMIN", Map.of(Capability.VIEW_CONFIDENTIAL.name(), true));
+        stored.put("BUSINESS_ADMIN", Map.of(Capability.PRINT_DOCUMENT.name(), true));
         assertFalse(service.effectiveCapabilities(TENANT, SdvRole.DOCUMENT_STEWARD).contains(Capability.APPROVE_SENSITIVE_ACCESS));
         assertFalse(service.effectiveCapabilities(TENANT, SdvRole.BUSINESS_USER).contains(Capability.VIEW_HIGHLY_CONFIDENTIAL));
-        assertFalse(service.effectiveCapabilities(TENANT, SdvRole.BUSINESS_ADMIN).contains(Capability.VIEW_CONFIDENTIAL));
+        assertFalse(service.effectiveCapabilities(TENANT, SdvRole.BUSINESS_ADMIN).contains(Capability.PRINT_DOCUMENT));
+        // Task 0110: the Business Admin's built-in Confidential reading is not a forbidden grant.
+        assertTrue(service.effectiveCapabilities(TENANT, SdvRole.BUSINESS_ADMIN).contains(Capability.VIEW_CONFIDENTIAL));
     }
 
     @Test

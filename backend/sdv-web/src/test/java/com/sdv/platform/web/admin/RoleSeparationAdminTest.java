@@ -84,8 +84,10 @@ class RoleSeparationAdminTest {
     @Test
     void eachForbiddenOverrideIsRefusedWithItsCodeAndNothingIsStored() throws Exception {
         String[][] forbidden = {
-                {"BUSINESS_ADMIN", "VIEW_CONFIDENTIAL"}, {"BUSINESS_ADMIN", "VIEW_HIGHLY_CONFIDENTIAL"},
-                {"BUSINESS_ADMIN", "REQUEST_SENSITIVE_ACCESS"},
+                // Task 0110: the Business Admin reads Confidential (built in); it never prints, downloads or redacts.
+                {"BUSINESS_ADMIN", "PRINT_DOCUMENT"}, {"BUSINESS_ADMIN", "VIEW_HIGHLY_CONFIDENTIAL"},
+                {"BUSINESS_ADMIN", "REQUEST_SENSITIVE_ACCESS"}, {"BUSINESS_ADMIN", "DOWNLOAD_CURRENT_PDF"},
+                {"BUSINESS_ADMIN", "PERMANENT_REDACTION"}, {"IT_ADMIN", "PRINT_DOCUMENT"},
                 {"IT_ADMIN", "VIEW_CONFIDENTIAL"}, {"IT_ADMIN", "VIEW_HIGHLY_CONFIDENTIAL"},
                 {"IT_ADMIN", "REQUEST_SENSITIVE_ACCESS"},
                 {"PLATFORM_OPERATIONS_ADMIN", "VIEW_CONFIDENTIAL"}, {"PLATFORM_OPERATIONS_ADMIN", "VIEW_HIGHLY_CONFIDENTIAL"},

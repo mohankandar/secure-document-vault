@@ -177,6 +177,45 @@ class AccessRequestApprovalsTest {
     }
 
     /**
+     * Task 0110 (ROLES-AND-ACCESS.md section 6): nobody approves their own request, of any kind. Here: print, download,
+     * a document lowering and a record lowering, each refused SDV-APR-006 for both decisions, alone and in bulk, and
+     * audited. Held redaction: HeldRedactionApprovalTest; hold release (SDV-APR-006, SDV-HLD-012):
+     * HeldRedactionPostgresTest; quarantine release (SDV-QUA-010): QuarantineServiceTest; the table's own check
+     * (changeset 027): AccessRequestPostgresTest.
+     */
+    @Test
+    void nobodyDecidesTheirOwnRequestOfAnyKind() {
+        w.recordLevels.put(recordId(CONTRACT_B), SensitivityLevel.CONFIDENTIAL);
+        java.util.Map<String, UUID> own = new java.util.LinkedHashMap<>();
+        own.put(RS, ask(RS, H1, "PRINT"));
+        own.put(RS_2, w.approvals.requestPrintOrDownload(TENANT, RS_2, null, RESTRICTED, H2.toString(), "DOWNLOAD",
+                "Court bundle", "c").requestId());
+        own.put(STEWARD_ID, w.levels.requestLowerDocument(TENANT, STEWARD_ID, null, STEWARD, C1.toString(), "STANDARD",
+                "Mistake", "c").requestId());
+        UUID record = w.levels.requestLowerRecord(TENANT, "steward-2", null, STEWARD, recordRef(CONTRACT_B), "STANDARD",
+                "Closed", "c").requestId();
+        own.put("steward-2", record);
+        assertEquals(Set.of(AccessRequestKind.PRINT, AccessRequestKind.DOWNLOAD, AccessRequestKind.LOWER_LEVEL,
+                AccessRequestKind.LOWER_RECORD_LEVEL), own.values().stream().map(id -> w.requests.get(id).kind())
+                .collect(java.util.stream.Collectors.toSet()), "one request of each kind");
+        int refusals = 0;
+        for (var entry : own.entrySet()) {
+            for (Decision decision : Decision.values()) {
+                assertEquals("SDV-APR-006", code(() -> w.approvals.decide(TENANT, entry.getKey(), null,
+                        entry.getValue().toString(), decision, "c")), entry.getKey() + " " + decision);
+                refusals++;
+            }
+            assertEquals("SDV-APR-006", w.approvals.decideMany(TENANT, entry.getKey(), null, "DECLINE",
+                    List.of(entry.getValue().toString()), "c").results().getFirst().code(), entry.getKey() + " in bulk");
+            assertEquals(AccessRequestStatus.PENDING, w.requests.get(entry.getValue()).status(), entry.getKey());
+        }
+        List<AuditEvent> refused = w.events(AccessRequestService.DECISION_REFUSED_ACTION);
+        assertTrue(refused.size() >= refusals, "every refusal is audited");
+        assertTrue(refused.stream().allMatch(e -> e.outcome() == AuditOutcome.DENIED
+                && e.safeDetailsJson().contains("SDV-APR-006")));
+    }
+
+    /**
      * Task 0037 (owner answer 2 to report 0036): two Business Admins decide the same request at the same moment. The
      * second finds it pending when it reads it, but its decision changes no row. That is a refusal, not an internal
      * fault: 409 SDV-APR-008 "Someone else already decided this request.", audited, and nothing of the second decision

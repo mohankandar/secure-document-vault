@@ -1,5 +1,7 @@
 # Sensitivity role matrix (from the Lexavault project doc `SDV-Sensitivity-and-Quarantine.md`, sections 3.1–3.7, locked 2026-11-20)
 
+**Superseded for roles (task 0110):** [`docs/product/ROLES-AND-ACCESS.md`](../../product/ROLES-AND-ACCESS.md) is the requirement now. Where they differ (Business User opens Confidential; Business Admin reads Standard and Confidential read-only and tags and comments), that document wins and the tests follow it.
+
 The source of truth for the role-matrix tests. ✓ = allowed · ✗ = not allowed · **A** = only with Business Admin approval · **L** = locked: the record is visible, the document can't be opened.
 
 ## 3.1 Documents

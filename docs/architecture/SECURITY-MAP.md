@@ -1,10 +1,10 @@
 # Roles, sign-in and security map
 
-Checked against `772ddd6`.
+Checked against `772ddd6`; roles, forbidden grants and separation updated for task 0110a (`release/vero-v2`).
 
 Read this map before changing this area; update it in the same change.
 
-**The requirement this map follows: [`docs/product/ROLES-AND-ACCESS.md`](../product/ROLES-AND-ACCESS.md)** (owner decisions of 2026-12-07, task 0109). Where they differ, the code is not yet changed (task 0110); this map describes the code. That document's section 7 lists every difference.
+**The requirement this map follows: [`docs/product/ROLES-AND-ACCESS.md`](../product/ROLES-AND-ACCESS.md)** (approved by the owner on 2026-12-07). Task 0110a built its items 1, 2, 3, 6 and 12 (this matrix, the forbidden grants, the separation rules); items 7 to 11 ("Let IT look", support session, technical view, ending a grant early) are task 0110b. This map describes the code.
 
 ## What it is for
 
@@ -36,19 +36,19 @@ Legend: **Y** built in. **Y\*** built in, a Business Admin can switch it off for
 
 | Capability | BUSINESS_USER | DOCUMENT_STEWARD | RESTRICTED_STEWARD | BUSINESS_ADMIN | IT_ADMIN | PLATFORM_OPERATIONS_ADMIN |
 |---|---|---|---|---|---|---|
-| `SEARCH_RECORDS` | Y | Y | Y | – | – | – |
-| `VIEW_PDF` | Y | Y | Y | – | – | – |
-| `PERMANENT_REDACTION` | o | Y\* | Y | – | – | – |
-| `DOWNLOAD_CURRENT_PDF` | o | Y\* | Y | – | – | – |
-| `PRINT_DOCUMENT` | o | Y\* | Y | – | – | – |
-| `ADD_DOCUMENT_TAG` | o | Y\* | Y | – | – | – |
-| `ADD_DOCUMENT_COMMENT` | o | Y\* | Y | – | – | – |
-| `VIEW_CONFIDENTIAL` | – | Y | Y | forbidden | forbidden | forbidden |
-| `VIEW_HIGHLY_CONFIDENTIAL` | – | – | Y | forbidden | forbidden | forbidden |
-| `CHANGE_SENSITIVITY_LEVEL` | – | Y | Y | – | – | – |
-| `REQUEST_SENSITIVE_ACCESS` | – | – | Y | forbidden | forbidden | forbidden |
-| `QUARANTINE_DOCUMENTS` | – | Y | Y | – | – | – |
-| `QUARANTINE_BY_FILTER` | – | – | Y | – | – | – |
+| `SEARCH_RECORDS` | Y | Y | Y | Y | – | – |
+| `VIEW_PDF` | Y | Y | Y | Y | – | – |
+| `PERMANENT_REDACTION` | o | Y\* | Y | forbidden | forbidden | forbidden |
+| `DOWNLOAD_CURRENT_PDF` | o | Y\* | Y | forbidden | forbidden | forbidden |
+| `PRINT_DOCUMENT` | o | Y\* | Y | forbidden | forbidden | forbidden |
+| `ADD_DOCUMENT_TAG` | o | Y\* | Y | Y | – | – |
+| `ADD_DOCUMENT_COMMENT` | o | Y\* | Y | Y | – | – |
+| `VIEW_CONFIDENTIAL` | Y | Y | Y | Y | forbidden | forbidden |
+| `VIEW_HIGHLY_CONFIDENTIAL` | forbidden | – | Y | forbidden | forbidden | forbidden |
+| `CHANGE_SENSITIVITY_LEVEL` | – | Y | Y | forbidden | – | – |
+| `REQUEST_SENSITIVE_ACCESS` | forbidden | – | Y | forbidden | forbidden | forbidden |
+| `QUARANTINE_DOCUMENTS` | – | Y | Y | forbidden | – | – |
+| `QUARANTINE_BY_FILTER` | – | – | Y | forbidden | – | – |
 | `APPROVE_SENSITIVE_ACCESS` | – | forbidden | forbidden | Y | – | – |
 | `CONFIGURE_METADATA_SEARCH` | – | – | – | Y | – | – |
 | `CONFIGURE_RETENTION` | – | – | – | Y | – | – |
@@ -63,6 +63,7 @@ Legend: **Y** built in. **Y\*** built in, a Business Admin can switch it off for
 | `CONFIGURE_STORAGE_KEY_PROVIDER` | – | – | – | – | Y | – |
 | `VIEW_TECHNICAL_FAILURES` | – | – | – | – | Y | Y |
 
+- Task 0110: Business User reads Confidential (built in, not configurable). Business Admin reads Standard and Confidential documents read-only, with tags and notes (built in, not configurable); it never downloads, prints, redacts, changes a level or quarantines (forbidden grants), and never sees Highly Confidential.
 - Only `BUSINESS_USER` and `DOCUMENT_STEWARD` are configurable, and only the five document actions (`DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `ADD_DOCUMENT_TAG`, `ADD_DOCUMENT_COMMENT`, `PERMANENT_REDACTION`). `RESTRICTED_STEWARD` is fixed.
 - A refusal message names the action in plain words (`CapabilityDenied.inPlainWords`).
 
@@ -73,8 +74,11 @@ Legend: **Y** built in. **Y\*** built in, a Business Admin can switch it off for
 | `RESTRICTED_STEWARD_NOT_ADMIN` | `RESTRICTED_STEWARD` | `BUSINESS_ADMIN`, `IT_ADMIN`, `PLATFORM_OPERATIONS_ADMIN` |
 | `BUSINESS_ADMIN_NOT_STEWARD` | `BUSINESS_ADMIN` | `DOCUMENT_STEWARD` |
 | `IT_ADMIN_NOT_DOCUMENT_ROLE` | `IT_ADMIN` | `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` |
+| `BUSINESS_ADMIN_NOT_BUSINESS_USER` (task 0110) | `BUSINESS_ADMIN` | `BUSINESS_USER` |
 
-When a rule is broken, every held role named by that rule (both sides) is withheld; other roles stay (`RoleSeparationPolicy.resolve`).
+When a rule is broken, every held role named by that rule (both sides) is withheld; other roles stay (`RoleSeparationPolicy.resolve`). The conflict is recorded (`ROLE_CONFLICT_DETECTED`), shown to the Business Admins as "Roles withheld at sign-in" (notification `ROLES_WITHHELD`), and when no role is left the sign-in is refused `SDV-ROL-004`.
+
+**Forbidden grants** (`SdvAccessRules.FORBIDDEN_GRANTS`, task 0110; reasons in `CapabilityPolicyService.FORBIDDEN_REASONS`): `ONLY_RESTRICTED_STEWARDS_SEE_HIGHLY_CONFIDENTIAL` (Business User, Business Admin, IT Admin, Platform Ops × `VIEW_HIGHLY_CONFIDENTIAL`, `REQUEST_SENSITIVE_ACCESS`); `TECHNICAL_ROLES_NEVER_SEE_CONTENT` (IT Admin, Platform Ops × `VIEW_CONFIDENTIAL`, `DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `PERMANENT_REDACTION`); `BUSINESS_ADMIN_READS_ONLY` (Business Admin × `DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `PERMANENT_REDACTION`, `CHANGE_SENSITIVITY_LEVEL`, `QUARANTINE_DOCUMENTS`, `QUARANTINE_BY_FILTER`); `STEWARDS_NEVER_APPROVE_SENSITIVE_ACCESS` (both Stewards × `APPROVE_SENSITIVE_ACCESS`). An override that tries one is refused `SDV-ROL-001` before the fixed-role check (`SDV-ROL-002`).
 
 ## How a request is signed in
 

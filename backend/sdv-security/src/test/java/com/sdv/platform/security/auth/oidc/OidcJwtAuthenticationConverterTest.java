@@ -199,11 +199,13 @@ class OidcJwtAuthenticationConverterTest {
         grant(ENTITY_A, "hc-reviewers", "RESTRICTED_STEWARD");
         grant(ENTITY_A, "claims-users", "BUSINESS_USER");
         grant(ENTITY_A, "acme-admins", "BUSINESS_ADMIN");
-        SdvPrincipal p = (SdvPrincipal) converter().convert(person(List.of("hc-reviewers", "claims-users", "acme-admins"), Map.of())).getPrincipal();
-        assertEquals(Set.of(SdvRole.BUSINESS_USER), p.roles());
+        // Task 0110: Business Admin + Business User is a conflict too, so nothing is left: refused, still reported.
+        assertCode(SdvErrorCode.ROL_004, 401, () -> converter().convert(
+                person(List.of("hc-reviewers", "claims-users", "acme-admins"), Map.of())));
         assertEquals(1, conflicts.size());
         assertEquals(ENTITY_A, conflicts.get(0).tenantId());
-        assertEquals(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN), conflicts.get(0).withheld());
+        assertEquals(Set.of(SdvRole.RESTRICTED_STEWARD, SdvRole.BUSINESS_ADMIN, SdvRole.BUSINESS_USER),
+                conflicts.get(0).withheld());
     }
 
     @Test

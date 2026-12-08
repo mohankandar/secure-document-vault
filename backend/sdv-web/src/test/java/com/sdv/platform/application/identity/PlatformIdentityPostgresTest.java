@@ -166,8 +166,12 @@ class PlatformIdentityPostgresTest {
         assertEquals(ACTIVE, user.tenantId(), "only the ACTIVE entity is admissible; the other slot is not activated");
         assertEquals(Set.of(SdvRole.BUSINESS_USER), user.roles());
 
-        SdvPrincipal conflicted = (SdvPrincipal) converter.convert(person(List.of("pg-users", "pg-restricted", "pg-admins"))).getPrincipal();
-        assertEquals(Set.of(SdvRole.BUSINESS_USER), conflicted.roles(), "Restricted Steward and Business Admin are withheld");
+        // Task 0110: Business Admin + Business User is a conflict too, so with Restricted Steward every role is withheld:
+        // the sign-in is refused (SDV-ROL-004) and the conflict is still recorded.
+        var refused = org.junit.jupiter.api.Assertions.assertThrows(
+                com.sdv.platform.security.auth.oidc.SignInRefusedException.class,
+                () -> converter.convert(person(List.of("pg-users", "pg-restricted", "pg-admins"))));
+        assertEquals("SDV-ROL-004", refused.answer().code().code());
         assertEquals(1, conflicts.size());
         assertEquals(ACTIVE, conflicts.get(0).tenantId());
     }
