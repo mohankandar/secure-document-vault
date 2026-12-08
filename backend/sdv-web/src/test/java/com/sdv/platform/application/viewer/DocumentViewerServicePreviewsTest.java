@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.time.Instant;
+import org.mockito.ArgumentCaptor;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -159,5 +160,59 @@ class DocumentViewerServicePreviewsTest {
         Color corner = new Color(preview.getRGB(3, 3));
         assertTrue(centre.getRed() < 40 && centre.getGreen() < 40 && centre.getBlue() < 40, "redacted area is black: " + centre);
         assertTrue(corner.getRed() > 150, "unredacted area keeps its content: " + corner);
+    }
+
+    // ---- task 0112 (Q-9): the first-page picture in place ----
+
+    @Test
+    void theFirstPagePictureIsSmallWatermarkedNeedsNoViewingAndIsAuditedInPlace() throws Exception {
+        stored(pdf(3), DocumentStatus.AVAILABLE);
+        when(pageViews.isViewing(any(), any(), any(), any(), any())).thenReturn(false); // no viewing at all
+        var picture = service.firstPagePicture(TENANT, DOC, com.sdv.platform.application.access.Clearance.ALL, "Rita Steward", "rita", "c");
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(picture.pngBytes()));
+        assertEquals(DocumentViewerService.IN_PLACE_WIDTH_PX, image.getWidth(), 1);
+        assertEquals(1, picture.pageNumber());
+        assertEquals(3, picture.pageCount());
+        // The plain page is one grey; the watermark adds other pixels.
+        java.util.Set<Integer> colours = new java.util.HashSet<>();
+        for (int x = 0; x < image.getWidth(); x += 2) for (int y = 0; y < image.getHeight(); y += 2) colours.add(image.getRGB(x, y));
+        assertTrue(colours.size() > 1, "watermarked");
+        ArgumentCaptor<com.sdv.platform.domain.audit.AuditEvent> event = ArgumentCaptor.forClass(com.sdv.platform.domain.audit.AuditEvent.class);
+        ArgumentCaptor<Instant> dayStart = ArgumentCaptor.forClass(Instant.class);
+        verify(pageViews).appendInPlacePreviewOnce(event.capture(), dayStart.capture());
+        assertEquals("DOCUMENT_PREVIEWED", event.getValue().action());
+        assertEquals(DOC.toString(), event.getValue().targetId());
+        assertEquals("{\"inPlace\":true,\"sensitivityLevel\":\"STANDARD\"}", event.getValue().safeDetailsJson());
+        assertEquals(dayStart.getValue().truncatedTo(java.time.temporal.ChronoUnit.DAYS), dayStart.getValue(), "once per day");
+        verify(pageViews, never()).isViewing(any(), any(), any(), any(), any());
+        verify(pageViews, never()).appendPreviewEventOnce(any(), any(), any());
+        verifyNoInteractions(audit); // never DOCUMENT_VIEW_OPENED: not an opening, not in Recently viewed
+    }
+
+    @Test
+    void aHighlyConfidentialDocumentHasNoPictureInPlaceEvenForWhoMayOpenIt() throws Exception {
+        stored(pdf(1), DocumentStatus.AVAILABLE);
+        when(guard.requireOpenable(any(), any(), any(), any(), any())).thenReturn(SensitivityLevel.HIGHLY_CONFIDENTIAL);
+        var ex = assertThrows(com.sdv.platform.domain.error.CodedRefusal.Forbidden.class,
+                () -> service.firstPagePicture(TENANT, DOC, com.sdv.platform.application.access.Clearance.ALL, "Rita", "rita", "c"));
+        assertEquals("SDV-DOC-015", ex.errorCode().code());
+        verify(pageViews, never()).appendInPlacePreviewOnce(any(), any());
+        verifyNoInteractions(crypto);
+    }
+
+    @Test
+    void theFirstPagePictureKeepsTheOpeningChecks() throws Exception {
+        stored(pdf(1), DocumentStatus.AVAILABLE);
+        assertThrows(NoSuchElementException.class, () -> service.firstPagePicture(OTHER_TENANT, DOC, com.sdv.platform.application.access.Clearance.ALL, "R", "rita", "c"));
+        // A level the person may not open: the guard's own refusal, before anything is read.
+        when(guard.requireOpenable(any(), any(), any(), any(), any())).thenThrow(new com.sdv.platform.domain.error.CodedRefusal.Forbidden(
+                com.sdv.platform.domain.error.SdvErrorCode.SEN_009, "no"));
+        assertThrows(com.sdv.platform.domain.error.CodedRefusal.Forbidden.class,
+                () -> service.firstPagePicture(TENANT, DOC, com.sdv.platform.application.access.Clearance.STANDARD_ONLY, "B", "bea", "c"));
+        verifyNoInteractions(crypto);
+        verify(pageViews, never()).appendInPlacePreviewOnce(any(), any());
+        org.mockito.Mockito.reset(guard);
+        stored(pdf(1), DocumentStatus.RETENTION_DELETING);
+        assertThrows(IllegalStateException.class, () -> service.firstPagePicture(TENANT, DOC, com.sdv.platform.application.access.Clearance.ALL, "R", "rita", "c"));
     }
 }

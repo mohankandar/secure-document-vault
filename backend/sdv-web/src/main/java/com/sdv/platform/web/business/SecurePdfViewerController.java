@@ -77,6 +77,23 @@ public class SecurePdfViewerController {
         return ResponseEntity.ok().headers(headers).body(page.pngBytes());
     }
 
+    /**
+     * Task 0112 (Q-9): the first page as a small watermarked picture for documents in place. No viewing; not an opening;
+     * audited DOCUMENT_PREVIEWED (inPlace) once per document, person and day; never for Highly Confidential (SDV-DOC-015).
+     */
+    @GetMapping(value = "/first-page", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> firstPage(@PathVariable UUID documentId) {
+        SdvPrincipal principal = requireView();
+        DocumentViewerService.PageImage picture = viewer.firstPagePicture(principal.tenantId(), documentId,
+                authorization.clearance(principal), principal.displayName(), principal.subject(), correlationId());
+        HttpHeaders headers = viewerHeaders();
+        headers.setContentType(MediaType.IMAGE_PNG);
+        headers.setContentLength(picture.pngBytes().length);
+        headers.setContentDisposition(ContentDisposition.inline().filename("sdv-first-page.png").build());
+        headers.set("X-SDV-Viewer-Page-Count", Integer.toString(picture.pageCount()));
+        return ResponseEntity.ok().headers(headers).body(picture.pngBytes());
+    }
+
     /** Small page previews (JSON, a PNG data URL per page), of a viewing; audited once per viewing. */
     @GetMapping("/previews")
     public ResponseEntity<DocumentViewerService.PagePreviews> previews(

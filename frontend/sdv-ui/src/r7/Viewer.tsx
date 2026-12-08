@@ -11,6 +11,8 @@ import { LOCKED_MESSAGE, LevelBadge, LevelDialog, RequestItem, RequestPopover, p
 import { markViewed, unseenDecisions, useSeenRevision } from './Notices'
 import { QuarantineDialog } from './Quarantine'
 import { UNAVAILABLE_SENTENCE } from './quarantineWords'
+import { GreyedAction } from './recordMarks'
+import { actionState, readsOnly } from './readOnlyActions'
 
 type Zoom = 'width' | 'page' | number
 type InfoTab = 'ask' | 'details' | 'requests' | 'comments' | 'tags' | 'activity'
@@ -43,7 +45,9 @@ const readFolded = () => { try { return window.localStorage.getItem(DOCS_FOLDED_
 const PREVIEW_CHUNK = 12
 
 export function Viewer({ record, results, docId, onClose, recordTitle, backLabel = 'Results' }: { record: RecordItem; results: RecordItem[]; docId: string; onClose: () => void; /** Same title as the record panel. */ recordTitle?: string; backLabel?: string }) {
-  const { can, setOpenDocId, setSelectedRef, setRecords, toast } = useStore()
+  const { can, setOpenDocId, setSelectedRef, setRecords, toast, heldRoles } = useStore()
+  // Task 0112 item 6: the Business admin reads only; Download, Print and Quarantine show greyed ("Ask a Document steward").
+  const reader = readsOnly(heldRoles.map((r) => r.id))
   const listed = record.docs.find((d) => d.id === docId) ?? record.docs[0]
   // Task 0049: the file name as the server names it when the document opens (the quarantine review list has none).
   const [openedName, setOpenedName] = useState('')
@@ -396,9 +400,12 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
           <button type="button" className="v-btn sm" aria-pressed={findOpen} onClick={() => setFindOpen((f) => !f)} aria-label="Find in document"><Search size={16} aria-hidden /><span className="vw-label">Find</span></button>
           {mayTakeOut && can('DOWNLOAD_CURRENT_PDF') && <button type="button" className="v-btn sm vw-hide-sm" disabled={actionBusy} onClick={download}><Download size={16} aria-hidden />Download</button>}
           {mayTakeOut && can('PRINT_DOCUMENT') && <button type="button" className="v-btn sm vw-hide-sm" disabled={actionBusy} onClick={print}><Printer size={16} aria-hidden />Print</button>}
+          {mayTakeOut && actionState(can('DOWNLOAD_CURRENT_PDF'), reader) === 'greyed' && <GreyedAction className="vw-hide-sm" icon={<Download size={16} aria-hidden />} label="Download" />}
+          {mayTakeOut && actionState(can('PRINT_DOCUMENT'), reader) === 'greyed' && <GreyedAction className="vw-hide-sm" icon={<Printer size={16} aria-hidden />} label="Print" />}
           {mayAsk && takeOutButton('DOWNLOAD', 'vw-hide-sm')}
           {mayAsk && takeOutButton('PRINT', 'vw-hide-sm')}
           {can('QUARANTINE_DOCUMENTS') && !quarantined && !record.ref.startsWith('quarantine:') && <button type="button" className="v-btn sm vw-hide-sm" onClick={() => setQuarantining(true)}><ShieldOff size={16} aria-hidden />Quarantine</button>}
+          {actionState(can('QUARANTINE_DOCUMENTS'), reader) === 'greyed' && !quarantined && !record.ref.startsWith('quarantine:') && <GreyedAction className="vw-hide-sm" icon={<ShieldOff size={16} aria-hidden />} label="Quarantine" />}
           {stewardView && !quarantined && <><span className="vw-sep vw-hide-sm" aria-hidden /><button type="button" className="v-btn sm" aria-haspopup="dialog" onClick={() => { setAsking(null); setLevelOpen(true) }}>Level<ChevronDown size={14} aria-hidden /></button></>}
           {can('PERMANENT_REDACTION') && <button type="button" className="v-btn sm vw-redact" disabled={actionBusy} aria-pressed={redacting} onClick={startRedact} aria-label="Redact"><Eraser size={16} aria-hidden /><span className="vw-label">Redact</span></button>}
           <button type="button" className="v-btn quiet icon vw-panel-toggle" aria-pressed={infoOpen} onClick={() => setInfoOpen(true)} aria-label="Document information"><PanelRight size={18} /></button>
@@ -662,7 +669,7 @@ function DocInfo({ doc, tab, setTab, embedded, requests, record }: { doc: Doc; t
   const body = (
     <>
       {tab === 'ask' && showDevelopmentUtilities && (
-        <section className="home-card home-ask">
+        <section className="vw-ask">
           <h2><Sparkles size={16} aria-hidden />Ask and Key terms <Badge tone="ok">Later release</Badge></h2>
           <p className="muted">Development marker: questions about this document and its key terms will sit here.</p>
         </section>

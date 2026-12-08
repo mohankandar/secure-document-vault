@@ -206,11 +206,12 @@ export function FoldGroup({ title, count, defaultOpen = true, tone, children }: 
 export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return <div className="v-fb-row" role="group" aria-label={label}>{children}</div>
 }
-export function FilterButton({ label, value, hint, onClick, onClear, icon }: { label: string; value?: string; hint?: string; onClick: () => void; onClear?: () => void; icon?: ReactNode }) {
+/** expanded (task 0112): the button opens a small panel (its editor); says whether it is open. */
+export function FilterButton({ label, value, hint, onClick, onClear, icon, expanded }: { label: string; value?: string; hint?: string; onClick: () => void; onClear?: () => void; icon?: ReactNode; expanded?: boolean }) {
   const on = !!value
   return (
     <span className={`v-fb${on ? ' on' : ''}`}>
-      <button type="button" className="v-fb-main" onClick={onClick} aria-pressed={on}>
+      <button type="button" className="v-fb-main" onClick={onClick} aria-pressed={expanded === undefined ? on : undefined} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : 'dialog'}>
         {icon}{label}{on ? <>: <b>{value}</b></> : hint && <i>· {hint}</i>}
       </button>
       {on && onClear && <button type="button" className="v-fb-clear" onClick={onClear} aria-label={`Remove ${label}`}><X size={14} aria-hidden /></button>}
@@ -271,6 +272,20 @@ export function GroupTabs({ groups, value, onChange, label }: { groups: { id: st
   )
 }
 
+/** True while the media query matches (task 0112: moved here from Workspace.tsx). */
+export function useMediaQuery(q: string) {
+  const [m, setM] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia?.(q)
+    if (!mq) return
+    const on = () => setM(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [q])
+  return m
+}
+
 function useEscape(onClose: () => void) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -309,9 +324,10 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
  * Task 0111 (SPEC §1, §3): the panel. It opens on top of the list from the right (never a column that squeezes the
  * list), slides in 220 ms and out faster; × and Esc close it (Esc without a slide: no animation on keyboard actions);
  * focus stays inside. At iPad width and below, and with sheet, it is a sheet from the bottom.
- * wide: the wider panel (Add a sending system, All filters).
+ * wide: the wider panel (Add a sending system, All filters). full (task 0112): as a sheet it takes the full height
+ * (All filters on iPad).
  */
-export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sheet?: boolean }) {
+export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet, full }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sheet?: boolean; full?: boolean }) {
   const [leaving, setLeaving] = useState(false)
   const ref = useRef<HTMLElement>(null)
   const closeNow = onClose
@@ -326,7 +342,7 @@ export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet 
   return (
     <>
       <div className={`v-scrim v-panel-scrim${leaving ? ' leaving' : ''}`} onClick={close} aria-hidden />
-      <aside ref={ref} className={`v-drawer${wide ? ' wide' : ''}${sheet ? ' sheet' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
+      <aside ref={ref} className={`v-drawer${wide ? ' wide' : ''}${sheet ? ' sheet' : ''}${full ? ' full' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
         <header className="v-drawer-head">
           <div className="grow">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2 id={id}>{title}</h2></div>
           <button type="button" className="v-btn quiet icon sm" onClick={close} aria-label="Close"><X size={18} /></button>

@@ -29,7 +29,7 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 
 - `Sensitivity.tsx`: shared pieces: `LevelBadge`, the **Change sensitivity level** dialog (`LevelDialog`), the
   **Request a print / download** popover (`RequestPopover`), the record's level box (`RecordLevelBox`), and the
-  requester's request list items (`RequestItem`, `requestState`, `validGrant`). Used by `Workspace.tsx` (record panel)
+  requester's request list items (`RequestItem`, `requestState`, `validGrant`). Used by `RecordPanel.tsx` (record panel)
   and `Viewer.tsx` (document viewer).
 - `Restrictions.tsx` with `restrictionWords.ts`: the Business Admin's **Governance › Restrictions** tab (`Governance.tsx`).
 - Redaction is drawn and sent from `Viewer.tsx` (`permanentRedaction` in `liveApi.ts`); sealed originals are shown by

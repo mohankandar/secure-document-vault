@@ -71,7 +71,8 @@ public final class AuditSentences {
         return switch (e.action()) {
             case "DOCUMENT_VIEW_OPENED" -> w + " opened " + f;
             case "DOCUMENT_PAGE_VIEWED" -> number(d, "page") != null ? w + " loaded page " + number(d, "page") + " of " + f : w + " loaded a page of " + f;
-            case "DOCUMENT_PREVIEWED" -> w + " looked at the page previews of " + f;
+            // Task 0112 (Q-9): the first-page picture in Records is not an opening.
+            case "DOCUMENT_PREVIEWED" -> d.path("inPlace").asBoolean(false) ? w + " saw the first page of " + f + " in Records" : w + " looked at the page previews of " + f;
             case "DOCUMENT_TEXT_SEARCHED" -> w + " searched the text of " + f;
             case "DOCUMENT_DOWNLOADED" -> w + " downloaded " + f;
             case "DOCUMENT_DOWNLOAD_FAILED" -> w + " tried to download " + f + ", but it failed";
@@ -87,7 +88,9 @@ public final class AuditSentences {
             case "RECORD_VALUES_ERASED" -> "Vero erased the search field values of a record whose last document was erased";
             case "DOCUMENT_RETENTION_DELETE_FAILED" -> "Vero couldn't delete " + f + " when its time was up";
             case "BUSINESS_RECORD_OPENED" -> w + " opened a record";
-            case "BUSINESS_SEARCH" -> number(d, "resultCount") != null ? w + " searched records and found " + number(d, "resultCount") : w + " searched records";
+            // Task 0112: a live match (while typing) says so.
+            case "BUSINESS_SEARCH" -> (number(d, "resultCount") != null ? w + " searched records and found " + number(d, "resultCount") : w + " searched records")
+                    + (d.path("live").asBoolean(false) ? " while typing" : "");
             case "BUSINESS_RECENT_RECORDS_LISTED" -> w + " looked at Recently viewed";
             // Task 0077.
             case "FIELD_SENSITIVITY_CHANGED" -> w + (d.path("sensitive").asBoolean(false) ? " made a search field sensitive" : " made a search field not sensitive");

@@ -303,6 +303,8 @@ public enum SdvErrorCode {
     DOC_013("SDV-DOC-013", false, Log.WARN),
     /** Task 0071: pages in print quality need this person's own print, made with an approval, in the last 15 minutes (409). */
     DOC_014("SDV-DOC-014", false, true),
+    /** Task 0112 (Q-9): a Highly Confidential document has no picture in place; it is opened instead (403). */
+    DOC_015("SDV-DOC-015", false, true),
     /** Task 0043: the search criteria aren't valid (400). DEBUG line; messages name a field's key, never a value. */
     SCH_001("SDV-SCH-001", false, Log.DEBUG),
     /** Task 0043: the record reference is malformed or names no record of this tenant (400 or 404). INFO line. */

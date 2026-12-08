@@ -13,13 +13,13 @@ const readThemePref = (): ThemePref => {
 const systemTheme = (): Theme => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 export type Toast = { id: number; title: string; detail?: string; tone?: 'ok' | 'bad' }
 export type Route = { area: AreaId; tab: string }
-/** A search started outside Records (e.g. on Home), carried out by the Records page. */
+/** A search started outside the Records page's own box (an address, a link), carried out by the Records page. */
 export type SearchRequest = { id: number; /** Task 0022: text searched in every searchable field. */ anywhere?: string; openFilters?: boolean; incompleteOnly?: boolean; receivedLast30Days?: boolean; sourceId?: string; criteria?: Record<string, string>; selectRef?: string }
 let searchRequestSeq = 0
 
 export const AREA_TABS: Record<AreaId, { id: string; label: string }[]> = {
-  home: [{ id: 'home', label: 'Home' }],
-  workspace: [{ id: 'search', label: 'Search' }],
+  // Task 0112: one Records page (Home and Records joined); #/home and #/home/home open it (toRoute).
+  workspace: [{ id: 'search', label: 'Records' }],
   // Task 0049: the Stewards' quarantine incidents (task 0048).
   quarantine: [{ id: 'incidents', label: 'Quarantine' }],
   // Labels only; the addresses (#/governance/access …) stay the same.
@@ -31,6 +31,8 @@ export const AREA_TABS: Record<AreaId, { id: string; label: string }[]> = {
 }
 
 const toRoute = (area: string | undefined, tab: string | undefined): Route | null => {
+  // Task 0112: Home is now the Records page's start; its old address keeps working.
+  if (area === 'home') return { area: 'workspace', tab: 'search' }
   if (!area || !Object.prototype.hasOwnProperty.call(AREA_TABS, area)) return null
   const tabs = AREA_TABS[area as AreaId]
   // Old addresses: Intake and Incidents are now Problems (task 0011); Environment and Configuration are now About (task 0012).
@@ -69,7 +71,7 @@ export const useStore = () => {
   return value
 }
 
-const AREA_ORDER: AreaId[] = ['home', 'workspace', 'quarantine', 'governance', 'tenant', 'operations']
+const AREA_ORDER: AreaId[] = ['workspace', 'quarantine', 'governance', 'tenant', 'operations']
 
 /** The role the session names first, in this order; Business user when it names none of them. */
 const primaryRole = (roles: string[]): RoleId =>
@@ -98,7 +100,7 @@ function useStoreValue() {
   }, [])
   // Without an address the person lands on their first area once the session is known (see Shell).
   const [startedWithoutRoute] = useState(() => { adoptPathRoute(); return parseHash() === null })
-  const [route, setRouteState] = useState<Route>(() => parseHash() ?? { area: 'home', tab: 'home' })
+  const [route, setRouteState] = useState<Route>(() => parseHash() ?? { area: 'workspace', tab: 'search' })
   const [searchRequest, setSearchRequest] = useState<SearchRequest | null>(null)
   const requestSearch = useCallback((r: Omit<SearchRequest, 'id'>) => { searchRequestSeq += 1; setSearchRequest({ ...r, id: searchRequestSeq }) }, [])
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -107,8 +109,8 @@ function useStoreValue() {
   const [selectedRef, setSelectedRef] = useState<string | null>(null)
   const [openDocId, setOpenDocId] = useState<string | null>(null)
   const [resultsShown,setResultsShown]=useState(false)
-  // The person's own Recently viewed list as Home or Records last loaded it; the search list offers matching
-  // records from it (task 0022).
+  // The person's own Recently viewed list as Records last loaded it; the search list offers matching records from it
+  // (task 0022).
   const [recentRecords, setRecentRecords] = useState<RecentRecord[] | null>(null)
 
   useEffect(() => {

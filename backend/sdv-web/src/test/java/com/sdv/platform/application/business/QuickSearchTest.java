@@ -417,4 +417,90 @@ class QuickSearchTest {
         assertNull(row.restrictedLevel(), "never the level of a quarantined document");
         assertEquals(1, row.availableDocumentCount(), "counts unchanged");
     }
+
+    // ---- task 0112: live matches ----
+
+    private com.sdv.platform.application.port.RecordValuesPort sensitive(String... keys) {
+        return new com.sdv.platform.application.port.RecordValuesPort() {
+            @Override public UUID store(UUID t, UUID s, UUID sub, Map<String, String> v) { return sub; }
+            @Override public List<com.sdv.platform.application.port.RecordValuesPort.Opened> open(UUID t, UUID s, UUID r) { return List.of(); }
+            @Override public Map<UUID, List<com.sdv.platform.application.port.RecordValuesPort.Opened>> openPage(UUID t, UUID s, java.util.Collection<UUID> r) { return Map.of(); }
+            @Override public java.util.Set<String> sensitiveKeys(UUID t) { return java.util.Set.of(keys); }
+            @Override public Map<String, List<String>> fingerprints(UUID t, Map<String, String> v) { return Map.of(); }
+            @Override public boolean partialSearch() { return true; }
+        };
+    }
+
+    @Test
+    void liveMatchesIsASearchEverywhereOfFiveAuditedAsLive() {
+        found(SUB_OMAR, SUB_LENA);
+        var answer = service.liveMatches(TENANT, SOURCE, "  patel ", "maya", "corr", com.sdv.platform.application.access.Clearance.ALL);
+        assertEquals(5, answer.pageSize());
+        assertEquals(1, answer.page());
+        assertEquals(2, answer.records().size());
+        assertFalse(answer.records().getFirst().matchedFields().isEmpty(), "each match says which field matched");
+        assertEquals(List.of("borrowerName", "coBorrower", "loanType", "closingAgent"),
+                sentCriterion().fields().stream().map(AnywhereField::fieldKey).toList(), "the same fields as a search everywhere");
+        verify(audit).append(argThat(e -> e.action().equals("BUSINESS_SEARCH") && e.targetId().equals(SOURCE.toString())
+                && e.safeDetailsJson().equals("{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true,\"live\":true}")));
+        verify(audit, never()).append(argThat(e -> e.safeDetailsJson().contains("patel")));
+    }
+
+    @Test
+    void liveMatchesNeverTriesASensitiveField() {
+        // Task 0078 / VSEC-202: a sensitive field matches only its whole value, through its own field; never while typing.
+        var withValues = new BusinessExperienceService(tenants, sources, definitions, records, audit,
+                com.sdv.platform.application.access.QuarantineLookup.NONE, sensitive("borrowerName", "coBorrower"), Clock.fixed(NOW, ZoneOffset.UTC));
+        found(SUB_LENA);
+        withValues.liveMatches(TENANT, SOURCE, "patel", "maya", "corr", com.sdv.platform.application.access.Clearance.ALL);
+        var tried = sentCriterion().fields().stream().map(AnywhereField::fieldKey).toList();
+        assertFalse(tried.contains("borrowerName"));
+        assertFalse(tried.contains("coBorrower"));
+        assertEquals(List.of("loanType", "closingAgent"), tried);
+
+        // Only sensitive fields could match: nothing is searched, and the lookup is still audited.
+        org.mockito.Mockito.clearInvocations(records, audit);
+        var onlySensitive = new BusinessExperienceService(tenants, sources, definitions, records, audit,
+                com.sdv.platform.application.access.QuarantineLookup.NONE,
+                sensitive("borrowerName", "coBorrower", "loanType", "closingAgent"), Clock.fixed(NOW, ZoneOffset.UTC));
+        assertTrue(onlySensitive.liveMatches(TENANT, SOURCE, "patel", "maya", "corr", com.sdv.platform.application.access.Clearance.ALL).records().isEmpty());
+        verify(records, never()).findMatchingSubmissions(any(), any(), anyList(), any(AnywhereCriterion.class), any(), any(), any(), any(), anyBoolean(), anyInt(), anyInt());
+        verify(audit).append(argThat(e -> e.safeDetailsJson().contains("\"resultCount\":0") && e.safeDetailsJson().contains("\"live\":true")));
+    }
+
+    @Test
+    void liveMatchesKeepsTheTwoToOneHundredCharacterRuleAndAuditsNothingRefused() {
+        for (String text : new String[] { null, "", "   ", "p", " p ", "x".repeat(101) }) {
+            var ex = assertThrows(IllegalArgumentException.class,
+                    () -> service.liveMatches(TENANT, SOURCE, text, "maya", "corr", com.sdv.platform.application.access.Clearance.ALL), "'" + text + "'");
+            assertEquals("SDV-SCH-001", ((com.sdv.platform.domain.error.CodedRefusal) ex).errorCode().code());
+        }
+        verify(audit, never()).append(any());
+        verify(records, never()).findMatchingSubmissions(any(), any(), anyList(), any(AnywhereCriterion.class), any(), any(), any(), any(), anyBoolean(), anyInt(), anyInt());
+    }
+
+    @Test
+    void liveMatchesShowsWhatTheRoleMayOpenAsSearchDoes() {
+        when(records.findAvailableDocuments(eq(TENANT), eq(SOURCE), anyList())).thenReturn(List.of(new AvailableDocumentSnapshot(
+                UUID.randomUUID(), SUB_OMAR, "d1", "loan-agreement.pdf", NOW, NOW, null, 9, false, SensitivityLevel.HIGHLY_CONFIDENTIAL)));
+        found(SUB_OMAR);
+        var steward = service.liveMatches(TENANT, SOURCE, "patel", "maya", "corr", com.sdv.platform.application.access.Clearance.STANDARD_ONLY);
+        assertEquals("HIGHLY_CONFIDENTIAL", steward.records().getFirst().restrictedLevel(), "its documents stay closed to this role");
+        var search = service.search(TENANT, SOURCE, Map.of(), "patel", null, null, null, null, false, 1, 5, "maya", "corr",
+                com.sdv.platform.application.access.Clearance.STANDARD_ONLY);
+        assertEquals(search.records(), steward.records(), "exactly what the search shows");
+        var restricted = service.liveMatches(TENANT, SOURCE, "patel", "rita", "corr", com.sdv.platform.application.access.Clearance.ALL);
+        assertNull(restricted.records().getFirst().restrictedLevel());
+    }
+
+    @Test
+    void anotherTenantsSourceIsNotFoundForLiveMatches() {
+        when(sources.findById(OTHER_TENANT, SOURCE)).thenReturn(Optional.empty());
+        Tenant other = mock(Tenant.class);
+        when(other.status()).thenReturn(TenantStatus.ACTIVE);
+        when(tenants.findById(OTHER_TENANT)).thenReturn(Optional.of(other));
+        assertThrows(java.util.NoSuchElementException.class,
+                () -> service.liveMatches(OTHER_TENANT, SOURCE, "patel", "maya", "corr", com.sdv.platform.application.access.Clearance.ALL));
+        verify(audit, never()).append(any());
+    }
 }

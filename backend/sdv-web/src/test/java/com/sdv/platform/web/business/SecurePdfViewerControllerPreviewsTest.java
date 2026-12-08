@@ -61,4 +61,23 @@ class SecurePdfViewerControllerPreviewsTest {
         verify(viewer).previews(eq(TENANT), eq(DOC), eq(1), eq(12), any(),
                 eq(com.sdv.platform.application.access.Clearance.STANDARD_ONLY), eq("someone"), isNull());
     }
+
+    // ---- task 0112 (Q-9): the first-page picture ----
+
+    @Test
+    void theFirstPagePictureNeedsViewPdfAndIsNotStored() {
+        signIn(false);
+        assertThrows(AccessDeniedException.class, () -> controller.firstPage(DOC));
+        verifyNoInteractions(viewer);
+
+        signIn(true);
+        when(viewer.firstPagePicture(eq(TENANT), eq(DOC), any(), any(), eq("someone"), any()))
+                .thenReturn(new DocumentViewerService.PageImage(new byte[] { 1, 2, 3 }, 240, 310, 1, 4));
+        var response = controller.firstPage(DOC);
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("image/png", response.getHeaders().getContentType().toString());
+        assertTrue(response.getHeaders().getCacheControl().contains("no-store"));
+        assertEquals("4", response.getHeaders().getFirst("X-SDV-Viewer-Page-Count"));
+        verify(viewer).firstPagePicture(eq(TENANT), eq(DOC), eq(com.sdv.platform.application.access.Clearance.STANDARD_ONLY), any(), eq("someone"), any());
+    }
 }

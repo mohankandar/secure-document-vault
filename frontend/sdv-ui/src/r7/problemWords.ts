@@ -25,6 +25,7 @@ export const DOCUMENT_PROBLEM_WORDS: Record<string, { text: string; fault?: true
   'SDV-DOC-011': { text: 'Open the document again to go on reading it.' },
   'SDV-DOC-012': { text: 'This document takes too long to show. Download it if your role allows, or tell your IT team.', fault: true },
   'SDV-DOC-014': { text: 'Print the document again to get its pages.' },
+  'SDV-DOC-015': { text: 'Highly Confidential documents show no picture here. Open the document to see it.' },
   'SDV-DOC-013': { text: 'This document is too large to view here.' },
   'SDV-DOC-010': { text: 'A tag can be up to 80 characters and a comment up to 2,000. Neither can be empty.' },
 }

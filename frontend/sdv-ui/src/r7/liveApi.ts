@@ -28,6 +28,21 @@ export const search = (sourceId: string, criteria: Record<string,string>, receiv
     anywhere: options.anywhere?.trim() || undefined,
     page, pageSize: options.pageSize ?? SEARCH_PAGE_SIZE
   }) })
+/**
+ * Task 0112: up to 5 records for typed text in one source, while the person types (the screen asks once the typing
+ * settles). Same rules as searching everywhere (2–100 characters, SDV-SCH-001; sensitive fields never tried); audited
+ * as a search. The body holds exactly these two fields: the server refuses any other. signal: a newer lookup
+ * cancels this one.
+ */
+export const liveMatches = (sourceId: string, text: string, signal?: AbortSignal) =>
+  roleApi<SearchResponse>('/api/v1/business/live-matches', 'business', { method: 'POST', body: JSON.stringify({ sourceId, text: text.trim() }), signal })
+/**
+ * Task 0112 (Q-9, owner: option B): a document's first page as a small watermarked PNG (about 240 px wide) for its
+ * card in the results. Needs VIEW_PDF; the server refuses a Highly Confidential document (SDV-DOC-015) and audits
+ * DOCUMENT_PREVIEWED once per document, person and day. It is not an opening (no Recently viewed, no viewer state).
+ */
+export const firstPagePicture = (documentId: string): Promise<Blob> =>
+  contentBinary('/api/v1/business/documents/' + encodeURIComponent(documentId) + '/viewer/first-page', 'business')
 /** The signed-in person's own recently opened records (server: own DOCUMENT_VIEW_OPENED events, still available). */
 export type RecentRecord = { sourceId: string; record: RecordSummary; lastOpenedAt: string }
 /** How many records Home and Records ask for. */
