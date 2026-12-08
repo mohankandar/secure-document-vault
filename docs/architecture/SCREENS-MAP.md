@@ -4,6 +4,8 @@ Checked against `c9ce280`.
 
 Read this map before changing this area; update it in the same change.
 
+**Design source (v2, tasks 0111–0117):** [`docs/design/vero-v2/SPEC.md`](../design/vero-v2/SPEC.md) and its `boards/`. Where a board and the SPEC differ, the SPEC wins; nothing of today's screens is lost.
+
 This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For each screen it says who sees it, what it shows, which API path each action calls, and what it shows while loading, when empty and when something fails. API paths are written without the host. All of them are called through `liveApi.ts` or `api.ts`. The endpoints themselves are in `API-MAP.md`.
 
 ## The shell
@@ -16,6 +18,7 @@ This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For
   - `auth.ts` loads the sign-in settings from `GET /api/v1/session/sign-in` and runs OIDC with PKCE.
   - Tokens are kept in memory only. Sign-out is shared between tabs through the BroadcastChannel `sdv-sign-out`.
   - When the sign-in ends, the "Your sign-in has ended" dialog shows.
+  - Task 0111: working shows `Loading` (`Mark.tsx`); signed out and sign-in errors show a `CenterCard` with the mark. The company sign-in page itself is the Keycloak theme in `dev/keycloak/themes/vero/login` (LOCAL-DEV-MAP).
   - The words for each `SDV-AUT` code come from `signInWords.ts`.
 - In LOCAL mode (development builds only), `api.ts` sends `X-SDV-Subject`, `X-SDV-Roles` and `X-SDV-Tenant-Id` instead of a token. The chosen entity goes in `X-SDV-Entity-Id`.
 
@@ -26,7 +29,7 @@ This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For
   - `contentDownload` raises `SDV-DOC-009` when a download is short.
   - `contentExport` reads the `X-SDV-Export-*` headers (reference and fingerprint).
 - `liveApi.ts` holds every API path the screens use. `againWhenBusy` asks again, up to 4 times, when the answer is `SDV-SYS-018`.
-- `CardError.tsx` is the one way screens show failures: `describeFailure`, `loadFailed`, `actionFailed`, `exportFailureText`, `FailureNotice`, `LoadErrorCard` and `ActionError`. The words come from `errorWords` in `problemWords.ts`, which holds one sentence per error code (`CODE_WORDS`, `DOCUMENT_PROBLEM_WORDS`).
+- `CardError.tsx` is the one way screens show failures: `describeFailure`, `loadFailed`, `actionFailed`, `exportFailureText`, `FailureNotice`, `LoadErrorCard` and `ActionError`. Since task 0111 `LoadErrorCard` draws the shared `ErrorCard` (sentence, Try again, Details for support with the reference and code, Copy). The words come from `errorWords` in `problemWords.ts`, which holds one sentence per error code (`CODE_WORDS`, `DOCUMENT_PROBLEM_WORDS`).
 
 ### Store
 
@@ -36,7 +39,7 @@ This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For
 - **Session.** Read from `GET /api/v1/session`. A failure reads "Session did not load".
 - **Roles.** `primaryRole`, `heldRoles` and `areas` come from `ROLES` in `model.ts`. `can(capability)` checks the session's capabilities.
 - **Theme.** Light, Dark or System, kept in localStorage `sdv.r7.theme`.
-- **Toasts.**
+- **Toasts.** One at a time, bottom left, for 6 s; a `bad` toast stays until closed and is read out as an alert (task 0111).
 
 ### Areas, roles and capabilities
 
@@ -57,12 +60,13 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 ### Shell, top bar and account menu
 
 - **`Shell.tsx`**
-  - The top bar tabs come from the person's areas. The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`).
+  - The top bar tabs come from the person's areas; since task 0111 the Business admin area is named "Admin" and Platform operations "Operations". The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`) in red (`countTone: 'bad'`).
   - The command palette opens with Cmd or Ctrl+K. Phones get a bottom navigation bar.
   - `Workspace` stays mounted while hidden, so a search survives a visit to another area.
   - `RequestNotices` and `IntakeNotices` (`Notices.tsx`) are always mounted.
-  - Loading shows "Connecting to Vero…". A session error shows "Your session didn't start.". While an entity is being chosen, `EntityChooser` shows.
-- **`topbar/TopBar.tsx`** is a product-neutral bar: brand, tabs and account button. `topbar/topbar.css` styles it.
+  - Loading shows `Loading` from `Mark.tsx`: nothing for 0.3 s, then the mark draws in with "Connecting to Vero…". A session error shows `SessionError`, an `ErrorCard` "Your session didn't start." whose Try again reloads. While an entity is being chosen, `EntityChooser` shows.
+- **`topbar/TopBar.tsx`** is a product-neutral bar: brand (the `mark` prop and the name), tabs (with `count` and `countTone`) and account button. `topbar/topbar.css` styles it to the v2 frame (task 0111): 60 px bar, 44 px tabs, the chosen tab on `--tab-on`, a 300 px ⌘K box, an ink avatar.
+- **`Mark.tsx`** (task 0111): `Mark`, the page-and-seal mark (no letters, so it survives a rename), and `Loading`, the wait shown everywhere.
 - **`topbar/AccountMenu.tsx`** has:
   - the person block
   - entity radios
@@ -80,13 +84,16 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
   - Limits: name at most `NAME_MAX` 120 characters, licence at most `LICENCE_MAX` 200000 characters.
   - Codes: `SDV-ENT-001` and `SDV-ENT-002`.
 - **Waiting.** A person with no active entity sees a waiting message.
+- Task 0111: the choice, the waiting message and the first-start form sit in a `CenterCard`; looking for the first start shows `Loading`.
 
 ### Design system, CSS and words files
 
 - `ui.tsx` holds the shared formatters and components:
   - formatters: `fmtDate`, `fmtDateTime`, `fmtRel`, `humanize`, `levelWords`
   - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`, `Pager` (Next 50 and First page; task 0108 moved it here from `Restrictions.tsx`)
-- `r7.css` holds the colour, type and spacing tokens from the approved canvases. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
+  - task 0111 (SPEC §4): `SkeletonRows`, `EmptyCard`, `ErrorCard`, `Tiles` and `Tile`, `FoldGroup`, `FilterRow` and `FilterButton`, `GroupTabs`, `CenterCard`
+  - `Drawer` is the overlay panel from the right (480 px, `wide` 720 px) from 900 px up and a bottom sheet below it or with `sheet`; it slides out in 160 ms on × or the scrim (Esc closes at once) and no longer moves the page aside. `Drawer` and `Dialog` keep focus inside (`useFocusInside`) and give it back on close.
+- `r7.css` holds the colour, type and spacing tokens. Since task 0111 they are the v2 tokens of `docs/design/vero-v2/SPEC.md` §2 (`--page`, `--surface`, `--ink`, `--on-ink`, `--muted`, `--line`, `--field`, `--needs`, `--warn-*`, `--ok-*`, `--bad-*`, `--tab-on`, `--kind-*`; light and dark), with the older names pointing at them; 6 px radius, 24 px `--gutter`, the motion values (`--ease-out`, `--press`, `--panel-in` 220 ms, `--panel-out` 160 ms). Motion rules: press scales to .97; hover only on a fine pointer; under reduced motion only opacity moves. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
 - `brand.ts` sets `PRODUCT_NAME = 'Vero'`.
 - `model.ts` sets `RoleId`, `AreaId`, `Capability`, `KNOWN_CAPABILITIES`, `ROLES` and `BUSINESS_LIMITS` (`pageSize` 25, `maxCommentLength` 2000, `maxTagLength` 80).
 - Each `*Words.ts` file holds the words and checks of one screen, kept apart so they can be tested.
@@ -231,7 +238,7 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 ## Business administration (`Governance.tsx`)
 
 - **Who:** `BUSINESS_ADMIN`.
-- **Frame:** `AreaFrame` gives the crumbs, title, lede and tab bar for every tab of this area. IT and Platform operations use it too.
+- **Frame:** `AreaFrame` gives the crumbs, title, lede and tab bar for every tab of this area. IT and Platform operations use it too. Since task 0111 it takes `groups` (`AreaGroup`, `groupFor` in `ui.tsx`): group tabs above the page tabs, the page tabs cut to the chosen group; no area passes groups yet (0116).
 - **Approvals badge:** counts `GET /api/v1/admin/access-requests` plus the `total` of `GET /api/v1/admin/quarantine-releases` (task 0108).
 
 | Tab | Component | Calls | States |
@@ -546,6 +553,7 @@ There are four sub-tabs. Each has a CSV export. A coded refusal shows inline; an
 - `frontend/sdv-ui/src/r7/Licence.tsx`
 - `frontend/sdv-ui/src/r7/licenceWords.ts`
 - `frontend/sdv-ui/src/r7/liveApi.ts`
+- `frontend/sdv-ui/src/r7/Mark.tsx`
 - `frontend/sdv-ui/src/r7/model.ts`
 - `frontend/sdv-ui/src/r7/Notices.tsx`
 - `frontend/sdv-ui/src/r7/NotificationParts.tsx`

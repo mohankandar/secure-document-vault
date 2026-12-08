@@ -1,6 +1,7 @@
-import { useEffect, useId, type ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronRight, FlaskConical, Info, X, XCircle, Inbox, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Copy, FlaskConical, Info, X, XCircle, Inbox, RefreshCw } from 'lucide-react'
 import { useStore } from './store'
+import { Mark } from './Mark'
 
 /** Fixed English short months: the browser's en-GB says "Sept", the canvas says "Sep". */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -117,6 +118,106 @@ export function Skeleton({ rows = 4 }: { rows?: number }) {
   )
 }
 
+/** Task 0111 (SPEC §3): quiet grey rows where a list will be, in its own columns; never a bare "Loading…". */
+export function SkeletonRows({ rows = 5, columns = 4, label = 'Loading' }: { rows?: number; columns?: number; label?: string }) {
+  return (
+    <div className="v-skel-rows" aria-busy="true" aria-label={label} role="status">
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="v-skel-row" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {Array.from({ length: columns }, (_, c) => <span key={c} className="v-skel" style={{ width: `${88 - (((r + 1) * (c + 3) * 13) % 45)}%` }} />)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Task 0111 (SPEC §3): the empty state as a card of its own. */
+export function EmptyCard(props: { title: string; children?: ReactNode; icon?: ReactNode; action?: ReactNode }) {
+  return <section className="v-panel v-empty-card"><Empty {...props} /></section>
+}
+
+/**
+ * Task 0111 (SPEC §3, board SharedScreens): the error card. A title, one plain sentence, Try again (the one filled
+ * button), and "Details for support" with the reference (and code) and Copy. The details are folded: support asks.
+ */
+export function ErrorCard({ title, sentence, reference, code, detail, onRetry }: { title: string; sentence: ReactNode; reference?: string; code?: string; detail?: string; onRetry?: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const lines = [reference && `Reference ${reference}`, code && `Code ${code}`, detail].filter(Boolean) as string[]
+  const copy = () => {
+    const text = lines.join('\n')
+    void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => setCopied(false))
+  }
+  return (
+    <section className="v-panel v-error-card" role="alert" aria-label={title}>
+      <div className="v-panel-body stack" style={{ gap: 10 }}>
+        <h3 className="card-title">{title}</h3>
+        <p className="muted">{sentence}</p>
+        {onRetry && <div className="row wrap" style={{ gap: 10 }}><button type="button" className="v-btn primary" onClick={onRetry}><RefreshCw size={14} aria-hidden />Try again</button></div>}
+        {lines.length > 0 && (
+          <details className="v-support">
+            <summary><ChevronRight size={14} aria-hidden className="v-tech-chev" />Details for support</summary>
+            <div className="v-support-body">
+              {reference && <div><span className="faint">Reference</span> <span className="mono">{reference}</span></div>}
+              {code && <div><span className="faint">Code</span> <span className="mono">{code}</span> <span className="faint">· shown to support only</span></div>}
+              {detail && <div className="faint">{detail}</div>}
+              <button type="button" className="v-btn sm" onClick={copy}><Copy size={14} aria-hidden />{copied ? 'Copied' : 'Copy'}</button>
+            </div>
+          </details>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Task 0111 (SPEC §6, §7, boards ForYouV2, QuarantineV2): tiles. A count with a coloured bottom edge by kind; a tile
+ * is a filter (pressed while it filters the list).
+ */
+export type TileKind = 'blue' | 'green' | 'grey' | 'red' | 'orange'
+export function Tiles({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="v-tiles" role="group" aria-label={label}>{children}</div>
+}
+export function Tile({ label, count, kind = 'grey', on, onClick, note }: { label: string; count: number | string; kind?: TileKind; on?: boolean; onClick?: () => void; note?: ReactNode }) {
+  const body = <><b>{count}</b><span>{label}</span>{note && <small>{note}</small>}</>
+  return onClick
+    ? <button type="button" className={`v-tile k-${kind}`} aria-pressed={!!on} onClick={onClick}>{body}</button>
+    : <div className={`v-tile k-${kind}`}>{body}</div>
+}
+
+/** Task 0111 (SPEC §6, §7): a folding group header with its count; open or folded from the start. */
+export function FoldGroup({ title, count, defaultOpen = true, tone, children }: { title: string; count?: number; defaultOpen?: boolean; tone?: 'needs'; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const id = useId()
+  return (
+    <section className={`v-fold${open ? ' open' : ''}`}>
+      <button type="button" className="v-fold-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <ChevronDown size={16} aria-hidden className="v-fold-chev" />
+        <span className="v-fold-title">{title}</span>
+        {count != null && <span className={`v-fold-count${tone ? ` ${tone}` : ''}`}>{count}</span>}
+      </button>
+      {open && <div id={id} className="v-fold-body">{children}</div>}
+    </section>
+  )
+}
+
+/**
+ * Task 0111 (SPEC §4, board RecordsC "fb"): a row of filter buttons. A used filter turns dark with its value and ×.
+ */
+export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="v-fb-row" role="group" aria-label={label}>{children}</div>
+}
+export function FilterButton({ label, value, hint, onClick, onClear, icon }: { label: string; value?: string; hint?: string; onClick: () => void; onClear?: () => void; icon?: ReactNode }) {
+  const on = !!value
+  return (
+    <span className={`v-fb${on ? ' on' : ''}`}>
+      <button type="button" className="v-fb-main" onClick={onClick} aria-pressed={on}>
+        {icon}{label}{on ? <>: <b>{value}</b></> : hint && <i>· {hint}</i>}
+      </button>
+      {on && onClear && <button type="button" className="v-fb-clear" onClick={onClear} aria-label={`Remove ${label}`}><X size={14} aria-hidden /></button>}
+    </span>
+  )
+}
+
 export function ErrorState({ what, onRetry }: { what: string; onRetry?: () => void }) {
   return (
     <Empty title={`Could not load ${what}`} icon={<XCircle size={20} />} action={<button type="button" className="v-btn sm" onClick={onRetry}><RefreshCw size={14} aria-hidden />Retry</button>}>
@@ -151,6 +252,25 @@ export function Tabs({ tabs, value, onChange, label }: { tabs: { id: string; lab
   )
 }
 
+/**
+ * Task 0111 (SPEC §3, §9): admin areas group their pages. The group tabs sit above the page tabs of the chosen group
+ * (the groups themselves come in task 0116).
+ */
+/** Task 0111 (SPEC §1): an admin area's groups; each holds some of the area's page tabs, in order. */
+export type AreaGroup = { id: string; label: string; tabs: string[] }
+/** The group a page tab belongs to; a tab in no group falls back to the first group (fail closed: never no group). */
+export function groupFor(groups: AreaGroup[], tab: string): AreaGroup | undefined {
+  return groups.find((g) => g.tabs.includes(tab)) ?? groups[0]
+}
+
+export function GroupTabs({ groups, value, onChange, label }: { groups: { id: string; label: string }[]; value: string; onChange: (id: string) => void; label: string }) {
+  return (
+    <div className="v-group-tabs" role="tablist" aria-label={label}>
+      {groups.map((g) => <button key={g.id} type="button" role="tab" className="v-group-tab" aria-selected={g.id === value} onClick={() => onChange(g.id)}>{g.label}</button>)}
+    </div>
+  )
+}
+
 function useEscape(onClose: () => void) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -161,26 +281,55 @@ function useEscape(onClose: () => void) {
   }, [onClose])
 }
 
-/**
- * A side panel. On wide screens it sits beside the page, which moves aside for it (canvas: the page stays readable);
- * on phones it is a sheet from the bottom. wide: the canvas's wider panel (Add a sending system).
- */
-export function Drawer({ title, eyebrow, onClose, children, footer, wide }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  useEscape(onClose)
-  const id = useId()
-  // A narrow panel moves the page aside; the wide one lies over it without reflowing it (task 0020, item 3).
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Keeps Tab inside the panel or dialog, and puts focus in it when it opens; gives it back when it closes. */
+function useFocusInside(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
-    if (wide) return
-    document.documentElement.classList.add('r7-side-open')
-    return () => document.documentElement.classList.remove('r7-side-open')
-  }, [wide])
+    const before = document.activeElement as HTMLElement | null
+    const node = ref.current
+    const first = node?.querySelector<HTMLElement>('[data-autofocus]') ?? node?.querySelector<HTMLElement>(FOCUSABLE)
+    first?.focus({ preventScroll: true })
+    return () => { if (before && document.contains(before)) before.focus({ preventScroll: true }) }
+  }, [ref])
+  return useCallback((e: ReactKeyboardEvent) => {
+    if (e.key !== 'Tab' || !ref.current) return
+    const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null)
+    if (items.length === 0) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }, [ref])
+}
+
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Task 0111 (SPEC §1, §3): the panel. It opens on top of the list from the right (never a column that squeezes the
+ * list), slides in 220 ms and out faster; × and Esc close it (Esc without a slide: no animation on keyboard actions);
+ * focus stays inside. At iPad width and below, and with sheet, it is a sheet from the bottom.
+ * wide: the wider panel (Add a sending system, All filters).
+ */
+export function Drawer({ title, eyebrow, onClose, children, footer, wide, sheet }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sheet?: boolean }) {
+  const [leaving, setLeaving] = useState(false)
+  const ref = useRef<HTMLElement>(null)
+  const closeNow = onClose
+  useEscape(closeNow)
+  const close = useCallback(() => {
+    if (reducedMotion()) { onClose(); return }
+    setLeaving(true)
+    window.setTimeout(onClose, 160)
+  }, [onClose])
+  const onKey = useFocusInside(ref)
+  const id = useId()
   return (
     <>
-      <div className="v-scrim" onClick={onClose} aria-hidden />
-      <aside className={`v-drawer${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div className={`v-scrim v-panel-scrim${leaving ? ' leaving' : ''}`} onClick={close} aria-hidden />
+      <aside ref={ref} className={`v-drawer${wide ? ' wide' : ''}${sheet ? ' sheet' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
         <header className="v-drawer-head">
           <div className="grow">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2 id={id}>{title}</h2></div>
-          <button type="button" className="v-btn quiet icon sm" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button type="button" className="v-btn quiet icon sm" onClick={close} aria-label="Close"><X size={18} /></button>
         </header>
         <div className="v-drawer-body">{children}</div>
         {footer && <footer className="v-drawer-foot">{footer}</footer>}
@@ -191,11 +340,13 @@ export function Drawer({ title, eyebrow, onClose, children, footer, wide }: { ti
 
 export function Dialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   useEscape(onClose)
+  const ref = useRef<HTMLDivElement>(null)
+  const onKey = useFocusInside(ref)
   const id = useId()
   return (
     <>
       <div className="v-scrim v-dialog-scrim" onClick={onClose} aria-hidden />
-      <div className="v-dialog" role="alertdialog" aria-modal="true" aria-labelledby={id}>
+      <div ref={ref} className="v-dialog" role="alertdialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
         <header className="v-drawer-head">
           <h2 id={id} className="grow">{title}</h2>
           <button type="button" className="v-btn quiet icon sm" onClick={onClose} aria-label="Close"><X size={18} /></button>
@@ -212,7 +363,7 @@ export function Toasts() {
   return (
     <div className="v-toasts" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="v-toast" role="status">
+        <div key={t.id} className={`v-toast${t.tone === 'bad' ? ' bad' : ''}`} role={t.tone === 'bad' ? 'alert' : 'status'}>
           {t.tone === 'bad' ? <XCircle size={18} aria-hidden /> : t.tone === 'ok' ? <CheckCircle2 size={18} aria-hidden /> : <FlaskConical size={18} aria-hidden />}
           <div className="grow"><strong>{t.title}</strong>{t.detail && <p>{t.detail}</p>}</div>
           <button type="button" className="v-btn quiet icon sm" style={{ color: 'inherit' }} onClick={() => dismissToast(t.id)} aria-label="Dismiss"><X size={16} /></button>
@@ -288,4 +439,19 @@ export function Pager({ next, pages, onPage }: { next: string | null; pages: str
     {pages.length > 0 && <button type="button" className="v-btn sm" onClick={() => onPage(null, [])}>First page</button>}
     {next && <button type="button" className="v-btn sm" onClick={() => onPage(next, [...pages, next])}>Next 50</button>}
   </div>
+}
+
+/**
+ * Task 0111 (SPEC §3, board SharedScreens): signed out, sign-in errors, choose an entity, activate the first entity:
+ * one centred card, with the mark at the top where the board shows it.
+ */
+export function CenterCard({ children, mark, label }: { children: ReactNode; mark?: boolean; label?: string }) {
+  return (
+    <div className="v-center">
+      <section className="v-panel v-center-card" aria-label={label}>
+        {mark && <Mark size={40} />}
+        {children}
+      </section>
+    </div>
+  )
 }

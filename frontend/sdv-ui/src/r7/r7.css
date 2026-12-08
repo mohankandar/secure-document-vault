@@ -1,109 +1,135 @@
 
 /* ---------- Tokens ----------
-   Taken from the approved canvases (docs/design/vero-ui-after.html and vero-admin-after.html, task 0018).
-   Every screen uses these; a one-off value in a screen's CSS is a bug. */
+   Task 0111: the approved v2 tokens (docs/design/vero-v2/SPEC.md §2), light and dark. The older names are kept and point
+   at the v2 values, so every screen follows; new screens use the v2 names (--page, --muted, --on-ink, --needs, --ok-*,
+   --kind-*). Every screen uses these; a one-off value in a screen's CSS is a bug. */
 :root {
-  /* Colour */
-  --bg: #f3f5f4;
+  /* v2 palette (SPEC §2) */
+  --page: #f2f3f4;
   --surface: #ffffff;
-  --surface-2: #eceff0;
-  --ink: #14191c;
-  --ink-2: #4a5459;
-  --ink-3: #737d82;
-  --line: #dce1e2;
-  --line-soft: #eceff0;        /* row separators */
-  --line-strong: #c3cacc;      /* control borders */
-  --primary: #166a4f;
-  --primary-hover: #105a42;
-  --primary-ink: #ffffff;
-  --primary-soft: #e2efe9;
-  --primary-soft-ink: #105a42; /* text on primary-soft (active tab, ok badge) */
-  --attention: #8a5300;        /* warning badge text and icons */
-  --attention-soft: #fdf0d5;   /* warning badge background */
-  --attention-box: #fdf6e8;    /* warning callout */
-  --attention-line: #f2d9a6;
-  --attention-text: #5a3b00;
-  --danger: #a3261e;
-  --danger-line: #e8b7b2;
-  --danger-soft: #fbe9e7;
-  --danger-soft-ink: #9b2c22;
+  --surface-2: #f7f8f9;        /* selected row, panel tint */
+  --ink: #15171a;              /* text, primary button */
+  --on-ink: #ffffff;           /* text on the primary button */
+  --muted: #626872;
+  --line: #e1e3e6;
+  --control: #c9cdd2;          /* control border */
+  --field: #828993;            /* field border */
+  --needs: #f4d03f;            /* "needs you": yellow, nothing else */
+  --needs-ink: #2a2200;
+  --warn-bg: #fbf3cc;
+  --warn-ink: #5a4700;
+  --ok-bg: #e3f1ea;
+  --ok-ink: #155c3a;
+  --bad-bg: #f8e5e3;
+  --bad-ink: #8f2a20;
+  --tab-on: #eceef0;           /* chosen area tab */
+  --kind-blue: #3d63c7;
+  --kind-green: #1f8a70;
+  --kind-grey: #626872;
+  --kind-red: #c43d30;
+  --kind-orange: #c76a1f;
+  /* Older names, on the v2 values */
+  --bg: var(--page);
+  --ink-2: var(--muted);
+  --ink-3: var(--muted);
+  --line-soft: #eceef0;        /* row separators */
+  --line-strong: var(--control);
+  --primary: var(--ink);       /* the one filled button per area is ink */
+  --primary-hover: #2b2e33;
+  --primary-ink: var(--on-ink);
+  --primary-soft: var(--tab-on);
+  --primary-soft-ink: var(--ink);
+  --attention: var(--warn-ink);
+  --attention-soft: var(--warn-bg);
+  --attention-box: var(--warn-bg);
+  --attention-line: #ecd98a;
+  --attention-text: var(--warn-ink);
+  --danger: var(--bad-ink);
+  --danger-line: #ebc0bb;
+  --danger-soft: var(--bad-bg);
+  --danger-soft-ink: var(--bad-ink);
   --redact: #0a0c0d;
-  --paper: #ffffff;
-  --canvas: #e6eaea;           /* viewer stage */
-  --focus: 0 0 0 3px color-mix(in oklab, var(--primary) 35%, transparent);
-  /* Elevation: cards are flat (border only); pop-ups float */
-  --shadow-1: none;
-  --shadow-2: 0 12px 32px rgb(0 0 0 / 0.14);
+  --paper: #fdfdfc;            /* the document page stays light in the dark theme */
+  --paper-ink: #1b1d20;
+  --canvas: #e6e8ea;           /* viewer stage */
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+  /* Elevation: cards float softly, pop-ups more */
+  --shadow-1: 0 1px 2px rgb(10 11 13 / 0.06), 0 8px 24px rgb(10 11 13 / 0.06);
+  --shadow-1-hover: 0 1px 2px rgb(10 11 13 / 0.08), 0 10px 28px rgb(10 11 13 / 0.10);
+  --shadow-2: 0 12px 32px rgb(10 11 13 / 0.16);
   --shadow-page: 0 2px 10px rgb(0 0 0 / 0.1);
-  /* Radius */
-  --radius: 12px;              /* cards, panels, search bar */
-  --radius-sm: 9px;            /* buttons, callouts, small boxes */
-  --radius-input: 8px;         /* inputs, selects */
-  --radius-pill: 999px;        /* badges, chips */
+  /* Radius: 6 px corners everywhere (SPEC §1) */
+  --radius: 6px;
+  --radius-sm: 6px;
+  --radius-input: 6px;
+  --radius-pill: 999px;
   /* Size */
-  --control-h: 38px;
+  --control-h: 40px;
   --control-h-sm: 32px;
   /* Type */
   --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --fs-page: 26px;             /* h1 */
+  --fs-page: 28px;             /* h1 */
   --fs-title: 18px;            /* panel and record titles */
   --fs-card: 16px;             /* card headings, lede */
-  --fs-lede: 15px;
+  --fs-lede: 16px;
   --fs-body: 14px;
   --fs-small: 13px;
   --fs-meta: 12px;
-  --fs-eyebrow: 11px;
-  /* Space */
+  --fs-eyebrow: 12px;
+  /* Space: the 24 px gutter on every page, nothing centred (SPEC §1) */
+  --gutter: 24px;
   --page-pad-y: 28px;
-  --page-pad-x: 32px;
-  --top: 56px;
+  --page-pad-x: var(--gutter);
+  --top: 60px;
   --bottom: 64px;
-  /* Task 0029: sensitivity levels (boards Sens-*): Standard grey, Confidential light blue, Highly Confidential dark. */
-  --lvl-s-bg: #eceff0;
-  --lvl-s-ink: #4a5459;
+  /* Motion (SPEC §2) */
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --press: 160ms;
+  --panel-in: 220ms;
+  --panel-out: 160ms;
+  /* Task 0029: sensitivity levels: Standard grey, Confidential light blue, Highly Confidential dark. */
+  --lvl-s-bg: #eceef0;
+  --lvl-s-ink: #4a4f57;
   --lvl-c-bg: #e6edfb;
   --lvl-c-ink: #1f3f80;
-  --lvl-hc-bg: #14191c;
+  --lvl-hc-bg: #15171a;
   --lvl-hc-ink: #ffffff;
-  --dim: rgb(20 25 28 / 0.42);   /* behind the level dialog */
+  --dim: rgb(15 17 19 / 0.42);   /* behind dialogs */
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --bg: #0c0f11;
-  --surface: #13171a;
-  --surface-2: #1a1f23;
-  --ink: #e6ebec;
-  --ink-2: #a2acb0;
-  --ink-3: #737d82;
-  --line: #252c30;
-  --line-strong: #344045;
-  --primary: #3fb587;
-  --primary-hover: #56c697;
-  --primary-ink: #04140d;
-  --primary-soft: #11281e;
-  --primary-soft-ink: #7fd3ae;
-  --line-soft: #1d2327;
-  --attention: #e3a24b;
-  --attention-soft: #2a1f0f;
-  --attention-box: #231a0c;
-  --attention-line: #4a3816;
-  --attention-text: #f0c88a;
-  --danger: #f27b70;
+  --page: #0f1113;
+  --surface: #17191c;
+  --surface-2: #1c1f23;
+  --ink: #e8e9eb;
+  --on-ink: #17191c;
+  --muted: #9aa0a8;
+  --line: #2a2e33;
+  --control: #3a3f45;
+  --field: #6b7280;
+  --warn-bg: #3a3210;
+  --warn-ink: #f4d03f;
+  --ok-bg: #12352a;
+  --ok-ink: #7fd1a8;
+  --bad-bg: #3d1714;
+  --bad-ink: #f19a8f;
+  --tab-on: #23272c;
+  --line-soft: #22262a;
+  --primary-hover: #ffffff;
+  --attention-line: #5a4c18;
   --danger-line: #5a2622;
-  --danger-soft: #2d1513;
-  --danger-soft-ink: #f4a39b;
-  --paper: #f4f5f2;
-  --canvas: #080a0b;
-  --shadow-1: none;
+  --canvas: #0a0b0c;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-1-hover: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.45);
   --shadow-2: 0 18px 40px -10px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.5);
   --shadow-page: 0 2px 10px rgb(0 0 0 / 0.5);
-  --lvl-s-bg: #252c30;
-  --lvl-s-ink: #a2acb0;
+  --lvl-s-bg: #2a2e33;
+  --lvl-s-ink: #b4b9c0;
   --lvl-c-bg: #17263f;
   --lvl-c-ink: #b9cfe9;
-  --lvl-hc-bg: #e6ebec;
-  --lvl-hc-ink: #0c0f11;
+  --lvl-hc-bg: #e8e9eb;
+  --lvl-hc-ink: #0f1113;
   --dim: rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
@@ -174,14 +200,16 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 }
 
 /* ---------- Primitives ---------- */
-.v-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-body); font-weight: 500; cursor: pointer; white-space: nowrap; transition: background 120ms, border-color 120ms, color 120ms; }
-.v-btn:hover { background: var(--surface-2); }
+.v-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-body); font-weight: 500; cursor: pointer; white-space: nowrap; transition: transform var(--press) var(--ease-out), background 120ms, border-color 120ms, color 120ms; }
+/* SPEC §2: a press shrinks the button a little; hover only with a fine pointer; nothing moves under reduced motion. */
+.v-btn:active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .v-btn:hover { background: var(--surface-2); border-color: var(--field); } }
 .v-btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
-.v-btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+@media (hover: hover) and (pointer: fine) { .v-btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); } }
 .v-btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 :root[data-theme='dark'] .v-btn.danger { color: #1a0605; }
 .v-btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
-.v-btn.quiet:hover { background: var(--surface-2); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .v-btn.quiet:hover { background: var(--surface-2); color: var(--ink); border-color: transparent; } }
 .v-btn.sm { min-height: var(--control-h-sm); padding: 0 11px; font-size: var(--fs-small); }
 .v-btn.icon { width: var(--control-h); padding: 0; }
 .v-btn.icon.sm { width: var(--control-h-sm); }
@@ -191,17 +219,18 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 @media (pointer: coarse) { .v-btn, .v-btn.sm { min-height: 44px; } .v-btn.icon, .v-btn.icon.sm { width: 44px; } }
 
 .v-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: var(--radius-pill); font-size: var(--fs-meta); line-height: 1.45; font-weight: 500; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
-.v-badge.ok { background: var(--primary-soft); color: var(--primary-soft-ink); }
+.v-badge.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .v-badge.warn { background: var(--attention-soft); color: var(--attention); }
 .v-badge.bad { background: var(--danger-soft); color: var(--danger-soft-ink); }
 .v-badge.outline { background: transparent; border: 1px solid var(--line-strong); }
 .v-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .v-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
-.v-status.ok::before { background: var(--primary); }
+.v-status.ok::before { background: var(--kind-green); }
 .v-status.warn::before { background: var(--attention); }
 .v-status.bad::before { background: var(--danger); }
 
-.v-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-1); min-width: 0; }
+.v-panel { background: var(--surface); border: 0; border-radius: var(--radius); box-shadow: var(--shadow-1); min-width: 0; }
+:root[data-theme='dark'] .v-panel { border: 1px solid var(--line); }
 .v-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .v-panel-head p { font-size: 13px; color: var(--ink-2); margin-top: 2px; text-wrap: pretty; }
 .v-panel-head .meta { font-size: 13px; color: var(--ink-3); font-weight: 500; }
@@ -245,7 +274,7 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .v-field > span, .v-label { font-size: 13px; font-weight: 500; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v-field small { font-size: 12px; color: var(--ink-3); line-height: 1.45; }
 .v-hint { font-size: 11px; font-weight: 500; color: var(--ink-3); padding: 1px 6px; border-radius: 4px; background: var(--surface-2); }
-.v-input, .v-select, .v-textarea { width: 100%; min-height: var(--control-h); padding: 7px 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-input); transition: border-color 120ms, box-shadow 120ms; }
+.v-input, .v-select, .v-textarea { width: 100%; min-height: var(--control-h); padding: 7px 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: var(--radius-input); transition: border-color 120ms, box-shadow 120ms; }
 .v-textarea { min-height: 92px; resize: vertical; line-height: 1.5; }
 .v-input:focus, .v-select:focus, .v-textarea:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus); }
 .v-input[readonly] { background: var(--surface-2); color: var(--ink-2); }
@@ -271,8 +300,8 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .v-callout.warn svg { color: var(--attention); }
 .v-callout.bad { background: var(--danger-soft); border-color: color-mix(in oklab, var(--danger) 30%, transparent); }
 .v-callout.bad svg { color: var(--danger); }
-.v-callout.ok { background: var(--primary-soft); border-color: color-mix(in oklab, var(--primary) 30%, transparent); }
-.v-callout.ok svg { color: var(--primary); }
+.v-callout.ok { background: var(--ok-bg); border-color: color-mix(in oklab, var(--ok-ink) 25%, transparent); color: var(--ok-ink); }
+.v-callout.ok svg { color: var(--ok-ink); }
 .v-callout strong { font-weight: 600; }
 .v-callout p { color: var(--ink-2); font-size: var(--fs-small); margin-top: 0; text-wrap: pretty; }
 .v-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 40px 20px; color: var(--ink-2); }
@@ -284,7 +313,7 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 
 /* Meter with policy thresholds */
 .v-meter { position: relative; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: visible; min-width: 96px; }
-.v-meter > i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--primary); }
+.v-meter > i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--kind-green); }
 .v-meter.warn > i { background: var(--attention); }
 .v-meter.bad > i { background: var(--danger); }
 .v-meter > b { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--ink-3); opacity: 0.6; }
@@ -292,34 +321,45 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 /* ---------- Overlays ---------- */
 .v-scrim { position: fixed; inset: 0; z-index: 60; background: rgb(8 10 11 / 0.45); animation: v-fade 160ms ease-out; }
 @keyframes v-fade { from { opacity: 0; } }
-.v-drawer { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; max-height: 92dvh; display: flex; flex-direction: column; background: var(--surface); border-radius: 16px 16px 0 0; box-shadow: var(--shadow-2); animation: v-up 220ms cubic-bezier(.2,.8,.2,1); }
+.v-drawer { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; max-height: 92dvh; display: flex; flex-direction: column; background: var(--surface); border-radius: 12px 12px 0 0; box-shadow: var(--shadow-2); animation: v-up var(--panel-in) ease-out; }
+.v-drawer.leaving { animation: v-down var(--panel-out) ease-in forwards; }
 @keyframes v-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes v-down { to { transform: translateY(24px); opacity: 0; } }
 .v-drawer-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 14px; border-bottom: 1px solid var(--line); }
 .v-drawer-head::before { content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-strong); }
 .v-drawer-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
 .v-drawer-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
 .v-drawer-foot .v-btn { flex: 1; }
-@media (min-width: 768px) {
-  .v-drawer { left: auto; top: var(--top); width: min(440px, 92vw); max-height: none; border-radius: 0; border-left: 1px solid var(--line); box-shadow: none; animation-name: v-left; }
-  /* Canvas: a side panel beside the page, which stays readable (no dimming); a click outside still closes it. */
-  .v-scrim:not(.v-dialog-scrim) { top: var(--top); background: transparent; animation: none; }
-  .v-drawer-head::before { display: none; }
-  .v-drawer-head { padding: 20px 20px 16px; }
-  .v-drawer-body { padding: 20px; flex: 1; }
-  .v-drawer-foot { padding: 14px 20px; }
-  .v-drawer-foot .v-btn { flex: none; }
-  @keyframes v-left { from { transform: translateX(24px); opacity: 0; } }
+.v-scrim.leaving { animation: v-fade-out var(--panel-out) ease-in forwards; }
+@keyframes v-fade-out { to { opacity: 0; } }
+/* Task 0111 (SPEC §1, §10): from iPad landscape up, the panel lies on top of the list from the right; the list is not
+   squeezed and stays visible beside it. On iPad portrait and phones it is a sheet from the bottom. */
+@media (min-width: 900px) {
+  .v-drawer:not(.sheet) { left: auto; top: var(--top); width: min(480px, 92vw); max-height: none; border-radius: 0; border-left: 1px solid var(--line); animation-name: v-left; }
+  .v-drawer.wide:not(.sheet) { width: min(720px, 92vw); }
+  .v-drawer.leaving:not(.sheet) { animation-name: v-right; }
+  .v-scrim.v-panel-scrim { top: var(--top); background: rgb(15 17 19 / 0.12); }
+  .v-drawer:not(.sheet) .v-drawer-head::before { display: none; }
+  .v-drawer:not(.sheet) .v-drawer-head { padding: 20px 24px 16px; }
+  .v-drawer:not(.sheet) .v-drawer-body { padding: 20px 24px; flex: 1; }
+  .v-drawer:not(.sheet) .v-drawer-foot { padding: 14px 24px; }
+  .v-drawer:not(.sheet) .v-drawer-foot .v-btn { flex: none; }
+  @keyframes v-left { from { transform: translateX(32px); opacity: 0; } }
+  @keyframes v-right { to { transform: translateX(32px); opacity: 0; } }
 }
 .v-dialog { position: fixed; z-index: 71; left: 12px; right: 12px; bottom: 12px; max-height: 88dvh; overflow-y: auto; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow-2); border: 1px solid var(--line); animation: v-up 200ms cubic-bezier(.2,.8,.2,1); }
 .v-dialog .v-drawer-head::before { display: none; }
 @media (min-width: 640px) { .v-dialog { left: 50%; right: auto; top: 50%; bottom: auto; width: min(520px, 92vw); transform: translate(-50%, -50%); animation: v-fade 160ms ease-out; } }
 .v-dialog-scrim { z-index: 70; }
 
+/* Task 0111 (SPEC §3): messages after an action, bottom-left, ink background, one at a time. */
 .v-toasts { position: fixed; z-index: 90; left: 12px; right: 12px; bottom: calc(var(--bottom) + 12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-@media (min-width: 768px) { .v-toasts { left: auto; right: 20px; bottom: 20px; width: 380px; } }
-.v-toast { pointer-events: auto; display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--ink); color: var(--bg); box-shadow: var(--shadow-2); font-size: 14px; animation: v-up 200ms ease-out; }
+@media (min-width: 768px) { .v-toasts { right: auto; left: var(--gutter); bottom: var(--gutter); width: 420px; } }
+.v-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; padding: 12px 12px 12px 14px; border-radius: var(--radius); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-2); font-size: 14px; animation: v-up 200ms ease-out; }
 .v-toast svg { flex: none; margin-top: 2px; }
-.v-toast p { opacity: 0.75; font-size: 13px; margin-top: 1px; }
+.v-toast.bad svg:first-child { color: var(--kind-red); }
+:root[data-theme='dark'] .v-toast.bad svg:first-child { color: var(--bad-ink); }
+.v-toast p { opacity: 0.8; font-size: 13px; margin-top: 1px; }
 
 .v-menu { position: absolute; z-index: 80; top: calc(100% + 6px); right: 0; width: min(320px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-2); padding: 6px; }
 .v-menu-label { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 10px 10px 4px; }
@@ -833,13 +873,11 @@ small.bad { color: var(--danger); }
 .r7 .card-title { font-size: var(--fs-title); font-weight: 600; line-height: 1.3; }
 .access-page { align-items: flex-start; }
 .access-card { width: min(666px, 100%); }
-.card-error { border-color: var(--line); }
 /* Side panels beside the page on wide screens (canvas): the page content moves aside instead of being covered.
    The wide panel (Add or edit a sending system) lies over the page instead, as on the canvas, so the page behind
    keeps its layout (task 0020, item 3). */
 @media (min-width: 1024px) {
   .r7 .v-drawer.wide { width: min(640px, 92vw); box-shadow: var(--shadow-2); }
-  html.r7-side-open .v-main .v-body { margin-right: 440px; }
 }
 /* One line per field in Add or edit a sending system: the column heads name the boxes. */
 @media (min-width: 640px) {
@@ -1117,3 +1155,94 @@ button.ws-doc.locked { cursor: pointer; text-align: left; font: inherit; color: 
 .ntf-add { padding: 12px 16px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .ntf-lists { padding: 12px 16px; }
 .ntf-foot { margin: 0; padding: 4px 16px 12px; font-size: 13px; }
+
+/* ---------- Motion (task 0111, SPEC §2) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing moves: transitions keep opacity only, entrances fade instead of sliding, a press does not shrink. */
+  .r7 *, .r7 *::before, .r7 *::after { transition-property: opacity !important; animation-name: v-fade !important; }
+  .r7 .v-btn:active, .r7 .tb-tab:active, .r7 .tb-command:active { transform: none !important; }
+  .r7 .v-skel { animation: none !important; }
+}
+
+/* ---------- Shared pieces (task 0111, SPEC §3, boards) ---------- */
+.v-mark { flex: none; }
+.v-loading { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: var(--page-pad-y) var(--gutter); color: var(--ink); font-size: var(--fs-body); }
+.v-loading > span { color: var(--muted); }
+.v-mark-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: v-draw 700ms var(--ease-out) forwards; }
+.v-mark-draw path + path { animation-delay: 250ms; }
+.v-mark-draw rect { transform-origin: 10px 36px; transform: scaleX(0); animation: v-seal 360ms var(--ease-out) 650ms forwards; }
+@keyframes v-draw { to { stroke-dashoffset: 0; } }
+@keyframes v-seal { to { transform: scaleX(1); } }
+@keyframes v-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .r7 .v-mark-draw path { stroke-dashoffset: 0; animation: none !important; }
+  .r7 .v-mark-draw rect { transform: none; animation: none !important; }
+  .r7 .v-mark-draw { animation: v-pulse 1.6s ease-in-out infinite !important; }
+}
+
+.v-skel-rows { display: flex; flex-direction: column; }
+.v-skel-row { display: grid; gap: 16px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
+.v-skel-row:first-child { border-top: 0; }
+.v-skel { background: var(--surface-2); animation: none; }
+:root[data-theme='dark'] .v-skel { background: var(--line); }
+
+.v-empty-card .v-empty { padding: 32px 24px; align-items: flex-start; text-align: left; }
+.v-error-card .card-title { font-size: var(--fs-card); }
+.v-support { font-size: var(--fs-small); }
+.v-support summary { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; list-style: none; min-height: 32px; }
+.v-support summary::-webkit-details-marker { display: none; }
+.v-support[open] .v-tech-chev { transform: rotate(90deg); }
+.v-support-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px 0 2px 20px; }
+
+.v-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.v-tile { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 44px; padding: 14px 16px 12px; border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1); color: var(--ink); font: inherit; text-align: left; overflow: hidden; transition: transform var(--press) var(--ease-out), box-shadow 160ms; }
+button.v-tile { cursor: pointer; }
+button.v-tile:active { transform: scale(.97); }
+.v-tile::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--kind-grey); }
+.v-tile.k-blue::after { background: var(--kind-blue); }
+.v-tile.k-green::after { background: var(--kind-green); }
+.v-tile.k-red::after { background: var(--kind-red); }
+.v-tile.k-orange::after { background: var(--kind-orange); }
+.v-tile b { font-size: 26px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.v-tile span { color: var(--muted); font-size: var(--fs-small); }
+.v-tile small { color: var(--muted); font-size: var(--fs-meta); }
+.v-tile[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink), var(--shadow-1); }
+.v-tile[aria-pressed='true'] span { color: var(--ink); }
+:root[data-theme='dark'] .v-tile { border: 1px solid var(--line); }
+
+.v-fold { display: flex; flex-direction: column; }
+.v-fold-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-card); font-weight: 600; text-align: left; cursor: pointer; }
+.v-fold-chev { color: var(--muted); transition: transform 160ms var(--ease-out); transform: rotate(-90deg); }
+.v-fold.open .v-fold-chev { transform: none; }
+.v-fold-count { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); }
+.v-fold-count.needs { background: var(--needs); color: var(--needs-ink); }
+.v-fold-body { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+
+.v-fb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.v-fb { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid var(--control); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); white-space: nowrap; }
+.v-fb-main { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.v-fb-main i { font-style: normal; color: var(--muted); }
+.v-fb.on { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.v-fb.on .v-fb-main { padding-right: 4px; }
+.v-fb-clear { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 2px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+@media (pointer: coarse) { .v-fb, .v-fb-main { min-height: 44px; } .v-fb-clear { width: 40px; height: 40px; } }
+@media (hover: hover) and (pointer: fine) {
+  .v-fb:not(.on):hover { border-color: var(--field); }
+  button.v-tile:hover { box-shadow: var(--shadow-1-hover); }
+  .v-fold-head:hover .v-fold-title { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+.v-group-tabs { display: flex; gap: 4px; padding: 14px var(--gutter) 0; overflow-x: auto; scrollbar-width: none; }
+.v-group-tabs::-webkit-scrollbar { display: none; }
+.v-group-tab { min-height: 40px; padding: 0 14px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.v-group-tab[aria-selected='true'] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
+@media (pointer: coarse) { .v-group-tab { min-height: 44px; } }
+
+/* Task 0111 (SPEC §3, board SharedScreens): the centred card of the signed-out, sign-in, entity and first-start screens. */
+.v-center { min-height: calc(100dvh - var(--top)); display: flex; align-items: flex-start; justify-content: center; padding: 12vh var(--gutter) var(--gutter); }
+.r7 > .v-center { min-height: 100dvh; }
+.v-center-card { width: min(480px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+.v-center-card .v-mark { color: var(--ink); }
+.v-center-title { font-size: 24px; font-weight: 600; line-height: 1.25; }
+.v-center-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.v-center-card .v-btn { min-height: 44px; }

@@ -149,8 +149,9 @@ function useStoreValue() {
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
     toastSeq += 1
     const id = toastSeq
-    setToasts((list) => [...list.slice(-2), { ...t, id }])
-    window.setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), 4800)
+    // Task 0111 (SPEC §3): one message at a time, gone after 6 s; an error stays until it is closed.
+    setToasts([{ ...t, id }])
+    if (t.tone !== 'bad') window.setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), 6000)
   }, [])
 
   const caps = useMemo<Capability[]>(() => liveSession ? liveSession.capabilities.filter((c): c is Capability => (KNOWN_CAPABILITIES as readonly string[]).includes(c)) : [], [liveSession])

@@ -4,6 +4,8 @@ import {
 } from '../auth'
 import { PRODUCT_NAME } from './brand'
 import { signInProblemWords } from './signInWords'
+import { Loading } from './Mark'
+import { CenterCard } from './ui'
 
 /**
  * Task 0065: nothing of the app starts before the person is signed in. Local test sign-in (development builds) passes
@@ -48,17 +50,16 @@ export function SignInGate({ children }: { children: (epoch: number) => ReactNod
     startSignIn().catch((e) => { setEnded(null); setPhase({ at: 'out', code: e instanceof SignInProblem ? e.code : 'NETWORK' }) })
   }
 
-  if (phase.at === 'working') return <div className="r7"><div className="v-body" role="status">Connecting to {PRODUCT_NAME}…</div></div>
+  if (phase.at === 'working') return <div className="r7"><Loading /></div>
   if (phase.at === 'out') {
     const words = phase.code ? signInProblemWords(phase.code) : null
-    return <div className="r7"><div className="v-body access-page">
-      <div className="v-panel access-card"><div className="v-panel-body stack">
-        <h1 className="card-title">{words ? words.title : `You are signed out of ${PRODUCT_NAME}`}</h1>
-        {words ? <p className="muted" role="alert">{words.text}{phase.code && phase.code !== 'NETWORK' ? ` (${phase.code})` : ''}</p>
-          : <p className="muted">Your company sign-in may still be open on this computer. Close the browser if others use it.</p>}
-        <div className="row wrap" style={{ gap: 10 }}><button type="button" className="v-btn primary" onClick={again}>Sign in to {PRODUCT_NAME}</button></div>
-      </div></div>
-    </div></div>
+    // Task 0111: the centred card of board SharedScreens, today's sentences.
+    return <div className="r7"><CenterCard mark label={words ? words.title : 'Signed out'}>
+      <h1 className="v-center-title">{words ? words.title : `You are signed out of ${PRODUCT_NAME}`}</h1>
+      {words ? <p className="muted" role="alert">{words.text}{phase.code && phase.code !== 'NETWORK' ? ` (${phase.code})` : ''}</p>
+        : <p className="muted">Your company sign-in may still be open on this computer. Close the browser if others use it.</p>}
+      <div className="row wrap" style={{ gap: 10 }}><button type="button" className="v-btn primary" onClick={again}>Sign in to {PRODUCT_NAME}</button></div>
+    </CenterCard></div>
   }
   return <>
     {children(epoch)}

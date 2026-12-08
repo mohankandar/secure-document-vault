@@ -8,6 +8,7 @@
     - client sdv-web: public, standard flow only, PKCE S256, redirect http://localhost:5183/, web origin
       http://localhost:5183, the sdv-api audience and the group names in the access token;
     - one test person per Vero role (two Business Admins: some decisions need a second one), in the groups of dev\setup\role-mapping-SDV.csv, and one in no group.
+    - the realm's sign-in page theme: vero (dev/keycloak/themes/vero, task 0111), only when this Keycloak has it.
   The generated passwords go only to -OutFile (this Windows user only; on macOS chmod 600). Default: dev-test-users.properties
   beside the repository. They are development accounts for demo data.
   No other client, person or realm setting is changed; a missing group is added. Run again, it says "nothing changed".
@@ -37,6 +38,7 @@ $ClientId = 'sdv-web'
 $Audience = 'sdv-api'
 $RedirectUri = 'http://localhost:5183/'
 $WebOrigin = 'http://localhost:5183'
+$LoginTheme = 'vero'
 $People = @(
     @{ Key = 'BUSINESS_USER'; Name = 'vero-test-business-user'; Group = 'BusinessUsers'; Last = 'Business User' }
     @{ Key = 'DOCUMENT_STEWARD'; Name = 'vero-test-document-steward'; Group = 'DocumentStewards'; Last = 'Document Steward' }
@@ -166,6 +168,15 @@ try {
     elseif ((Value $groupMappers[0].config 'full.path') -ne 'false' -or (Value $groupMappers[0].config 'access.token.claim') -ne 'true') {
         Put $groupMappers[0].config 'full.path' 'false'; Put $groupMappers[0].config 'access.token.claim' 'true'
         Api 'PUT' "/clients/$($client.id)/protocol-mappers/models/$($groupMappers[0].id)" $groupMappers[0] | Out-Null; Changed "client ${ClientId}: group names without a path"
+    }
+
+    # ---- The sign-in page (task 0111): Vero's look, only when this Keycloak has the theme ----
+    $themes = Value (Send 'GET' '/admin/serverinfo' '' '' @(200)).themes 'login'
+    if (-not @($themes | Where-Object { $_ -and $_.name -ceq $LoginTheme })) {
+        $problems += "The sign-in page theme '$LoginTheme' is not in this Keycloak (a container made before task 0111). The page keeps Keycloak's look; see docs/development/MAC-SETUP.md."
+    } elseif ((Value (Api 'GET' '') 'loginTheme') -cne $LoginTheme) {
+        Api 'PUT' '' @{ loginTheme = $LoginTheme } | Out-Null
+        Changed "realm: sign-in page theme $LoginTheme"
     }
 
     # ---- The test people ----

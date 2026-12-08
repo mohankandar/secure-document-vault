@@ -3,7 +3,8 @@ import { Building2, FileSearch, House, Layers, Search, ServerCog, ShieldAlert, S
 import { AREA_TABS, StoreProvider, useStore } from './store'
 import { type AreaId, type RoleId } from './model'
 import { opSummary } from './liveApi'
-import { Toasts } from './ui'
+import { ErrorCard, Toasts } from './ui'
+import { Loading, Mark } from './Mark'
 import { IntakeNotices, RequestNotices } from './Notices'
 import { getLocalTestPersona, localRoleSwitchEnabled, setLocalTestPersona, type LocalPersona, type SessionInfo } from '../api'
 import { endOidcSession, isLocalSecurityMode } from '../auth'
@@ -25,9 +26,10 @@ const AREA_META: Record<AreaId, { label: string; tab: string; short: string; Ico
   home: { label: 'Home', tab: 'Home', short: 'Home', Icon: House },
   workspace: { label: 'Records workspace', tab: 'Records', short: 'Records', Icon: FileSearch },
   quarantine: { label: 'Quarantine', tab: 'Quarantine', short: 'Quarantine', Icon: ShieldAlert },
-  governance: { label: 'Business administration', tab: 'Business administration', short: 'Governance', Icon: ShieldCheck },
+  // Task 0111 (SPEC §3): the area tabs read Records, For you, Quarantine, Admin, IT, Operations.
+  governance: { label: 'Business administration', tab: 'Admin', short: 'Admin', Icon: ShieldCheck },
   tenant: { label: 'IT', tab: 'IT', short: 'IT', Icon: Building2 },
-  operations: { label: 'Platform operations', tab: 'Platform operations', short: 'Operations', Icon: ServerCog },
+  operations: { label: 'Platform operations', tab: 'Operations', short: 'Operations', Icon: ServerCog },
   system: { label: 'Design system', tab: 'Design system', short: 'System', Icon: Layers },
 }
 
@@ -182,7 +184,7 @@ function ShellInner() {
     return () => window.removeEventListener('keydown', k)
   }, [])
 
-  const tabs: TopBarTab[] = areas.map((a) => ({ id: a, label: AREA_META[a].tab, count: a === 'operations' && incidentCount ? incidentCount : undefined }))
+  const tabs: TopBarTab[] = areas.map((a) => ({ id: a, label: AREA_META[a].tab, count: a === 'operations' && incidentCount ? incidentCount : undefined, countTone: a === 'operations' ? 'bad' : undefined }))
   // In LOCAL mode the test persona names the person; without a stored choice the session is the role's own persona.
   const localPersona: LocalPersona | null = localMode ? (getLocalTestPersona() ?? role.id) : null
   const person = accountPerson(liveSession, heldRoles.map((r) => r.id), localPersona)
@@ -193,6 +195,7 @@ function ShellInner() {
       <div className="v-app">
         <TopBar
           productName={PRODUCT_NAME}
+          mark={<Mark size={26} />}
           tabs={tabs}
           currentTabId={route.area}
           onSelectTab={(id) => navigate(id as AreaId)}
@@ -230,7 +233,7 @@ function ShellInner() {
         <main className="v-main" id="main">
           {/* Records stays mounted (hidden) to keep its state, but only for roles that may search: other roles must not call it. */}
           {liveSession?.capabilities.includes('SEARCH_RECORDS') && <div style={{ display: route.area === 'workspace' && !sessionLoading && !sessionError && allowed ? 'contents' : 'none' }}><Workspace /></div>}
-          {choosing && sessionEntities ? <EntityChooser entities={sessionEntities} /> : sessionLoading ? <div className="v-body">Connecting to {PRODUCT_NAME}…</div> : sessionError ? <div className="v-body" role="alert"><strong>Your session didn&apos;t start.</strong> <span className="muted">{sessionError}</span></div> : route.area === 'workspace' && allowed ? null : !allowed ? <AccessBoundary /> :
+          {choosing && sessionEntities ? <EntityChooser entities={sessionEntities} /> : sessionLoading ? <Loading /> : sessionError ? <SessionError detail={sessionError} /> : route.area === 'workspace' && allowed ? null : !allowed ? <AccessBoundary /> :
             route.area === 'home' ? <Home /> :
             route.area === 'system' ? <DesignSystem /> :
             route.area === 'governance' ? <Governance /> :
@@ -244,6 +247,15 @@ function ShellInner() {
       <Toasts />
       <RequestNotices />
       <IntakeNotices />
+    </div>
+  )
+}
+
+/** Task 0111 (SPEC §3): the session did not start: an error card with Try again and the details for support. */
+function SessionError({ detail }: { detail: string }) {
+  return (
+    <div className="v-body access-page">
+      <ErrorCard title="Your session didn't start." sentence="Try again; if it repeats, give IT the details below." detail={detail} onRetry={() => window.location.reload()} />
     </div>
   )
 }

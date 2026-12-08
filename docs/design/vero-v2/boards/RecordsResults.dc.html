@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Records — results, filters and record panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1)}.btn:active{transform:scale(.97)}.row{transition:background-color 150ms ease}@media (hover:hover) and (pointer:fine){.row:hover{background:#f7f8f9}}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #15171a;outline-offset:2px}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px}.f input,.f select{font:inherit;min-height:40px;border:1px solid #828993;border-radius:6px;padding:0 10px;background:#ffffff}.hint{font-size:12px;color:#626872;margin-left:6px}
+.pill{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:13px;cursor:pointer}</style>
+</helmet>
+<div style="min-height:1000px;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;font-size:15px">
+  <header style="background:#ffffff;border-bottom:1px solid #e1e3e6;display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:0 24px;min-height:60px">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="5" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="9" fill="#f4d03f"></rect></svg><span style="font-weight:600;font-size:18px">Vero</span></div>
+    <nav aria-label="Main" style="display:flex;gap:4px">
+      <a href="ForYou.dc.html" style="display:flex;align-items:center;gap:8px;padding:0 14px;min-height:44px;border-radius:6px;color:#15171a;text-decoration:none">For you <span style="background:#f4d03f;color:#2a2200;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600">2</span></a>
+      <a href="RecordsStart.dc.html" aria-current="page" style="display:flex;align-items:center;padding:0 14px;min-height:44px;border-radius:6px;background:#eceef0;color:#15171a;text-decoration:none;font-weight:600">Records</a>
+      <a href="Quarantine.dc.html" style="display:flex;align-items:center;padding:0 14px;min-height:44px;border-radius:6px;color:#15171a;text-decoration:none">Quarantine</a>
+    </nav>
+    <button class="btn" style="margin-left:auto;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border:1px solid #e1e3e6;border-radius:6px;background:#ffffff;font:inherit;text-align:left"><span style="width:32px;height:32px;border-radius:999px;background:#15171a;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">SL</span><span style="display:flex;flex-direction:column"><b style="font-size:14px">Sam Lee</b><span style="font-size:12px;color:#626872">Document steward · Acme Lending</span></span></button>
+  </header>
+
+  <div style="position:relative;min-height:1000px">
+    <main style="min-width:0;padding:28px 24px;display:flex;flex-direction:column;gap:14px;position:relative">
+      <div><h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.01em">Records</h1><p style="margin:6px 0 0;color:#626872;font-size:16px">3 records for “turner” · newest first</p></div>
+      <section aria-label="Record search" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#ffffff;border:1px solid #828993;border-radius:6px;padding:6px 6px 6px 14px">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#15171a" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <span style="display:flex;align-items:center;gap:4px;border:1px solid #c9cdd2;border-radius:999px;padding:2px 4px 2px 10px;font-size:14px;background:#f7f8f9"><b>Anywhere</b> turner<button aria-label="Remove filter: Anywhere turner" style="border:0;background:none;min-width:28px;min-height:28px;cursor:pointer">×</button></span>
+        <span style="display:flex;align-items:center;gap:4px;border:1px solid #c9cdd2;border-radius:999px;padding:2px 4px 2px 10px;font-size:14px;background:#f7f8f9"><b>Received</b> last 30 days<button aria-label="Remove filter: Received last 30 days" style="border:0;background:none;min-width:28px;min-height:28px;cursor:pointer">×</button></span>
+        <span style="display:flex;align-items:center;gap:4px;border:1px solid #c9cdd2;border-radius:999px;padding:2px 10px;font-size:14px;color:#626872"><b style="color:#15171a">Source</b> Loan Origination System</span>
+        <input type="search" aria-label="Search records" style="flex:1 1 160px;border:0;outline:0;font:inherit;min-height:40px;background:transparent">
+        <button class="btn" onClick="{{toggleFilters}}" aria-expanded="{{filtersOpenStr}}" style="min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:14px;cursor:pointer">Filters · 3</button>
+        <button class="btn" style="min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:14px">Clear</button>
+      </section>
+
+      <sc-if value="{{filtersOpen}}" hint-placeholder-val="{{ false }}">
+        <div role="dialog" aria-labelledby="ft" style="background:#ffffff;border-radius:6px;border:1px solid #e1e3e6;box-shadow:0 24px 64px rgb(10 11 13/.22),0 2px 6px rgb(10 11 13/.08);padding:20px;display:flex;flex-direction:column;gap:16px">
+          <header style="display:flex;align-items:baseline;gap:12px"><h3 id="ft" style="margin:0;font-size:18px">Filters</h3><span style="font-size:13px;color:#626872">Each field shows how it matches</span><button aria-label="Close filters" onClick="{{toggleFilters}}" style="margin-left:auto;min-width:40px;min-height:40px;border:0;background:none;font-size:20px;cursor:pointer">×</button></header>
+          <label class="f" style="max-width:320px">Source<select><option>Loan Origination System</option><option>Redaction Service</option></select></label>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px">
+            <label class="f"><span>Contract number<span class="hint">Starts with</span></span><input placeholder="e.g. 3000000000" inputmode="numeric"></label>
+            <label class="f"><span>Co-borrower<span class="hint">Contains</span></span><input placeholder="Part of a name"></label>
+            <label class="f"><span>Customer ID<span class="hint">Exact · sensitive</span></span><input placeholder="The whole value"></label>
+            <label class="f"><span>Loan type<span class="hint">Exact</span></span><input placeholder="e.g. Mortgage"></label>
+            <label class="f"><span>Signed on<span class="hint">Exact</span></span><input type="date"></label>
+            <label class="f"><span>Branch<span class="hint">Starts with</span></span><input placeholder="e.g. Harbour"></label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+            <fieldset style="border:1px solid #e1e3e6;border-radius:6px;padding:12px;margin:0;display:flex;flex-direction:column;gap:10px"><legend style="padding:0 6px;font-size:14px;font-weight:600">Received <span style="font-weight:400;color:#626872;font-size:12px">When the submission arrived</span></legend>
+              <div role="group" aria-label="Received quick ranges" style="display:flex;gap:6px;flex-wrap:wrap"><button class="pill">Today</button><button class="pill">Last 7 days</button><button class="pill" aria-pressed="true" style="background:#15171a;color:#ffffff;border-color:#15171a">Last 30 days</button><button class="pill">This month</button></div>
+              <div style="display:flex;gap:10px"><label class="f" style="flex:1">From<input type="date"></label><label class="f" style="flex:1">To<input type="date"></label></div></fieldset>
+            <fieldset style="border:1px solid #e1e3e6;border-radius:6px;padding:12px;margin:0;display:flex;flex-direction:column;gap:10px"><legend style="padding:0 6px;font-size:14px;font-weight:600">Last updated <span style="font-weight:400;color:#626872;font-size:12px">Latest activity on the submission</span></legend>
+              <div role="group" aria-label="Last updated quick ranges" style="display:flex;gap:6px;flex-wrap:wrap"><button class="pill">Today</button><button class="pill">Last 7 days</button><button class="pill">Last 30 days</button><button class="pill">This month</button></div>
+              <div style="display:flex;gap:10px"><label class="f" style="flex:1">From<input type="date"></label><label class="f" style="flex:1">To<input type="date"></label></div></fieldset>
+          </div>
+          <label style="display:flex;gap:10px;align-items:center;font-size:14px;min-height:36px"><input type="checkbox"> Only records with missing documents</label>
+          <footer style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #e1e3e6;padding-top:14px"><span style="font-size:13px;color:#626872;margin-right:auto">Up to 25 records per page. You only see records your role allows.</span><button class="btn" style="min-height:44px;padding:0 16px;border-radius:6px;border:1px solid #828993;background:#ffffff;font:inherit">Clear</button><button class="btn" style="min-height:44px;padding:0 18px;border-radius:6px;border:0;background:#15171a;color:#ffffff;font:inherit;font-weight:600">Show results</button></footer>
+        </div>
+      </sc-if>
+
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:18px">3 records <span style="font-weight:400;color:#626872;font-size:15px">· “turner” in any searchable field · Loan Origination System</span></h2><span style="font-size:13px;color:#626872">Best match first</span></div>
+      <section aria-label="Search results" style="background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);overflow-x:auto">
+        <table role="grid" aria-label="Records" style="width:100%;border-collapse:collapse;min-width:680px">
+          <thead><tr style="text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#626872"><th style="padding:10px 16px">Contract number</th><th style="padding:10px 8px">Co-borrower</th><th style="padding:10px 8px">Loan type</th><th style="padding:10px 8px">Documents</th><th style="padding:10px 16px">Updated</th></tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+              <tr class="row" tabindex="0" aria-selected="{{r.sel}}" onClick="{{r.pick}}" style="{{r.style}}">
+                <td style="padding:12px 16px;font-family:'IBM Plex Mono',monospace;font-weight:500;white-space:nowrap">{{r.num}}<sc-if value="{{r.lock}}" hint-placeholder-val="{{ false }}"><span style="margin-left:6px" role="img" aria-label="Holds Highly Confidential documents you can’t open"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15171a" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span></sc-if><sc-if value="{{r.clock}}" hint-placeholder-val="{{ false }}"><span style="margin-left:6px" role="img" aria-label="A document is temporarily unavailable"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span></sc-if></td>
+                <td style="padding:12px 8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>{{r.name}}</span><sc-if value="{{r.missing}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;border-radius:999px;padding:2px 8px;background:#fbf3cc;color:#5a4700">{{r.missingText}}</span></sc-if></div><sc-if value="{{r.matched}}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:#626872;margin-top:2px">Matched <b>Guarantor</b>: Ana <mark style="background:#fbefb6;color:inherit">Turner</mark></div></sc-if></td>
+                <td style="padding:12px 8px">{{r.type}}</td><td style="padding:12px 8px">{{r.docs}}</td><td style="padding:12px 16px;color:#626872">{{r.when}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#626872"><span>Showing 3 of 3</span><span style="display:flex;gap:6px"><button class="btn" disabled style="min-height:36px;padding:0 12px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;color:#828993">Previous</button><button class="btn" disabled style="min-height:36px;padding:0 12px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;color:#828993">Next</button></span></div>
+    </main>
+
+    <aside aria-label="Record inspector" style="position:absolute;top:0;right:0;bottom:0;width:520px;overflow:auto;background:#ffffff;border-left:1px solid #e1e3e6;box-shadow:-24px 0 48px rgb(10 11 13/.10);padding:20px 24px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box">
+      <header style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#626872">Record</div><h2 style="margin:2px 0 0;font-size:26px;font-family:'IBM Plex Mono',monospace;font-weight:500">300000000006</h2><div style="color:#626872;font-size:15px;margin-top:2px">Sam Turner · Auto loan</div></div><button aria-label="Close record" style="min-width:40px;min-height:40px;border:0;background:none;font-size:20px;cursor:pointer">×</button></header>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <div style="border:1px solid #e1e3e6;border-radius:6px;padding:10px 12px"><div style="font-size:12px;color:#626872">Contract number</div><div style="font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:16px">300000000006</div></div>
+        <div style="border:1px solid #e1e3e6;border-radius:6px;padding:10px 12px"><div style="font-size:12px;color:#626872">Customer ID <span title="Sensitive field" aria-label="Sensitive field">◆</span></div><div style="font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:16px">C-48820</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e1e3e6;border-radius:6px;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#15171a" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="1"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>Record level <b>Confidential</b> · set by Loan Origination System</span><button class="btn" style="margin-left:auto;min-height:36px;padding:0 12px;border-radius:6px;border:1px solid #828993;background:#ffffff;font:inherit;font-size:14px">Level</button></div>
+      <div style="display:flex;gap:10px;padding:12px;border-radius:6px;background:#fbf3cc;font-size:14px"><span style="width:4px;border-radius:2px;background:#e0b400" aria-hidden="true"></span><div><b>3 of 4 documents received</b><br>Still expected: Proof of income. The ones below are ready to open.</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <h3 style="margin:0;font-size:15px">Documents · 4</h3>
+        <sc-for list="{{docs}}" as="d" hint-placeholder-count="4">
+          <button class="row" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px;border:0;border-radius:6px;background:#ffffff;font:inherit;text-align:left;cursor:pointer;color:#15171a">
+            <span style="{{d.icon}}" aria-hidden="true"><sc-if value="{{d.lock}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15171a" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></sc-if><sc-if value="{{d.clock}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></sc-if></span>
+            <span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">{{d.name}}</b><span style="font-size:13px;color:#626872">{{d.sub}}</span></span>
+            <sc-if value="{{d.badge}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;border:1px solid #c9cdd2;border-radius:999px;padding:2px 8px">{{d.badgeText}}</span></sc-if>
+          </button>
+        </sc-for>
+        <button class="btn" style="align-self:flex-start;min-height:40px;padding:0 12px;border-radius:6px;border:1px solid #828993;background:#ffffff;font:inherit;font-size:14px">Quarantine a document</button>
+      </div>
+      <div><h3 style="margin:0 0 8px;font-size:15px">Details</h3>
+        <dl style="margin:0;display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:14px"><dt style="color:#626872">Loan type</dt><dd style="margin:0">Auto</dd><dt style="color:#626872">Guarantor</dt><dd style="margin:0">Ana <mark style="background:#fbefb6;color:inherit">Turner</mark></dd><dt style="color:#626872">Signed on</dt><dd style="margin:0">14 Nov 2026</dd><dt style="color:#626872">Branch</dt><dd style="margin:0">Harbour North</dd></dl></div>
+      <button class="btn" style="min-height:48px;border-radius:6px;border:0;background:#15171a;color:#ffffff;font:inherit;font-weight:600;cursor:pointer">Open documents →</button>
+      <div style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0;font-size:15px">Recent activity</h3>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px;min-height:32px"><input type="checkbox"> Include document view activity</label>
+        <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14px">
+          <li style="display:flex;gap:10px"><span style="width:8px;height:8px;border-radius:999px;background:#1d7a4e;margin-top:6px;flex:none"></span><div><b style="font-weight:500">Tag added: signed</b><div style="font-size:13px;color:#626872">Sam Lee · Loan agreement · 2 h ago</div></div></li>
+          <li style="display:flex;gap:10px"><span style="width:8px;height:8px;border-radius:999px;background:#1d7a4e;margin-top:6px;flex:none"></span><div><b style="font-weight:500">Stored</b><div style="font-size:13px;color:#626872">Loan Origination System · Payslip · yesterday</div></div></li>
+          <li style="display:flex;gap:10px"><span style="width:8px;height:8px;border-radius:999px;background:#c43d30;margin-top:6px;flex:none"></span><div><b style="font-weight:500">Download refused</b><div style="font-size:13px;color:#626872">Maya Reyes · Loan agreement · yesterday</div></div></li>
+        </ol>
+        <button class="btn" style="align-self:flex-start;min-height:36px;border:0;background:none;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer">Show more</button>
+      </div>
+      <p style="margin:0;font-size:12px;color:#626872">Layout (review #1, #2): the record panel opens on top of the list from the right, like LexaVault's case panel; × closes it and the full-width list is back. The search box sits exactly where it was on Records start. Covers: chips in the bar (Anywhere, fields with is/starts with/contains, Missing documents, Received, Updated, fixed Source), Filters · N, Clear, box message; Filters panel (Source, every searchable field with match hint and input type, Received and Last updated: Today / Last 7 / Last 30 / This month + From/To, Missing documents, "Enter at least one filter", Clear, Show results); count line, sort note, table (number + lock/unavailable marks, title + "N of M received", "Matched field", extra column, Documents, Updated; ↑↓ Home End Enter), pager; empty states (nothing to search, Search by…, No matching records + Open Filters), error card + Try again; record panel (identifiers + sensitive mark, level box + Level, missing callout, documents: pages · received · redacted · Quarantined; unavailable; Restricted + level; Quarantine a document; Details; Open documents; Recent activity + include views + Show more; "Viewing isn't assigned"); panel as drawer on iPad.</p>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { filters: false, sel: 0 }; }
+  renderVals() {
+    const data = [
+      { num: '300000000006', name: 'Sam Turner', type: 'Auto', docs: 3, when: 'Yesterday', missing: true, missingText: '3 of 4 received', matched: false, lock: false, clock: false },
+      { num: '300000000052', name: 'Rhea Okafor', type: 'Mortgage', docs: 5, when: '2 Dec', missing: false, missingText: '', matched: true, lock: true, clock: false },
+      { num: '300000000077', name: 'Turner Holdings LLC', type: 'Business', docs: 2, when: '28 Nov', missing: false, missingText: '', matched: false, lock: false, clock: true }
+    ];
+    const rows = data.map((r, i) => ({ ...r, sel: i === this.state.sel ? 'true' : 'false', pick: () => this.setState({ sel: i }),
+      style: `border-top:1px solid #e1e3e6;cursor:pointer;background:${i === this.state.sel ? '#f2f3f4' : '#ffffff'}` }));
+    const ic = (bg, fg) => `width:32px;height:40px;border-radius:3px;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;background:${bg};color:${fg};border:1px solid #e1e3e6`;
+    const docs = [
+      { name: 'Loan agreement', sub: '12 pages · received 3 Dec · redacted', lock: false, clock: false, icon: ic('#fdfdfc', '#15171a'), badge: false, badgeText: '' },
+      { name: 'Payslip — Oct', sub: '2 pages · received 3 Dec', lock: false, clock: false, icon: ic('#fdfdfc', '#15171a'), badge: true, badgeText: 'Quarantined' },
+      { name: 'Temporarily unavailable', sub: 'It can’t be opened right now', lock: false, clock: true, icon: ic('#eceef0', '#626872'), badge: false, badgeText: '' },
+      { name: 'Restricted', sub: 'You can’t open this document', lock: true, clock: false, icon: ic('#eceef0', '#15171a'), badge: true, badgeText: 'Highly Confidential' }
+    ];
+    return { rows, docs, filtersOpen: this.state.filters, filtersOpenStr: this.state.filters ? 'true' : 'false', toggleFilters: () => this.setState({ filters: !this.state.filters }) };
+  }
+}
+</script>
+</body>
+</html>

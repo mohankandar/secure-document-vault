@@ -47,7 +47,7 @@ Vero runs for one or more entities (tenants), each under a licence.
 | [OPERATIONS-MAP.md](OPERATIONS-MAP.md) | Health, checks, problems, operations screen, usage reporting, version, error codes |
 | [SETUP-INSTALL-MAP.md](SETUP-INSTALL-MAP.md) | Setup, the schema gate and changesets, install and package scripts, backup and restore |
 | [LOCAL-DEV-MAP.md](LOCAL-DEV-MAP.md) | Local scripts: start, stop, owner test, seed, build, checks; macOS and Windows |
-| [SCREENS-MAP.md](SCREENS-MAP.md) | Every screen: who sees it, what it shows, what it calls, empty/error/loading states |
+| [SCREENS-MAP.md](SCREENS-MAP.md) | Every screen: who sees it, what it shows, what it calls, empty/error/loading states. The approved v2 design they move to: [`docs/design/vero-v2/SPEC.md`](../design/vero-v2/SPEC.md) and its `boards/` (tasks 0111–0117) |
 | [API-MAP.md](API-MAP.md) | Every HTTP endpoint: method, path, roles, service, audit event |
 | [DATA-MAP.md](DATA-MAP.md) | Every table from changesets 001 to 055 |
 

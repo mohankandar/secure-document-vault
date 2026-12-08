@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quarantine — stewards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1)}.btn:active{transform:scale(.97)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #15171a;outline-offset:2px}
+.b{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:14px;color:#15171a;cursor:pointer;white-space:nowrap}.bp{background:#15171a;color:#ffffff;border-color:#15171a}
+.card{background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06)}
+.t{width:100%;border-collapse:collapse;font-size:14px}.t th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#626872;padding:10px 12px}.t td{padding:12px;border-top:1px solid #e1e3e6}
+.chip{font-size:12px;border-radius:999px;padding:2px 8px;white-space:nowrap}.cw{background:#fbf3cc;color:#5a4700}.co{border:1px solid #c9cdd2;color:#3d4249}.cr{background:#f8e5e3;color:#8f2a20}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px}.f input,.f select,.f textarea{font:inherit;min-height:40px;border:1px solid #828993;border-radius:6px;padding:0 10px;background:#ffffff}.mono{font-family:'IBM Plex Mono',monospace}.tile{flex:1 1 0;min-width:0;text-align:left;background:#ffffff;border:0;border-radius:6px;padding:14px 16px 12px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);font:inherit;color:#15171a;cursor:pointer;display:flex;flex-direction:column;gap:2px}.tile b{font-size:26px;font-weight:600}.grp{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border:0;background:#ffffff;font:inherit;color:#15171a;cursor:pointer;text-align:left}.qrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) 180px 12px;gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 16px 8px 22px;border:0;border-top:1px solid #e1e3e6;background:#ffffff;font:inherit;font-size:14px;color:#15171a;cursor:pointer;text-align:left}.m{color:#626872}</style>
+</helmet>
+<div style="min-height:1000px;position:relative;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;font-size:15px">
+  <header style="background:#ffffff;border-bottom:1px solid #e1e3e6;display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:0 24px;min-height:60px">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="5" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="9" fill="#f4d03f"></rect></svg><span style="font-weight:600;font-size:18px">Vero</span></div>
+    <nav aria-label="Main" style="display:flex;gap:4px"><a href="#" style="display:flex;align-items:center;gap:8px;padding:0 14px;min-height:44px;border-radius:6px;color:#15171a;text-decoration:none">For you</a><a href="RecordsStart.dc.html" style="display:flex;align-items:center;padding:0 14px;min-height:44px;border-radius:6px;color:#15171a;text-decoration:none">Records</a><a href="#" aria-current="page" style="display:flex;align-items:center;padding:0 14px;min-height:44px;border-radius:6px;background:#eceef0;color:#15171a;text-decoration:none;font-weight:600">Quarantine</a></nav>
+    <button class="btn" aria-label="Go to a record or page" style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:280px;min-height:40px;padding:0 10px 0 12px;border:1px solid #c9cdd2;border-radius:6px;background:#ffffff;font:inherit;font-size:14px;color:#626872;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Go to a record or page<kbd style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid #c9cdd2;border-radius:4px;padding:0 5px">⌘K</kbd></button><button class="btn" aria-label="Account: Dana Cole, Document steward" style="display:flex;align-items:center;gap:10px;border:1px solid #e1e3e6;border-radius:6px;padding:4px 10px;background:#ffffff;font:inherit;color:#15171a;cursor:pointer"><span style="width:32px;height:32px;border-radius:999px;background:#15171a;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">DC</span><span style="display:flex;flex-direction:column;align-items:flex-start"><b style="font-size:14px">Dana Cole</b><span style="font-size:12px;color:#626872">Document steward · Acme Lending</span></span><span aria-hidden="true" style="color:#626872">▾</span></button>
+  </header>
+  <main style="padding:24px;display:flex;flex-direction:column;gap:16px">
+
+    <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:28px">Quarantine</h1><p style="margin:4px 0 0;color:#626872;font-size:14px">Documents pulled from use while you review them. Everyone else sees them as temporarily unavailable.</p></div>
+        <sc-if value="{{byFilter}}" hint-placeholder-val="{{ false }}"><button class="b bp btn">+ New incident by filter</button></sc-if></div>
+      <div role="group" aria-label="Quarantine at a glance" style="display:flex;gap:12px">
+        <button class="tile btn" style="border-bottom:3px solid #c43d30"><span style="font-size:14px;color:#3d4249">Documents held now</span><b>214</b></button>
+        <button class="tile btn" style="border-bottom:3px solid #c76a1f"><span style="font-size:14px;color:#3d4249">Open incidents</span><b>2</b></button>
+        <button class="tile btn" style="border-bottom:3px solid #3d63c7"><span style="font-size:14px;color:#3d4249">Release requested</span><b>1</b></button>
+        <button class="tile btn" style="border-bottom:3px solid #1f8a70"><span style="font-size:14px;color:#3d4249">Released, last 30 days</span><b>6</b></button>
+      </div>
+      <section class="card" aria-label="Open incidents" style="overflow:hidden">
+        <button class="grp btn" aria-expanded="true"><span aria-hidden="true">▾</span><b>Open</b><span>2</span><span class="m" style="font-size:14px">open first · 50 a page</span></button>
+        <button class="qrow btn" aria-current="{{cur1}}" style="{{row1}}"><b style="font-weight:600">Wrong branch upload</b><span class="m">14 documents · chosen documents · Sam Lee, 6 Dec</span><span><span class="chip cw">Release requested</span></span><span class="m" aria-hidden="true">›</span></button>
+        <button class="qrow btn"><b style="font-weight:600">Scanner fault, 12 November</b><span class="m">about 200 documents · by filter · Dana Ortiz, 5 Dec</span><span><span class="chip co">Being prepared</span></span><span class="m" aria-hidden="true">›</span></button>
+      </section>
+      <section class="card" aria-label="Released incidents"><button class="btn" aria-expanded="false" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px;border:0;background:none;font:inherit;cursor:pointer"><b style="font-size:17px">Released incidents · 6 ▸</b><span style="font-size:13px;color:#626872">Kept as history, with who released each document</span></button></section>
+    </sc-if>
+
+    <sc-if value="{{isNew}}" hint-placeholder-val="{{ false }}">
+      <a href="#" style="color:#15171a;min-height:40px;display:flex;align-items:center">← All incidents</a>
+      <section class="card" aria-label="New incident by filter" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+        <h1 style="margin:0;font-size:22px">New incident by filter</h1>
+        <div style="display:flex;gap:12px;flex-wrap:wrap"><label class="f" style="width:170px">Received from<input type="date"></label><label class="f" style="width:170px">Received to<input type="date"></label><label class="f" style="min-width:240px">Sending system<select><option>Any sending system</option><option>Loan Origination System</option></select></label><label class="f" style="min-width:200px">Branch<input placeholder="Whole value"></label></div>
+        <p style="margin:0;font-size:13px;color:#626872">Received dates are whole days in UTC. Field values must match in full; capitals don't matter.</p>
+        <div role="status" style="display:flex;gap:10px;align-items:center;padding:12px;border-radius:6px;background:#fbf3cc;font-size:14px"><b>212 documents match</b><span>· Standard 140 · Confidential 64 · Highly Confidential 8</span><span style="margin-left:auto;color:#5a4700">You won't see their titles or contents here</span></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap"><label class="f" style="width:300px">Incident name<input placeholder="For example: Scanner fault, 12 November"></label><label class="f" style="flex:1;min-width:300px">Reason<input placeholder="Why these documents must be reviewed"></label></div>
+        <div style="display:flex;gap:8px"><button class="b bp btn">Quarantine 212 documents</button><button class="b btn">Cancel</button></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+    <aside aria-label="Incident" style="position:absolute;top:61px;right:0;bottom:0;width:760px;overflow:auto;background:#f7f8f9;border-left:1px solid #e1e3e6;box-shadow:-24px 0 48px rgb(10 11 13/.10);padding:20px 24px;display:flex;flex-direction:column;gap:14px;z-index:4">
+      <div style="display:flex;justify-content:flex-end"><button class="b btn" aria-label="Close incident" style="border:0;background:transparent">× Close</button></div>
+      <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="margin:0;font-size:22px;flex:1">Wrong branch upload</h1><span class="chip cw">Open</span><button class="b btn">Exposure report</button><button class="b bp btn">Request release of whole incident</button></div>
+        <dl style="margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;font-size:14px"><div><dt style="color:#626872">In quarantine</dt><dd style="margin:0">14 documents</dd></div><div><dt style="color:#626872">Started</dt><dd style="margin:0">Sam Lee · 6 Dec 2026</dd></div><div><dt style="color:#626872">How</dt><dd style="margin:0">Chosen documents</dd></div><div><dt style="color:#626872">Reason</dt><dd style="margin:0">Branch upload mapped to the wrong customer list</dd></div></dl>
+      </section>
+      <section class="card" aria-label="Documents to review"><header style="display:flex;justify-content:space-between;padding:16px 16px 6px"><h2 style="margin:0;font-size:17px">Documents to review · 14</h2><span style="font-size:13px;color:#626872">Releases one by one today: 2 of 25</span></header>
+        <table class="t"><thead><tr><th>Number</th><th>Level</th><th>Received</th><th>Pages</th><th>Quarantined</th><th>Status</th><th></th></tr></thead><tbody>
+          <tr><td class="mono">300000000112</td><td><span class="chip co">Confidential</span></td><td>4 Dec 2026</td><td>3 pages</td><td style="color:#626872">Sam Lee, 6 Dec</td><td><span class="chip cr">Quarantined</span></td><td style="text-align:right"><button class="b btn">Open</button> <button class="b btn">Release…</button></td></tr>
+          <tr><td class="mono">300000000118</td><td><span class="chip co">Standard</span></td><td>4 Dec 2026</td><td>1 page</td><td style="color:#626872">Sam Lee, 6 Dec</td><td style="color:#626872">Released by Dana Ortiz, 7 Dec</td><td></td></tr>
+        </tbody></table>
+        <div style="display:flex;justify-content:flex-end;gap:6px;padding:12px 16px"><button class="b btn">First page</button><button class="b btn">Next 50</button></div></section>
+      <section class="card" aria-label="Released one by one" style="padding:16px"><h2 style="margin:0 0 4px;font-size:17px">Released one by one · 2</h2><p style="margin:0 0 8px;font-size:13px;color:#626872">Shown to you because you started this incident</p><table class="t"><thead><tr><th>Number</th><th>Released by</th><th>When</th></tr></thead><tbody><tr><td class="mono">300000000118</td><td>Dana Ortiz</td><td>7 Dec 2026</td></tr></tbody></table></section>
+      <div role="dialog" aria-label="Request release of the whole incident" class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px;max-width:560px;box-shadow:0 24px 64px rgb(10 11 13/.22),0 2px 6px rgb(10 11 13/.08)"><b style="font-size:17px">Request release of the whole incident</b><label class="f">Why it can be released<textarea rows="3" placeholder="For example: Review finished, nothing exposed" style="padding:8px"></textarea></label><p style="margin:0;font-size:14px;color:#626872">The Business admin sees the incident's name, counts, levels and dates, not your reason. Someone else must decide it.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="b btn">Cancel</button><button class="b bp btn">Send request</button></div></div>
+    </aside>
+    </sc-if>
+
+    <sc-if value="{{isExposure}}" hint-placeholder-val="{{ false }}">
+      <section class="card" aria-label="Exposure report" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:10px"><h1 style="margin:0;font-size:22px;flex:1">Exposure: Wrong branch upload</h1><button class="b btn">Export CSV</button></div>
+        <p style="margin:0;font-size:14px;color:#626872">Who opened, printed or downloaded each document before it was quarantined, from the audit. Never a file name, title, content or reason.</p>
+        <div role="group" aria-label="Documents by level" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px"><div style="border:1px solid #e1e3e6;border-radius:6px;padding:12px"><div style="font-size:13px;color:#626872">Standard</div><b style="font-size:24px">9</b></div><div style="border:1px solid #e1e3e6;border-radius:6px;padding:12px"><div style="font-size:13px;color:#626872">Confidential</div><b style="font-size:24px">5</b></div><div style="border:1px solid #e1e3e6;border-radius:6px;padding:12px"><div style="font-size:13px;color:#626872">Highly Confidential</div><b style="font-size:24px">0</b></div></div>
+        <div style="border-top:1px solid #e1e3e6;padding-top:12px;font-size:14px"><b class="mono">300000000112</b> · Confidential<ul style="margin:6px 0 0;padding-left:18px;color:#3d4249"><li>Maya Reyes opened it · 5 Dec 10:12</li><li>Alex Kim printed it · 5 Dec 11:40</li></ul></div>
+        <div style="font-size:14px"><b class="mono">300000000118</b> · Standard<p style="margin:4px 0 0;color:#626872">Nobody opened, printed or downloaded it before.</p></div>
+      </section>
+    </sc-if>
+    <p style="margin:0;font-size:12px;color:#626872">Use the "view" tweak. Covers: list (open incidents with Release requested / Being prepared / Being released, How, In quarantine, Started by, Started; released incidents as history), "only Document or Restricted stewards" note, New incident by filter (Restricted steward: received from/to UTC, sending system, field values; count by level first; name, reason), incident detail (badges, facts, prepared/released progress spoken, documents to review with level, pages, who/when, release one with reason, 25 a day, paging), released one by one (to the starter), request whole release (someone else decides, admin doesn't see the reason), exposure report (tiles by level, per document who opened/printed/downloaded, CSV), Quarantine a document dialog from Records/Viewer.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["List","Incident detail","New incident by filter","Exposure report"],"default":"List"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view ?? 'List';
+    const restricted = v === 'New incident by filter';
+    return { cur1: v === 'Incident detail' ? 'true' : 'false', row1: v === 'Incident detail' ? 'background:#f2f3f4;box-shadow:inset 3px 0 0 #15171a' : '', isList: v === 'List' || v === 'Incident detail', isDetail: v === 'Incident detail', isNew: v === 'New incident by filter', isExposure: v === 'Exposure report',
+      byFilter: true, who: restricted ? 'Dana Ortiz, Restricted steward' : 'Sam Lee, Document steward' };
+  }
+}
+</script>
+</body>
+</html>

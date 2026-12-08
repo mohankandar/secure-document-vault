@@ -10,6 +10,7 @@
       vero-keycloak-db-data). Its password is made here at random and goes only into the two containers' settings;
     - the container vero-keycloak (Keycloak 26) on http://localhost:8181, which loads the realm document-platform-local
       from dev/keycloak/document-platform-local-realm.json the first time it starts (realm only: no client, no person).
+      It also mounts dev/keycloak/themes/vero (read-only), Vero's sign-in page look (task 0111).
   Then the owner runs Set-SDV-DevKeycloak.ps1 for the client sdv-web and the test people.
 
   The Keycloak admin's password is the owner's: asked for here (not shown), or taken from VERO_KEYCLOAK_ADMIN_PASSWORD for
@@ -27,6 +28,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $realmFile = Join-Path $root 'dev/keycloak/document-platform-local-realm.json'
+# Task 0111: the sign-in page theme (Vero's look), mounted read-only; Set-SDV-DevKeycloak.ps1 turns it on for the realm.
+$themeFolder = Join-Path $root 'dev/keycloak/themes/vero'
 $keycloakImage = 'quay.io/keycloak/keycloak:26.8.2'
 $databaseImage = 'postgres:16.4-alpine'
 $database = "$Name-db"
@@ -92,6 +95,7 @@ try {
         '-e', 'KC_DB=postgres', '-e', "KC_DB_URL=jdbc:postgresql://${database}:5432/keycloak", '-e', 'KC_DB_USERNAME=keycloak', '-e', 'KC_DB_PASSWORD',
         '-e', 'KC_BOOTSTRAP_ADMIN_USERNAME', '-e', 'KC_BOOTSTRAP_ADMIN_PASSWORD', '-e', 'KC_HEALTH_ENABLED=true',
         '-v', "${realmFile}:/opt/keycloak/data/import/document-platform-local-realm.json:ro",
+        '-v', "${themeFolder}:/opt/keycloak/themes/vero:ro",
         '-p', "127.0.0.1:${Port}:8080", $keycloakImage, 'start-dev', '--import-realm') "The container $Name"
     Write-Host "[ADDED] container $Name on http://localhost:$Port"
 } finally {

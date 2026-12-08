@@ -33,7 +33,7 @@ No screens. The UI runs at http://localhost:5183 and the backend at http://local
 | Start Vero with real sign-in against the local Keycloak (issuer realm `document-platform-local`, audience `sdv-api`, provider `customer-oidc`) | `Start-SDV-OIDC.ps1` | none | none | none |
 | Local demo data: setup, demo step and demo records; `-Reset` empties first; `-SetupOnly`; default database `sdv_vero` | `Seed-SDV-Canvas-Demo.ps1` (calls `Seed-SDV-Demo-Records.ps1`, `scripts/demo-files/New-SDV-DemoPdf.ps1`) | Vero's intake and admin endpoints | through the endpoints | written by the endpoints |
 | Remove old demo records from an older seed | `Cleanup-SDV-Legacy-Demo-Records.ps1` (old) | none | `documents` and related (direct SQL) | none |
-| Local Keycloak: client `sdv-web`, test people (written to `dev-test-users.properties` outside the repository) | `Set-SDV-DevKeycloak.ps1`; container `vero-keycloak` on 8181 from `scripts/local/New-SdvLocalKeycloak.ps1` | none | Keycloak only | none |
+| Local Keycloak: client `sdv-web`, test people (written to `dev-test-users.properties` outside the repository), the realm's sign-in page theme `vero` (task 0111, only when the container has it) | `Set-SDV-DevKeycloak.ps1`; container `vero-keycloak` on 8181 from `scripts/local/New-SdvLocalKeycloak.ps1`; theme in `dev/keycloak/themes/vero/login` (mounted read-only by the script; older container: copy step in MAC-SETUP.md) | none | Keycloak only | none |
 | Local key service: the `vero-transit` mount, policies, AppRole and login file | `Setup-SDV-VaultTransit.ps1` (also customer-facing); a throwaway key service `vero-vault-checks` on 8210 from `scripts/local/Use-SdvScratchVault.ps1` | none | none | none |
 | Tester instance: Vero and a Caddy proxy on this computer, with `-Tunnel` a tunnel | `Start-SDV-Testers.ps1`, `Stop-SDV-Testers.ps1`, `Test-SDV-TestersProxy.ps1` | none | none | none |
 | macOS helpers: replacements for Windows process calls (`ps`, `pgrep`, `lsof`, `kill`), detached starts (`setsid`), background starts with logs in `.runtime/*.out.log` | `scripts/local/SdvUnix.ps1`, `scripts/local/SdvDetached.ps1` | none | none | none |
@@ -143,6 +143,7 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 `scripts/local/SdvDetached.ps1`
 `scripts/local/Get-SdvLocalDbPassword.ps1`
 `scripts/local/New-SdvLocalKeycloak.ps1`
+`dev/keycloak/themes/vero/login/` (sign-in page theme)
 `scripts/local/Use-SdvScratchVault.ps1`
 `scripts/packaging/New-SdvSourceArchive.ps1` (old)
 `scripts/demo-files/New-SDV-DemoPdf.ps1`

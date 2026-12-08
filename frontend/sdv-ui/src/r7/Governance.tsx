@@ -3,7 +3,7 @@ import { KeepingDocuments } from './KeepingDocuments'
 import { AREA_TABS, useStore } from './store'
 import { type Capability } from './model'
 import { ActionError, LoadErrorCard, toFailure, type Failure } from './CardError'
-import { Badge, Banner, Callout, PageHead, Panel, Switch, Tabs } from './ui'
+import { Badge, Banner, Callout, GroupTabs, PageHead, Panel, Switch, Tabs, groupFor, type AreaGroup } from './ui'
 import { getRolePolicy, saveRolePolicy, type RolePolicy } from './liveApi'
 import { SearchFields } from './SearchFields'
 import { Approvals, waitingWithReleases, type WaitingSummary } from './Approvals'
@@ -15,13 +15,16 @@ import { incidentReleaseRequests, pendingRequests } from './liveApi'
 import { Reports } from './Reports'
 import { AuditReports } from './AuditReports'
 
-export function AreaFrame({ crumbs, title, lede, actions, children, attention = [], counts = {}, sub }: { crumbs: string[]; title: string; lede: ReactNode; actions?: ReactNode; children: ReactNode; attention?: string[]; /** task 0030: a count pill per tab id */ counts?: Record<string, { count: number; label: string }>; sub?: ReactNode }) {
+export function AreaFrame({ crumbs, title, lede, actions, children, attention = [], counts = {}, sub, groups }: { crumbs: string[]; title: string; lede: ReactNode; actions?: ReactNode; children: ReactNode; attention?: string[]; /** task 0030: a count pill per tab id */ counts?: Record<string, { count: number; label: string }>; sub?: ReactNode; /** task 0111: group tabs above the page tabs (admin areas; the groups come in 0116) */ groups?: AreaGroup[] }) {
   const { route, navigate } = useStore()
+  const group = groups && groups.length > 0 ? groupFor(groups, route.tab) : undefined
+  const pages = AREA_TABS[route.area].filter((t) => !group || group.tabs.includes(t.id))
   return (
     <div className="v-page">
       {/* The canvas names the area only above the title; the tab is the title. */}
       <PageHead crumbs={crumbs.slice(0, 1)} title={title} lede={lede} actions={actions} sub={sub} />
-      <Tabs label={`${crumbs[0]} sections`} value={route.tab} onChange={(t) => navigate(route.area, t)} tabs={AREA_TABS[route.area].map((t) => ({ ...t, attention: attention.includes(t.id), count: counts[t.id]?.count, countLabel: counts[t.id]?.label }))} />
+      {groups && group && <GroupTabs label={`${crumbs[0]} groups`} value={group.id} onChange={(id) => { const g = groups.find((x) => x.id === id); if (g?.tabs[0]) navigate(route.area, g.tabs[0]) }} groups={groups} />}
+      <Tabs label={`${crumbs[0]} sections`} value={route.tab} onChange={(t) => navigate(route.area, t)} tabs={pages.map((t) => ({ ...t, attention: attention.includes(t.id), count: counts[t.id]?.count, countLabel: counts[t.id]?.label }))} />
       <div className="v-body">{children}</div>
     </div>
   )

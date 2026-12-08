@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>For you — Business admin (approvals) and stewards (notices)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1)}.btn:active{transform:scale(.97)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #15171a;outline-offset:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:14px;color:#15171a;cursor:pointer;white-space:nowrap}.bp{background:#15171a;color:#ffffff;border-color:#15171a}.bq{border-color:transparent;background:transparent}
+.card{background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06)}
+.tile{flex:1 1 0;min-width:0;text-align:left;background:#ffffff;border:0;border-radius:6px;padding:14px 16px 12px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);font:inherit;color:#15171a;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.tile b{font-size:26px;font-weight:600}.dot{width:8px;height:8px;border-radius:999px;display:inline-block}
+.lv{font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid #c9cdd2;white-space:nowrap}.hc{background:#15171a;color:#ffffff;border-color:#15171a}
+.grp{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border:0;background:#ffffff;font:inherit;color:#15171a;cursor:pointer;text-align:left}
+.sub{display:flex;align-items:baseline;gap:10px;padding:10px 16px 6px 48px;font-size:13px;color:#626872;border-top:1px solid #e1e3e6;background:#fafafa}
+.req{display:grid;grid-template-columns:18px 92px minmax(0,1fr) 170px 70px 12px;gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 16px 8px 22px;border:0;border-top:1px solid #e1e3e6;background:#ffffff;font:inherit;font-size:14px;color:#15171a;cursor:pointer;text-align:left;box-sizing:border-box}
+.kind{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#3d4249}
+.mono{font-family:'IBM Plex Mono',monospace}.m{color:#626872}.need{background:#f4d03f;color:#2a2200;font-weight:600;border-radius:4px;padding:3px 8px;font-size:14px}
+.kv{margin:0;display:grid;grid-template-columns:120px 1fr;gap:8px 12px;font-size:14px}.kv dt{color:#626872}.kv dd{margin:0}
+@media (hover:hover) and (pointer:fine){.req:hover{background:#f7f8f9}.tile:hover{box-shadow:0 1px 2px rgb(10 11 13/.08),0 10px 28px rgb(10 11 13/.10)}}</style>
+</helmet>
+<div style="height:1100px;overflow:hidden;position:relative;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;font-size:15px">
+  <header style="background:#ffffff;border-bottom:1px solid #e1e3e6;display:flex;align-items:center;gap:24px;padding:0 24px;min-height:60px">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="5" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="9" fill="#f4d03f"></rect></svg><span style="font-weight:600;font-size:18px">Vero</span></div>
+    <nav aria-label="Main" style="display:flex;gap:4px"><a href="#" aria-current="page" style="display:flex;align-items:center;gap:8px;padding:0 14px;min-height:44px;border-radius:6px;background:#eceef0;color:#15171a;text-decoration:none;font-weight:600">For you <span style="background:#f4d03f;color:#2a2200;border-radius:999px;padding:1px 8px;font-size:12px">8</span></a><a href="#" style="display:flex;align-items:center;padding:0 14px;min-height:44px;color:#15171a;text-decoration:none">Records</a><a href="#" style="display:flex;align-items:center;padding:0 14px;min-height:44px;color:#15171a;text-decoration:none">Admin</a></nav>
+    <button class="btn" aria-label="Go to a record or page" style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:280px;min-height:40px;padding:0 10px 0 12px;border:1px solid #c9cdd2;border-radius:6px;background:#ffffff;font:inherit;font-size:14px;color:#626872;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Go to a record or page<kbd style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid #c9cdd2;border-radius:4px;padding:0 5px">⌘K</kbd></button><div style="display:flex;align-items:center;gap:10px;border:1px solid #e1e3e6;border-radius:6px;padding:4px 10px"><span style="width:32px;height:32px;border-radius:999px;background:#15171a;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">PS</span><span style="display:flex;flex-direction:column"><b style="font-size:14px">Priya Shah</b><span class="m" style="font-size:12px">Business admin · Acme Lending</span></span></div>
+  </header>
+
+  <main style="padding:28px 24px;display:flex;flex-direction:column;gap:18px">
+    <h1 style="margin:0;font-size:28px">For you</h1>
+
+    <div role="group" aria-label="Requests by kind" style="display:flex;gap:12px">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="5"><button class="tile btn" aria-pressed="false" style="{{t.edge}}"><span style="font-size:14px;color:#3d4249"><span class="dot" style="{{t.dot}}"></span> {{t.label}}</span><b>{{t.n}}</b></button></sc-for>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <span class="need" style="{{needStyle}}">{{needLine}}</span><span class="m" style="font-size:14px">{{needMeta}}</span>
+      <span style="margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px"><select class="b" aria-label="Requested by"><option>Requested by: anyone</option></select><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" checked> Group by contract</label><select class="b" aria-label="Order"><option>Oldest first</option><option>Newest first</option></select></span>
+    </div>
+
+    <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><section class="card" style="padding:36px 32px;display:flex;flex-direction:column;gap:8px"><h2 style="margin:0;font-size:20px">Nothing needs you right now</h2><p class="m" style="margin:0">New requests show here and in your e-mail. Decided recently keeps the last 30 days.</p></section></sc-if>
+    <sc-if value="{{hasList}}" hint-placeholder-val="{{ true }}">
+    <section class="card" style="overflow:hidden">
+      <button class="grp btn" aria-expanded="true"><span aria-hidden="true">▾</span><b>Needs you</b><span>8</span><span class="m" style="font-size:14px">waiting for your decision · oldest 2 days</span></button>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div class="sub"><b class="mono" style="color:#15171a;font-weight:500">{{g.head}}</b><span>{{g.meta}}</span></div>
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+          <button class="req btn" aria-current="{{r.cur}}" onClick="{{r.open}}" style="{{r.style}}">
+            <span role="checkbox" aria-checked="{{r.ticked}}" aria-label="Select this request" style="{{r.boxStyle}}">{{r.tick}}</span>
+            <span class="kind">{{r.kind}}</span>
+            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b style="font-weight:600">{{r.who}}</b> {{r.what}} <span class="m">· “{{r.why}}”</span> <sc-if value="{{r.mail}}" hint-placeholder-val="{{ false }}"><span class="lv" style="border-color:#e0b400;color:#5a4700">From your e-mail</span></sc-if></span>
+            <span><span class="{{r.lvClass}}">{{r.level}}</span></span>
+            <span style="{{r.ageStyle}}">{{r.age}}</span>
+            <span aria-hidden="true" class="m">›</span>
+          </button>
+        </sc-for>
+      </sc-for>
+    </section>
+    </sc-if>
+
+    <section class="card" style="overflow:hidden"><button class="grp btn" aria-expanded="false"><span aria-hidden="true">▸</span><b>Updates</b><span>1</span><span class="m" style="font-size:14px">A corrected Loan agreement was sent again for 300000000006 · Mark as read</span></button></section>
+    <section class="card" style="overflow:hidden"><button class="grp btn" aria-expanded="false"><span aria-hidden="true">▸</span><b>Decided recently</b><span>12</span><span class="m" style="font-size:14px">last 30 days · newest: you approved Sam Lee's download, today 08:40</span></button></section>
+
+    <p class="m" style="margin:0;font-size:12px;max-width:1100px">Review #4 (LexaVault Cases pattern). Tiles filter by kind; one yellow "Needs you" line; folding groups; plain rows without buttons; click a row and the decision panel opens over the list from the right, with the page's only filled button. After a decision the next request opens. Keys: A approve · D decline · J / K next / previous · Esc close. Covers everything from before: e-mail link (opens its request with "From your e-mail"), kinds with counts, Requested by, Group by contract, Oldest first, select several (checkboxes on hover or Select, light bar at the bottom, up to 100), release-incident requests, whole-contract requests, legal-hold and held-redaction items (decided alone), refusals "Not approved / Not declined", paging, expiry, Decided recently (30 days, 50), "you can't decide your own request", stewards' notices (decided requests, corrected document + Mark as read), "Only a Business admin decides requests".</p>
+  </main>
+
+  <sc-if value="{{selecting}}" hint-placeholder-val="{{ false }}">
+    <div role="region" aria-label="Selected requests" style="position:absolute;left:24px;right:24px;bottom:20px;background:#ffffff;border:1px solid #c9cdd2;border-radius:6px;box-shadow:0 24px 64px rgb(10 11 13/.18);display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px"><b>2 selected</b><span class="m" style="font-size:14px">both on 300000000006 · 1 download, 1 print</span><span style="margin-left:auto"></span><button class="b bq btn">Clear</button><button class="b btn">Decline 2</button><button class="b bp btn">Approve 2</button></div>
+  </sc-if>
+
+  <sc-if value="{{declining}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:rgb(10 11 13/.32);z-index:5"></div>
+    <section role="dialog" aria-label="Decline request" class="card" style="position:absolute;z-index:6;top:260px;right:40px;width:460px;padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:20px">Decline Dana's print?</h2>
+      <p class="m" style="margin:0;font-size:14px">Payslip — Oct · 300000000052. Dana is told it was declined and why.</p>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px"><b>Reason</b><textarea rows="3" style="font:inherit;border:1px solid #828993;border-radius:6px;padding:8px 10px;resize:vertical">A signed copy is already on file in the branch.</textarea><span class="m" style="font-size:12px">Needed · 3 to 500 characters</span></label>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="b bq btn">Cancel</button><button class="b bp btn">Decline</button></div>
+    </section>
+  </sc-if>
+  <sc-if value="{{panel}}" hint-placeholder-val="{{ true }}">
+    <aside aria-label="Decision" style="position:absolute;top:61px;right:0;bottom:0;width:540px;background:#ffffff;border-left:1px solid #e1e3e6;box-shadow:-24px 0 48px rgb(10 11 13/.10);display:flex;flex-direction:column">
+      <div style="flex:1;overflow-y:auto;padding:22px 24px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1"><div class="kind m">{{p.kind}}</div><h2 style="margin:4px 0 0;font-size:22px">{{p.title}}</h2><div class="m" style="margin-top:2px"><span class="mono">{{p.contract}}</span> · {{p.borrower}}</div></div><button class="b bq btn" aria-label="Close" onClick="{{close}}">×</button></div>
+        <sc-if value="{{p.mail}}" hint-placeholder-val="{{ true }}"><div style="font-size:14px;border-left:3px solid #e0b400;padding:2px 0 2px 10px">Opened from the link in your e-mail.</div></sc-if>
+        <dl class="kv"><dt>Asked by</dt><dd><b>{{p.who}}</b> · {{p.role}}</dd><dt>When</dt><dd>{{p.when}}</dd><dt>Reason</dt><dd>“{{p.why}}”</dd><dt>Level</dt><dd><span class="{{p.lvClass}}">{{p.level}}</span></dd></dl>
+        <div style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e1e3e6;border-radius:6px;padding:12px">
+          <span aria-hidden="true" style="flex:none;width:64px;aspect-ratio:8.5/11;background:#fdfdfc;box-shadow:0 0 0 1px #e1e3e6;border-radius:2px;padding:7px 6px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px"><span style="height:4px;width:60%;background:#9aa0a8"></span><span style="height:3px;width:90%;background:#d9dce0"></span><span style="height:3px;width:80%;background:#d9dce0"></span><span style="height:3px;width:86%;background:#d9dce0"></span><span style="height:3px;width:60%;background:#d9dce0"></span></span>
+          <div style="flex:1;font-size:14px;display:flex;flex-direction:column;gap:4px"><b>{{p.doc}}</b><span class="m">{{p.docMeta}}</span><a href="#" style="color:#15171a">Open in the viewer</a></div>
+        </div>
+        <sc-if value="{{p.release}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid #e1e3e6;border-radius:6px;font-size:14px"><div style="display:flex;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #e1e3e6"><b>14 documents in this incident</b><span class="m">Standard 9 · Confidential 5</span></div><sc-for list="{{relDocs}}" as="d" hint-placeholder-count="5"><div style="display:grid;grid-template-columns:150px 1fr 110px 70px;gap:10px;padding:8px 12px;border-top:1px solid #f0f1f2"><span class="mono">{{d.c}}</span><span>{{d.n}}</span><span class="m">{{d.l}}</span><a href="#" style="color:#15171a">Open</a></div></sc-for><div class="m" style="padding:8px 12px;border-top:1px solid #e1e3e6">+ 9 more · all were checked by Sam Lee on 4 Dec</div></div></sc-if>
+        <div style="background:#f2f3f4;border-radius:6px;padding:12px 14px;font-size:14px"><b>If you approve:</b> {{p.effect}}</div>
+        <div style="font-size:14px;display:flex;flex-direction:column;gap:6px"><b>{{p.whoShort}}'s requests, last 30 days</b><span class="m">{{p.history}}</span></div>
+        <div style="font-size:14px;display:flex;flex-direction:column;gap:6px"><b>Also waiting on this contract</b><span class="m">{{p.also}}</span></div>
+      </div>
+      <div style="border-top:1px solid #e1e3e6;padding:14px 24px;display:flex;align-items:center;gap:10px"><span class="m" style="font-size:12px">A approve · D decline · J / K next</span><span style="margin-left:auto"></span><button class="b btn">Decline…</button><button class="b bp btn" style="min-width:120px">Approve</button></div>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["Decision panel (from e-mail)","List only","Selecting several","Whole-contract request","Quarantine release request","Decline with a reason","Nothing needs you"],"default":"Decision panel (from e-mail)"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: null, closed: false }; }
+  renderVals() {
+    const v = this.props.view ?? 'Decision panel (from e-mail)';
+    const selecting = v === 'Selecting several';
+    const tiles = [['Downloads', 2, '#3d63c7'], ['Prints', 2, '#1f8a70'], ['Lower level', 2, '#626872'], ['Legal holds', 1, '#c43d30'], ['Quarantine releases', 1, '#c76a1f']]
+      .map(([label, n, c]) => ({ label, n: String(n), dot: `background:${c}`, edge: `border-bottom:3px solid ${c}` }));
+    const R = (id, kind, who, what, why, level, age, extra = {}) => ({ id, kind, who, what, why, level, age, mail: false, exp: false, ...extra });
+    const raw = [
+      { head: '300000000052', meta: 'Rhea Okafor · 1 request', rows: [R('p52', 'Print', 'Dana Ortiz', 'wants to print Payslip — Oct (2 pages)', 'Signed copy for the borrower meeting', 'Highly Confidential', '3 h', { mail: true })] },
+      { head: '300000000006', meta: 'Sam Turner · 3 requests · Dana Ortiz, Sam Lee', rows: [
+        R('d06', 'Download', 'Dana Ortiz', 'wants to download Loan agreement (12 pages)', 'Requested by the auditor', 'Confidential', '1 day'),
+        R('p06', 'Print', 'Dana Ortiz', 'wants to print ID document (1 page)', 'Copy for the branch file', 'Confidential', '3 h'),
+        R('l06', 'Lower level', 'Sam Lee', 'asks to lower the whole contract (4 documents) to Standard', 'Loan closed; no longer confidential', 'Confidential → Standard', 'today', { exp: true })] },
+      { head: 'Quarantine incident', meta: 'Wrong branch upload · 14 documents · received 2–4 Dec', rows: [R('q1', 'Release', 'Sam Lee', 'asks to release 14 documents from quarantine', 'Checked: right branch, right borrower', 'Standard 9 · Confidential 5', '2 days')] },
+      { head: '300000000041', meta: 'Alex Kim · decided one by one', rows: [R('h41', 'Legal hold', 'Alex Kim', 'asks to release the legal hold on this contract', 'Matter settled 30 Nov', 'Held', '1 day')] }
+    ];
+    const def = v === 'Quarantine release request' ? 'q1' : v === 'Whole-contract request' ? 'l06' : v === 'Nothing needs you' ? null : (v === 'List only' || selecting) ? null : 'p52';
+    const sel = this.state.sel ?? def;
+    const panelOn = !!sel && !this.state.closed && !selecting;
+    const groups = raw.map((g) => ({ ...g, rows: g.rows.map((r) => {
+      const on = panelOn && r.id === sel, ticked = selecting && (r.id === 'd06' || r.id === 'p06');
+      return { ...r, cur: on ? 'true' : 'false', ticked: ticked ? 'true' : 'false', tick: ticked ? '✓' : '', open: () => this.setState({ sel: r.id, closed: false }),
+        lvClass: r.level === 'Highly Confidential' ? 'lv hc' : 'lv',
+        boxStyle: `width:16px;height:16px;box-sizing:border-box;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;${ticked ? 'background:#15171a;color:#ffffff;border:1px solid #15171a' : 'border:1px solid #828993;background:#ffffff'};visibility:${selecting ? 'visible' : 'hidden'}`,
+        ageStyle: `font-size:13px;${r.exp ? 'color:#5a4700;font-weight:600' : 'color:#626872'}`,
+        style: on ? 'background:#f2f3f4;box-shadow:inset 3px 0 0 #15171a' : '' };
+    }) }));
+    const P = {
+      p52: { kind: 'Print · one document', title: 'Print Payslip — Oct', contract: '300000000052', borrower: 'Rhea Okafor', mail: true, who: 'Dana Ortiz', whoShort: 'Dana', role: 'Restricted steward', when: 'Today 09:12 · 3 hours ago', why: 'Signed copy for the borrower meeting', level: 'Highly Confidential', lvClass: 'lv hc', doc: 'Payslip — Oct', docMeta: '2 pages · received 3 Dec · Loan Origination System', effect: 'Dana can print these 2 pages once, until 17:00 tomorrow. The print is recorded in the audit.', history: '3 requests · 3 approved · none declined', also: 'Nothing else.' },
+      q1: { kind: 'Quarantine release · incident', title: 'Release “Wrong branch upload”', contract: 'Incident Q-0142', borrower: '14 documents', mail: false, release: true, who: 'Sam Lee', whoShort: 'Sam', role: 'Document steward', when: '5 Dec 10:12 · 2 days ago', why: 'Checked: right branch, right borrower', level: 'Standard 9 · Confidential 5', lvClass: 'lv', doc: 'Wrong branch upload', docMeta: 'Opened by Dana Cole on 4 Dec · received 2–4 Dec · Broker Portal', effect: 'The 14 documents leave quarantine and can be opened again by everyone their level allows.', history: '6 requests · 5 approved · 1 declined', also: 'Nothing else.' },
+      l06: { kind: 'Lower level · whole contract', title: 'Lower 300000000006 to Standard', contract: '300000000006', borrower: 'Sam Turner', mail: false, who: 'Sam Lee', whoShort: 'Sam', role: 'Document steward', when: '5 Dec 14:20 · expires today', why: 'Loan closed; no longer confidential', level: 'Confidential → Standard', lvClass: 'lv', doc: '4 documents', docMeta: 'Loan agreement, Payslip — Oct, ID document, Proof of income (expected)', effect: 'All 4 documents become Standard, now and for documents that arrive later on this contract. Business users see them unredacted.', history: '6 requests · 5 approved · 1 declined', also: '2 from Dana Ortiz: a download and a print. Each is decided on its own.' }
+    };
+    const owner = raw.find((g) => g.rows.some((r) => r.id === sel)) || raw[0];
+    const row = owner.rows.find((r) => r.id === sel) || owner.rows[0];
+    const p = P[sel] || { ...P.p52, kind: row.kind, title: row.what.replace(/^(wants to |asks to )/, ''), contract: owner.head, borrower: owner.meta.split(' · ')[0], mail: false, who: row.who, whoShort: row.who.split(' ')[0], why: row.why, level: row.level, lvClass: 'lv', when: row.age + ' ago' };
+    const empty = v === 'Nothing needs you';
+    const relDocs = [['300000000112','Loan agreement','Confidential'],['300000000112','Payslip — Sep','Standard'],['300000000118','ID document','Confidential'],['300000000121','Bank statement','Standard'],['300000000121','Appraisal','Standard']].map(([c,n,l]) => ({ c, n, l }));
+    return { tiles: empty ? tiles.map((t) => ({ ...t, n: '0' })) : tiles, groups: empty ? [] : groups, empty, hasList: !empty, relDocs, declining: v === 'Decline with a reason',
+      needLine: empty ? 'All clear' : 'Needs you: 8', needStyle: empty ? 'background:#e3f1ea;color:#155c3a' : '', needMeta: empty ? 'nothing is waiting for your decision' : 'oldest 2 days · 1 expires today · requests nobody decides expire after 7 days and the requester is told',
+      selecting, panel: panelOn && !empty, p, close: () => this.setState({ closed: true }) };
+  }
+}
+</script>
+</body>
+</html>

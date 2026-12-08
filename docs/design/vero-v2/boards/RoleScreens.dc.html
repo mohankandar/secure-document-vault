@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New screens from the role decisions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1)}.btn:active{transform:scale(.97)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #15171a;outline-offset:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:14px;color:#15171a;cursor:pointer;white-space:nowrap}.bp{background:#15171a;color:#ffffff;border-color:#15171a}.b[disabled]{color:#828993;background:#f2f3f4;cursor:not-allowed}
+.card{background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06)}
+.t{width:100%;border-collapse:collapse;font-size:14px}.t th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#626872;padding:10px 12px}.t td{padding:11px 12px;border-top:1px solid #e1e3e6}
+.m{color:#626872}.s{font-size:13px}.mono{font-family:'IBM Plex Mono',monospace}.pill{font-size:12px;border-radius:999px;padding:2px 8px;white-space:nowrap}.need{background:#f4d03f;color:#2a2200;font-weight:600}.wn{background:#fbf3cc;color:#5a4700}.ok{background:#e3f1ea;color:#155c3a}.gr{background:#eceef0;color:#15171a}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px}.f select,.f input{font:inherit;min-height:44px;border:1px solid #828993;border-radius:6px;padding:0 10px;background:#ffffff}
+h1{margin:0;font-size:26px}h2{margin:0;font-size:17px}</style>
+</helmet>
+<div style="width:1440px;min-height:1000px;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;font-size:15px;position:relative">
+  <header style="background:#ffffff;border-bottom:1px solid #e1e3e6;display:flex;align-items:center;gap:24px;padding:0 24px;min-height:60px">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="5" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="9" fill="#f4d03f"></rect></svg><span style="font-weight:600;font-size:18px">Vero</span></div>
+    <nav aria-label="Main" style="display:flex;gap:4px"><sc-for list="{{areas}}" as="a" hint-placeholder-count="3"><a href="#" aria-current="{{a.cur}}" style="{{a.style}}">{{a.label}}</a></sc-for></nav>
+    <button class="btn" aria-label="Go to a record or page" style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:280px;min-height:40px;padding:0 10px 0 12px;border:1px solid #c9cdd2;border-radius:6px;background:#ffffff;font:inherit;font-size:14px;color:#626872;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Go to a record or page<kbd style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid #c9cdd2;border-radius:4px;padding:0 5px">⌘K</kbd></button><div style="display:flex;align-items:center;gap:10px;border:1px solid #e1e3e6;border-radius:6px;padding:4px 10px"><span style="width:32px;height:32px;border-radius:999px;background:#15171a;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">{{initials}}</span><span style="display:flex;flex-direction:column"><b style="font-size:14px">{{name}}</b><span class="m" style="font-size:12px">{{role}} · Acme Lending</span></span></div>
+  </header>
+  <main style="padding:24px;display:flex;flex-direction:column;gap:16px">
+
+  <sc-if value="{{isBizRecords}}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;align-items:flex-end;gap:12px"><div style="flex:1"><h1>Records</h1><p class="m" style="margin:6px 0 0">You can read Internal and Confidential documents and add notes and tags. Downloads, prints and level changes go to a steward.</p></div></div>
+    <div style="position:relative;min-height:640px">
+      <section class="card"><table class="t"><thead><tr><th>Contract number</th><th>Borrower</th><th>Loan type</th><th>Documents</th><th>Updated</th></tr></thead><tbody>
+        <tr style="background:#f2f3f4"><td><b>300000000006</b></td><td>Sam Turner</td><td>Auto</td><td>3 <span class="pill wn">3 of 4 received</span></td><td class="m">Yesterday</td></tr>
+        <tr><td><b>300000000052</b></td><td>Rhea Okafor</td><td>Mortgage</td><td>5</td><td class="m">2 Dec</td></tr></tbody></table></section>
+      <section class="card" aria-label="Record 300000000006" style="position:absolute;top:-8px;right:-24px;bottom:-24px;width:500px;border-radius:0;box-shadow:-24px 0 48px rgb(10 11 13/.10);padding:20px 24px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><div class="m" style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Record</div><h2 class="mono" style="font-size:24px;font-weight:500">300000000006</h2></div><span class="pill gr">Read only</span><button class="b btn" aria-label="Close record" style="border:0">×</button></div>
+        <div class="m s">Sam Turner · Auto loan</div>
+        <div style="display:flex;justify-content:space-between;border-top:1px solid #e1e3e6;padding-top:10px"><span>Loan agreement <span class="m s">· Confidential</span></span><a href="#" style="color:#15171a">Open</a></div>
+        <div style="display:flex;justify-content:space-between"><span>Payslip — Oct <span class="m s">· Internal</span></span><a href="#" style="color:#15171a">Open</a></div>
+        <div style="display:flex;justify-content:space-between"><span class="m">Restricted · Highly Confidential</span><span class="m s">Not for your role</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e1e3e6;padding-top:12px"><button class="b btn">Add a note</button><button class="b btn">Tags</button><button class="b" disabled title="A Business admin can't download">Download</button><button class="b" disabled>Quarantine</button></div>
+        <p class="m s" style="margin:0">Greyed actions say why on hover and focus: "Ask a Document steward." Business admin and Business user are never the same person.</p>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isGrant}}" hint-placeholder-val="{{ false }}">
+    <div style="background:#ffffff;border-radius:6px;border:1px solid #e1e3e6;display:flex;align-items:center;gap:8px;padding:8px 12px"><button class="b btn">‹ Record</button><b>Loan agreement</b><span class="pill gr">Confidential</span><span style="margin-left:auto"></span><button class="b btn">Find</button><button class="b btn">Download</button><button class="b bp btn" aria-expanded="true">Let IT look</button></div>
+    <div style="height:520px;background:#e8e9eb;border-radius:6px"></div>
+    <section class="card" role="dialog" aria-labelledby="g1" style="position:absolute;top:150px;left:50%;transform:translateX(-50%);width:520px;padding:24px;display:flex;flex-direction:column;gap:14px">
+      <h2 id="g1" style="font-size:20px">Let IT look at this document</h2>
+      <p class="m" style="margin:0">IT can open this one document for a short time to fix a problem. They can't download, print or change it. It's recorded in the audit.</p>
+      <label class="f">Who in IT<select><option>Jordan Lee</option><option>Any IT admin</option></select></label>
+      <label class="f">Ticket or reason<input placeholder="For example: INC-20431, pages show blank"></label>
+      <label class="f">For how long<select><option>30 minutes</option><option>15 minutes</option><option>60 minutes</option></select></label>
+      <p class="m s" style="margin:0">Never for Highly Confidential documents. You can end it any time from Recent activity.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="b btn">Cancel</button><button class="b bp btn">Let IT look</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isItSide}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="background:#15171a;color:#ffffff;border-radius:6px;padding:12px 16px;display:flex;align-items:center;gap:12px"><span class="pill need">Looking</span><span style="flex:1">Dana Cole let you look at <b>Loan agreement</b> (300000000006) for INC-20431. View only.</span><span class="mono">22:14 left</span><button class="b btn" style="background:transparent;color:#ffffff;border-color:#626872">Done</button></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px">
+      <div style="height:640px;background:#e8e9eb;border-radius:6px;display:flex;align-items:center;justify-content:center" class="m">Document pages (no Download, Print, Redact, Level, Comments)</div>
+      <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;font-size:14px"><h2>Technical view</h2><div><span class="m">Stored in</span><div class="mono">primary-a / 2026/12/03</div></div><div><span class="m">Size and pages</span><div>2.1 MB · 12 pages</div></div><div><span class="m">Check</span><div><span class="pill ok">File matches its fingerprint</span></div></div><div><span class="m">Received from</span><div>Loan origination · 3 Dec 10:02</div></div><p class="m s" style="margin:0">When time runs out the page closes and says so. The grant shows under IT admin → Status → Access granted to you and to support.</p></section>
+    </div>
+  </sc-if>
+
+  <p class="m" style="margin:0;font-size:12px">Use the "view" tweak. New screens from the role decisions (claude/Vero-Role-Decisions-2026-12-07.md). No Auditor role (owner, 7 Dec). Built only after the requirements (0109) and 0110 are approved.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["Business admin · Records (read only)","Let IT look · steward grants","Let IT look · IT opens"],"default":"Business admin · Records (read only)"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view ?? 'Business admin · Records (read only)';
+    const tab = (label, cur) => ({ label, cur: cur ? 'true' : 'false', style: `display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:6px;color:#15171a;text-decoration:none;background:${cur ? '#eceef0' : 'transparent'};font-weight:${cur ? 600 : 400}` });
+    const ut = (label, cur) => ({ label, cur: cur ? 'true' : 'false', style: `display:flex;align-items:center;min-height:48px;padding:0 16px;color:#15171a;text-decoration:none;border-bottom:3px solid ${cur ? '#15171a' : 'transparent'};font-weight:${cur ? 600 : 400}` });
+    let areas, name, role, initials;
+    if (v.startsWith('Business')) { areas = [tab('For you'), tab('Records', true), tab('Rules')]; name = 'Priya Shah'; role = 'Business admin'; initials = 'PS'; }
+    else if (v.endsWith('grants')) { areas = [tab('For you'), tab('Records', true), tab('Quarantine')]; name = 'Dana Cole'; role = 'Document steward'; initials = 'DC'; }
+    else { areas = [tab('IT', true)]; name = 'Jordan Lee'; role = 'IT admin'; initials = 'JL'; }
+    return { areas, name, role, initials,
+      isBizRecords: v.startsWith('Business'), isGrant: v.endsWith('grants'), isItSide: v.endsWith('IT opens') };
+  }
+}
+</script>
+</body>
+</html>

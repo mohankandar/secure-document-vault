@@ -22,6 +22,8 @@ R3 includes:
 
 Vero is independent of other products: they may act only as external producers through Vero's published APIs.
 
+The approved v2 screen design (tasks 0111–0117, branch `release/vero-v2`): [docs/design/vero-v2/SPEC.md](docs/design/vero-v2/SPEC.md) and its boards. How today's screens work: [docs/architecture/SCREENS-MAP.md](docs/architecture/SCREENS-MAP.md).
+
 ## Local ports
 
 | Service | Port |

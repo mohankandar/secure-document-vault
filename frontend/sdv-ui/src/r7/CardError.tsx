@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { errorWords, type ErrorWords } from './problemWords'
+import { ErrorCard } from './ui'
 
 // Shared error pieces for every screen (task 0008, finding 24; task 0044): plain words on screen, never the raw
 // error. The words come from errorWords (problemWords.ts): a refusal, not allowed, Vero's fault or no answer, with
@@ -33,20 +34,12 @@ export function FailureNotice({ failure, loadTitle, actionTitle = "The change wa
   return failure.kind === 'action' ? <ActionError title={failure.title ?? actionTitle} failure={failure} /> : <LoadErrorCard title={failure.title ?? loadTitle} failure={failure} onRetry={onRetry} />
 }
 
-/** A card that failed to load. "Try again" reloads only that card; the rest of the page keeps working. */
+/**
+ * A card that failed to load. "Try again" reloads only that card; the rest of the page keeps working. Task 0111
+ * (SPEC §3): the error card, with the reference and code under "Details for support".
+ */
 export function LoadErrorCard({ title, failure, onRetry }: { title: string; failure: Failure; onRetry: () => void }) {
-  return (
-    <section className="v-panel card-error" role="alert" aria-label={title}>
-      {/* Canvas: the title, the words (with the code and reference), then Try again. */}
-      <div className="v-panel-body stack" style={{ gap: 10 }}>
-        <h3 className="card-title">{title}</h3>
-        <p className="muted">{failure.words.text} The rest of the page still works.</p>
-        <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-          <button type="button" className="v-btn primary sm" onClick={onRetry}>Try again</button>
-        </div>
-      </div>
-    </section>
-  )
+  return <ErrorCard title={title} sentence={<>{failure.words.text} The rest of the page still works.</>} reference={failure.words.reference} code={failure.words.code} onRetry={onRetry} />
 }
 
 /** A change that could not be made (save, activate…). Same rules and words. */
