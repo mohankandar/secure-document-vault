@@ -35,9 +35,10 @@ const pagesWords = (n: number) => (n > 0 ? `${n} page${n === 1 ? '' : 's'}` : ''
  * The card's picture slot (Q-9, owner: option B): the first page, asked for only once the card is on screen
  * (IntersectionObserver; "Expand all" never loads rows off screen) and only when mayShowPicture allows it. Until it
  * arrives, and when it fails, the slot keeps the sheet icon (no error for a picture). The object URL is revoked when
- * the card goes away. Seeing the picture is not an opening: nothing else on the page changes.
+ * the card goes away. Seeing the picture is not an opening: nothing else on the page changes. Task 0114: For you's
+ * decision panel uses it too.
  */
-function DocPicture({ docId, allowed }: { docId: string; allowed: boolean }) {
+export function DocPicture({ docId, allowed }: { docId: string; allowed: boolean }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [onScreen, setOnScreen] = useState(false)
   const [url, setUrl] = useState<string | null>(null)

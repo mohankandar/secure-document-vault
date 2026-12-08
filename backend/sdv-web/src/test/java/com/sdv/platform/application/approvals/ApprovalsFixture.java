@@ -421,6 +421,17 @@ final class ApprovalsFixture {
                     .limit(limit).toList();
         }
 
+        @Override public List<RequesterCount> countByRequesterSince(UUID tenantId, Collection<String> requestedBy, Instant since) {
+            Map<String, Map<AccessRequestStatus, Integer>> counts = new java.util.TreeMap<>();
+            rows.values().stream()
+                    .filter(r -> r.tenantId().equals(tenantId) && requestedBy.contains(r.requestedBy()) && !r.requestedAt().isBefore(since))
+                    .forEach(r -> counts.computeIfAbsent(r.requestedBy(), k -> new java.util.EnumMap<>(AccessRequestStatus.class))
+                            .merge(r.status(), 1, Integer::sum));
+            List<RequesterCount> out = new ArrayList<>();
+            counts.forEach((who, byStatus) -> byStatus.forEach((status, n) -> out.add(new RequesterCount(who, status, n))));
+            return out;
+        }
+
         @Override public List<DocumentFacts> findDocumentFacts(UUID tenantId, Collection<UUID> documentIds) {
             if (!TENANT.equals(tenantId)) return List.of();
             return documentIds.stream().map(world.documents::get).filter(Objects::nonNull)

@@ -304,6 +304,22 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
     }
 
     @Override
+    public List<RequesterCount> countByRequesterSince(UUID tenantId, Collection<String> requestedBy, Instant since) {
+        if (requestedBy.isEmpty()) return List.of();
+        return jdbc.query("""
+                select requested_by, status, count(*) as n
+                  from access_requests
+                 where tenant_id=:tenantId and requested_by in (:who) and requested_at>=:since
+                 group by requested_by, status
+                """, new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("who", List.copyOf(requestedBy))
+                .addValue("since", Timestamp.from(since)),
+                (rs, row) -> new RequesterCount(rs.getString("requested_by"),
+                        AccessRequestStatus.valueOf(rs.getString("status")), rs.getInt("n")));
+    }
+
+    @Override
     public List<DocumentFacts> findDocumentFacts(UUID tenantId, Collection<UUID> documentIds) {
         if (documentIds.isEmpty()) return List.of();
         return jdbc.query("""

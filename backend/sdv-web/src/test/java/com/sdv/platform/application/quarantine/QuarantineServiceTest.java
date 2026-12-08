@@ -363,6 +363,41 @@ class QuarantineServiceTest {
         assertEquals(2, count(QuarantineService.RELEASED_ACTION));
     }
 
+    /**
+     * Task 0114: the decision panel lists the documents of an incident whose release waits: by the level check of opening
+     * (the Business Admin reviews no quarantine), others counted; only while a release waits; never a title or reason.
+     */
+    @Test
+    void theApproverSeesTheDocumentsOfAWaitingReleaseTheirLevelOpens() {
+        QuarantineService.IncidentView incident = service.quarantineByFilter(as("restricted", RESTRICTED), november(), 3L, "Leak", "Suspected leak");
+        String id = incident.incidentId().toString();
+        refused("SDV-QUA-010", () -> service.releaseDocuments(as("admin", ADMIN), id, null));
+        service.requestIncidentRelease(as("restricted", RESTRICTED), id, "Investigation closed");
+
+        QuarantineService.ReleaseDocuments standardOnly = service.releaseDocuments(as("admin", ADMIN), id, null);
+        assertEquals(List.of(SensitivityLevel.STANDARD), standardOnly.documents().stream().map(QuarantineService.ReleaseDocument::level).toList());
+        assertEquals(2, standardOnly.hiddenCount(), "Confidential and Highly Confidential counted, not listed");
+        QuarantineService.ReleaseDocument first = standardOnly.documents().getFirst();
+        assertEquals("300000000001", first.primaryIdentifier());
+        assertEquals(Instant.parse("2026-11-02T09:00:00Z"), first.receivedAt());
+        assertTrue(first.inForce());
+        assertNull(standardOnly.next());
+
+        Clearance confidentialAdmin = new Clearance(true, false, List.of("BUSINESS_ADMIN"), false);
+        QuarantineService.ReleaseDocuments more = service.releaseDocuments(as("admin", confidentialAdmin), id, null);
+        assertEquals(2, more.documents().size());
+        assertEquals(1, more.hiddenCount());
+        String text = more.toString();
+        assertFalse(text.contains("Investigation closed") || text.contains("Suspected leak") || text.contains(STD.toString()),
+                "no reason and no document ID");
+
+        refused("SDV-QUA-010", () -> service.releaseDocuments(new QuarantineService.Actor(OTHER_TENANT, "admin", null, ADMIN, "c"), id, null));
+        refused("SDV-QUA-007", () -> service.releaseDocuments(as("admin", ADMIN), "not-an-id", null));
+        String request = service.pendingReleasePage(as("admin", ADMIN), null).items().getFirst().requestId().toString();
+        service.decide(as("admin", ADMIN), request, false);
+        refused("SDV-QUA-010", () -> service.releaseDocuments(as("admin", ADMIN), id, null)); // not after it was decided
+    }
+
     @Test
     void aStewardCantAskToReleaseAnIncidentWithLevelsTheyCantOpen() {
         QuarantineService.IncidentView incident = service.quarantineByFilter(as("restricted", RESTRICTED), november(), 3L, "Leak", "Suspected leak");

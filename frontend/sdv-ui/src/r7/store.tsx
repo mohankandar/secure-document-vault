@@ -18,13 +18,16 @@ export type SearchRequest = { id: number; /** Task 0022: text searched in every 
 let searchRequestSeq = 0
 
 export const AREA_TABS: Record<AreaId, { id: string; label: string }[]> = {
+  // Task 0114: For you (approvals and updates), one page. The old Approvals address opens it (toRoute).
+  foryou: [{ id: 'inbox', label: 'For you' }],
   // Task 0112: one Records page (Home and Records joined); #/home and #/home/home open it (toRoute).
   workspace: [{ id: 'search', label: 'Records' }],
   // Task 0049: the Stewards' quarantine incidents (task 0048).
   quarantine: [{ id: 'incidents', label: 'Quarantine' }],
   // Labels only; the addresses (#/governance/access …) stay the same.
-  // Task 0030: Legal holds after Keeping documents, Approvals (boards Sens-LegalHold and Sens-Approvals). Task 0032: Reports last.
-  governance: [{ id: 'access', label: 'People & roles' }, { id: 'roles', label: 'Roles & permissions' }, { id: 'retention', label: 'Keeping documents' }, { id: 'holds', label: 'Legal holds' }, { id: 'restrictions', label: 'Restrictions' }, { id: 'metadata', label: 'Search fields' }, { id: 'approvals', label: 'Approvals' }, { id: 'notifications', label: 'Notifications' }, { id: 'reports', label: 'Reports' }, { id: 'audit-report', label: 'Audit report' }, { id: 'licence', label: 'Licence' }],
+  // Task 0030: Legal holds after Keeping documents (board Sens-LegalHold). Task 0032: Reports last. Task 0114 (SPEC §9):
+  // Approvals moved to For you.
+  governance: [{ id: 'access', label: 'People & roles' }, { id: 'roles', label: 'Roles & permissions' }, { id: 'retention', label: 'Keeping documents' }, { id: 'holds', label: 'Legal holds' }, { id: 'restrictions', label: 'Restrictions' }, { id: 'metadata', label: 'Search fields' }, { id: 'notifications', label: 'Notifications' }, { id: 'reports', label: 'Reports' }, { id: 'audit-report', label: 'Audit report' }, { id: 'licence', label: 'Licence' }],
   // Task 0113: "Access granted" holds the looks someone let this IT admin have at a document (Let IT look).
   tenant: [{ id: 'storage', label: 'Storage' }, { id: 'authentication', label: 'Sign-in' }, { id: 'integrations', label: 'Integrations' }, { id: 'notifications', label: 'Notifications' }, { id: 'problems', label: 'Problems' }, { id: 'it-look', label: 'Access granted' }, { id: 'audit-report', label: 'Audit report' }, { id: 'about', label: 'About' }],
   operations: [{ id: 'overview', label: 'Overview' }, { id: 'problems', label: 'Problems' }, { id: 'storage', label: 'Storage' }, { id: 'health', label: 'Health' }, { id: 'audit', label: 'Audit' }, { id: 'about', label: 'About' }],
@@ -34,6 +37,8 @@ export const AREA_TABS: Record<AreaId, { id: string; label: string }[]> = {
 const toRoute = (area: string | undefined, tab: string | undefined): Route | null => {
   // Task 0112: Home is now the Records page's start; its old address keeps working.
   if (area === 'home') return { area: 'workspace', tab: 'search' }
+  // Task 0114: Approvals are in For you; the old address (and the server's "Approval waiting" links) open it.
+  if (area === 'governance' && tab === 'approvals') return { area: 'foryou', tab: 'inbox' }
   if (!area || !Object.prototype.hasOwnProperty.call(AREA_TABS, area)) return null
   const tabs = AREA_TABS[area as AreaId]
   // Old addresses: Intake and Incidents are now Problems (task 0011); Environment and Configuration are now About (task 0012).
@@ -47,7 +52,8 @@ const parseHash = (): Route | null => {
 
 /**
  * Task 0081: links in e-mail, Teams and Slack are paths (/governance/approvals), as the server can't put a fragment in a
- * link. A path of one known area, with or without its tab, is that route; anything else is none.
+ * link. A path of one known area, with or without its tab, is that route; anything else is none. Task 0114:
+ * /governance/approvals is For you.
  */
 export function routeFromPath(pathname: string): Route | null {
   const parts = pathname.replace(/\/+$/, '').split('/')
@@ -57,7 +63,7 @@ export function routeFromPath(pathname: string): Route | null {
   return toRoute(area, tab)
 }
 
-/** Without a route in the address, a link's path becomes the route: /governance/approvals → /#/governance/approvals. */
+/** Without a route in the address, a link's path becomes the route: /governance/approvals → /#/foryou/inbox. */
 export function adoptPathRoute(): void {
   if (parseHash()) return
   const route = routeFromPath(window.location.pathname)
@@ -72,7 +78,8 @@ export const useStore = () => {
   return value
 }
 
-const AREA_ORDER: AreaId[] = ['workspace', 'quarantine', 'governance', 'tenant', 'operations']
+/** The top bar's order (SPEC §3): For you, Records, Quarantine, Admin, IT, Operations. */
+const AREA_ORDER: AreaId[] = ['foryou', 'workspace', 'quarantine', 'governance', 'tenant', 'operations']
 
 /** The role the session names first, in this order; Business user when it names none of them. */
 const primaryRole = (roles: string[]): RoleId =>
@@ -113,6 +120,9 @@ function useStoreValue() {
   // The person's own Recently viewed list as Records last loaded it; the search list offers matching records from it
   // (task 0022).
   const [recentRecords, setRecentRecords] = useState<RecentRecord[] | null>(null)
+  // Task 0114: For you's count on the top bar reads again when this moves (a decision, a notice marked read).
+  const [forYouRevision, setForYouRevision] = useState(0)
+  const forYouChanged = useCallback(() => setForYouRevision((x) => x + 1), [])
 
   useEffect(() => {
     let active = true
@@ -165,6 +175,7 @@ function useStoreValue() {
     toasts, toast, dismissToast: (id: number) => setToasts((l) => l.filter((t) => t.id !== id)),
     caps, can,
     records, setRecords, selectedRef, setSelectedRef, openDocId, setOpenDocId, resultsShown, setResultsShown, recentRecords, setRecentRecords,
+    forYouRevision, forYouChanged,
   }
 }
 

@@ -121,6 +121,14 @@ public interface AccessRequestRepository {
      */
     List<AccessRequest> findDecidedSince(UUID tenantId, Instant since, int limit);
 
+    /**
+     * Task 0114: how many requests each of these people made at or after {@code since}, by status (one row per person
+     * and status that has any). Counts only, for the decision panel's "this person's requests, last 30 days".
+     */
+    List<RequesterCount> countByRequesterSince(UUID tenantId, Collection<String> requestedBy, Instant since);
+
+    record RequesterCount(String requestedBy, AccessRequestStatus status, int count) { }
+
     /** The documents' facts a Business Admin may see, plus what the server needs to work out levels and records. */
     List<DocumentFacts> findDocumentFacts(UUID tenantId, Collection<UUID> documentIds);
 

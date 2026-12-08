@@ -13,7 +13,7 @@ This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For
 ### Start-up and sign-in
 
 - `main.tsx` loads `r7/entry` and mounts it.
-- `entry.tsx` runs `adoptLinkPath` (an approval link in the address) and `adoptPathRoute`, then renders `SignInGate`, which renders `R7App` keyed by a sign-in epoch.
+- `entry.tsx` runs `adoptLinkPath` (`forYouRules.ts`: an approval link in the address; the token goes to sessionStorage `vero.approvalLink` and the address becomes `#/foryou/inbox`) and `adoptPathRoute`, then renders `SignInGate`, which renders `R7App` keyed by a sign-in epoch.
 - `SignInGate.tsx` has three phases: working, in and out.
   - `auth.ts` loads the sign-in settings from `GET /api/v1/session/sign-in` and runs OIDC with PKCE.
   - Tokens are kept in memory only. Sign-out is shared between tabs through the BroadcastChannel `sdv-sign-out`.
@@ -35,7 +35,8 @@ This map lists every screen of the R7 interface in `frontend/sdv-ui/src/r7`. For
 
 `store.tsx`:
 
-- **Route.** Hash routing `#/area/tab`, with `AREA_TABS` for each area. `routeFromPath` turns link paths into routes.
+- **Route.** Hash routing `#/area/tab`, with `AREA_TABS` for each area. `routeFromPath` turns link paths into routes. Task 0114: `#/governance/approvals` (and the path `/governance/approvals` that the server's "Approval waiting" messages link to, `VeroEvent.APPROVAL_WAITING`) opens For you (`toRoute`).
+- **For you count.** `forYouRevision` / `forYouChanged()` (task 0114): For you bumps it after a decision or a notice marked read, so the top bar's count reads again.
 - **Session.** Read from `GET /api/v1/session`. A failure reads "Session did not load".
 - **Roles.** `primaryRole`, `heldRoles` and `areas` come from `ROLES` in `model.ts`. `can(capability)` checks the session's capabilities.
 - **Theme.** Light, Dark or System, kept in localStorage `sdv.r7.theme`.
@@ -47,6 +48,7 @@ Roles map to areas in `model.ts` `ROLES`. `Shell.tsx` also checks a capability f
 
 | Area | Roles | Capability checked by `Shell` |
 |---|---|---|
+| `foryou` (For you, task 0114) | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN` | any of `APPROVE_SENSITIVE_ACCESS`, `CHANGE_SENSITIVITY_LEVEL` |
 | `workspace` (Records) | `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN` (reads only, tasks 0110 and 0112) | `SEARCH_RECORDS` |
 | `quarantine` | `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD` | `QUARANTINE_DOCUMENTS` |
 | `governance` | `BUSINESS_ADMIN` | any of `CONFIGURE_ROLE_PERMISSIONS`, `CONFIGURE_RETENTION`, `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_BUSINESS_LIMITS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT` |
@@ -54,15 +56,15 @@ Roles map to areas in `model.ts` `ROLES`. `Shell.tsx` also checks a capability f
 | `operations` | `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES` |
 | `system` | development builds only | none |
 
-If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role". Since task 0112 there is no `home` area: the old `#/home` address opens Records (`store.tsx` `toRoute`), and Records comes first in `AREA_ORDER`, so every role with it (the Business admin too) lands there.
+If the area is not allowed, `AccessBoundary` shows "This page isn't part of your role". Since task 0112 there is no `home` area: the old `#/home` address opens Records (`store.tsx` `toRoute`). Task 0114: `AREA_ORDER` puts For you first on the bar (SPEC §3), but opening Vero without an address still lands on Records for every role that has it (`Shell.tsx`), else on the role's own area.
 
 ### Shell, top bar and account menu
 
 - **`Shell.tsx`**
-  - The top bar tabs come from the person's areas; since task 0111 the Business admin area is named "Admin" and Platform operations "Operations". The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`) in red (`countTone: 'bad'`).
+  - The top bar tabs come from the person's areas; since task 0111 the Business admin area is named "Admin" and Platform operations "Operations". The Operations tab shows an incident count from `opSummary` (`GET /api/v1/operations/summary`) in red (`countTone: 'bad'`). Task 0114: the For you tab shows `useForYouCount` (`ForYou.tsx`): for an approver `GET /api/v1/admin/access-requests` plus the `total` of `GET /api/v1/admin/quarantine-releases` (yellow, `countTone: 'needs'`; it replaced the old Approvals tab's count), for a Steward the unseen decisions on their requests plus the unread corrected-document notices (`GET /api/v1/business/access-requests`, `GET /api/v1/business/intake-notices`); read again when the area changes or For you calls `forYouChanged`.
   - The command palette opens with Cmd or Ctrl+K. Phones get a bottom navigation bar.
   - `Records` stays mounted while hidden (also while an entity is being chosen), so a search survives a visit to another area.
-  - `RequestNotices` and `IntakeNotices` (`Notices.tsx`) are always mounted.
+  - `RequestNotices` and `IntakeNotices` (`Notices.tsx`) are mounted on every area except For you, whose Updates group shows the same (task 0114).
   - Loading shows `Loading` from `Mark.tsx`: nothing for 0.3 s, then the mark draws in with "Connecting to Vero…". A session error shows `SessionError`, an `ErrorCard` "Your session didn't start." whose Try again reloads. While an entity is being chosen, `EntityChooser` shows.
 - **`topbar/TopBar.tsx`** is a product-neutral bar: brand (the `mark` prop and the name), tabs (with `count` and `countTone`) and account button. `topbar/topbar.css` styles it to the v2 frame (task 0111): 60 px bar, 44 px tabs, the chosen tab on `--tab-on`, a 300 px ⌘K box, an ink avatar.
 - **`Mark.tsx`** (task 0111): `Mark`, the page-and-seal mark (no letters, so it survives a rename), and `Loading`, the wait shown everywhere.
@@ -89,9 +91,10 @@ If the area is not allowed, `AccessBoundary` shows "This page isn't part of your
 
 - `ui.tsx` holds the shared formatters and components:
   - formatters: `fmtDate`, `fmtDateTime`, `fmtRel`, `humanize`, `levelWords`
-  - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`, `Pager` (Next 50 and First page; task 0108 moved it here from `Restrictions.tsx`)
+  - components: `Panel`, `Callout`, `Empty`, `Skeleton`, `ErrorState`, `Switch`, `Seg`, `Tabs`, `Drawer`, `Dialog`, `Toasts`, `Meter`, `PageHead`, `TechDetails`, `Banner`, `Badge`, `Status`, `SensitiveMark`, `Pager` (Next page and First page; task 0108 moved it here from `Restrictions.tsx`; task 0114: "Next page", not a fixed "Next 50")
   - task 0111 (SPEC §4): `SkeletonRows`, `EmptyCard`, `ErrorCard`, `Tiles` and `Tile`, `FoldGroup`, `FilterRow` and `FilterButton`, `GroupTabs`, `CenterCard`
   - task 0112: `useMediaQuery` (moved from the old `Workspace.tsx`); `FilterButton` `expanded` (a button that opens a small panel: `aria-expanded`, not `aria-pressed`); `Drawer` `full` (a full-height sheet below 900 px, used by All filters)
+  - task 0114: `FoldGroup` `meta` (a short line after the count); Esc closes only the panel or dialog on top (`useEscape` checks the last `aria-modal` on the page), so Esc in the decline dialog doesn't also close the decision panel
   - `Drawer` is the overlay panel from the right (480 px, `wide` 720 px) from 900 px up and a bottom sheet below it or with `sheet`; it slides out in 160 ms on × or the scrim (Esc closes at once) and no longer moves the page aside. `Drawer` and `Dialog` keep focus inside (`useFocusInside`) and give it back on close.
 - `r7.css` holds the colour, type and spacing tokens. Since task 0111 they are the v2 tokens of `docs/design/vero-v2/SPEC.md` §2 (`--page`, `--surface`, `--ink`, `--on-ink`, `--muted`, `--line`, `--field`, `--needs`, `--warn-*`, `--ok-*`, `--bad-*`, `--tab-on`, `--kind-*`; light and dark), with the older names pointing at them; 6 px radius, 24 px `--gutter`, the motion values (`--ease-out`, `--press`, `--panel-in` 220 ms, `--panel-out` 160 ms). Motion rules: press scales to .97; hover only on a fine pointer; under reduced motion only opacity moves. Every screen uses these tokens; a one-off value in a screen is a bug, as the file says.
 - `brand.ts` sets `PRODUCT_NAME = 'Vero'`.
@@ -195,6 +198,38 @@ SPEC §5, boards ViewerV2, ViewerDark, IpadV2.
 - **`IntakeNotices`**
   - **Shows:** notices of corrected documents that were sent again.
   - **Calls:** `GET /api/v1/business/intake-notices`, then `POST /api/v1/business/intake-notices/read`.
+- `isDecision`, `decisionTime`, `unseenDecisions`, `markViewed`, `useSeenRevision` and `noticeLine` are also used by For you's Updates (task 0114).
+- Both pop-ups are not shown while For you is open (`Shell.tsx`).
+
+### For you (`ForYou.tsx`, `ForYouPanel.tsx`, `forYouRules.ts`; task 0114)
+
+SPEC §6, boards `ForYouV2` (+`ForYouDark`), `IpadV2` "For you · decision sheet". Route `#/foryou/inbox`; `#/governance/approvals` opens it. It replaced Admin › Approvals (`Approvals.tsx`, `ApprovalLink.tsx`, `approvalLinkWords.ts`, deleted).
+
+- **Who:** the Business admin (`APPROVE_SENSITIVE_ACCESS`) sees Needs you and Decided recently; a Steward (`CHANGE_SENSITIVITY_LEVEL`) sees Updates (a Business admin who is also a Steward sees all three). A Steward who is no approver reads "Only a Business admin decides requests. Your own requests and the updates for you are here."; anyone else in the area gets the warn callout "Only a Business admin decides requests".
+- **Tiles** (`Tiles`/`Tile`, `forYouRules.ts` `TILES`, `tileOf`, `tileCounts`): Downloads (blue), Prints (green), Lower level (grey: `LOWER_LEVEL`, `LOWER_RECORD_LEVEL`), Legal holds (red: `REDACT_HELD`, `RELEASE_HOLD`), Quarantine releases (orange; with nobody chosen it counts the server's `total`). A tile filters the list; pressed again it shows every kind.
+- **Needs-you line** (`needsLine`): yellow "Needs you: N" (access requests' `requestCount` plus the release requests' `total`) · oldest · "N expires today" · `EXPIRY_NOTE` "requests nobody decides expire after N days" (`pendingExpiryDays`; never "and the requester is told": nobody is told on expiry). Nothing waiting: green "All clear · nothing is waiting for your decision".
+- **Tools:** Requested by (select), Group by contract (checkbox), Oldest first / Newest first (select), Select / Done selecting.
+- **Needs you** (`FoldGroup`, open): light contract headers (`groupHead`: identifier, label, count, people, "decided one by one" / "whole contract: decided on its own"; each incident on its own header "Quarantine incident") with Select all; rows (`RequestRow`) are one button each, no decide buttons: kind (small capitals), "<who> wants to … · “reason”" (`requestWhat`, `releaseWhat`; every kind in its own words), level (`levelCell`: "Confidential → Standard" for a lowering, "Held · …" on hold), age (`waitedFor`; "today" in the warn colour when it expires today, `itemExpiresToday`: `requestedAt` + `pendingExpiryDays`, a release's `expiresAt`), ›. "From your e-mail" tag on the link's request. Without grouping one list that names the contract in each row. At most 20 contracts (`GROUPS_SHOWN`) before "Show all contracts". Release requests come 50 at a time with `Pager` under the list. Empty: "Nothing needs you right now" card; filters matching none: "No waiting request matches these filters."
+- **Updates** (`Updates`, folded for an approver, open for a Steward): corrected documents sent again (`sentAgainLine`, Vero's words, never the server's `message`) with Mark as read and Mark all/these N as read (`POST /api/v1/business/intake-notices/read`); decisions on their requests in the last 30 days (`noticeLine`), unseen ones marked New, with Mark as read (`markViewed`, this browser); their requests still waiting (`waitingOwnLine`).
+- **Decided recently** (`FoldGroup`, folded): `GET /api/v1/admin/access-requests/decided` (every Business admin's decisions, last 30 days, newest first, at most 50; `decidedWhat`, `decidedMeta`); never the reason or the requester.
+- **Decision panel** (`ForYouPanel.tsx` `DecisionPanel`, a `Drawer`: from the right, a sheet below 900 px): eyebrow `panelKind`, title `panelTitle`, identifier label and number; e-mail note "Opened from the link in your e-mail, which asks to approve/decline it."; Asked by / When (+ a release's expiry) / Reason (none for releases: the server sends none) / Level; document card (`DocPicture` from `RecordsResults.tsx`, first page only when `mayPicture`: `VIEW_PDF`, one document, Standard or Confidential, never Highly Confidential; a failed picture keeps the sheet) with "Open in the viewer" (`Viewer` with a record made from the request, back label "For you"); a quarantine release's documents (`ReleaseDocumentList`); **If you approve:** (`approveEffect`: a print or download once within `grantHours` hours of the approval, with the time if approved now; a lowering from `ownLevel` / `levelAfter` / `accessUnchanged`; a whole contract: the contract's level, now and for documents that arrive later, a document with a higher own level keeps it (`AccessRequestService.lowerRecord` sets the record's level only); held redaction and hold release as before); the requester's last 30 days (`historyWords` from `requesterLast30Days`); "Also waiting on this contract" (`alsoWaiting`, from the list); "You can’t decide your own request: Vero refuses it."; footer: keys hint, Decline…, Approve (the only filled button). After a decision the next shown request opens (`nextAfter`); a refusal stays in the panel as "Not approved" / "Not declined" with the catalog's words (`refusalText`).
+- **Keys** (`panelKey`, `isTyping`): A approve, D decline (opens the dialog), J / K next / previous (J opens the first when no panel is open), Esc closes (the `Drawer`'s); never while typing, with a modifier, or while another dialog is open.
+- **Decline** (`DeclineDialog`): a reason of 3 to 500 characters (`DECLINE_REASON_MIN`/`MAX`, `declineReasonProblem`) with a counter (`declineCount`) and the help line `DECLINE_HELP` "Say why, in a sentence." (never a promise that the requester is told: the server takes no reason today, open question Q-11). The reason is sent as `{reason}`; today's server ignores it.
+- **Select several:** checkboxes show on hover (fine pointer), with Select, or while any is ticked; never for a whole contract, a held redaction, a hold release or a quarantine release (`tickable`, `untickableWhy`); at most `BULK_MAX` 100 (`tick`). The light bar at the bottom (`BulkBar`): "N selected · <what is ticked>" (`tickedSummary`) · Clear · Decline N (asks the reason) · Approve N. Items not decided are listed in the catalog's words for their code (`bulkProblemLine`, `itemWords`).
+- **E-mail link** (task 0082): the token in sessionStorage `vero.approvalLink` is opened once; a waiting request opens in the panel marked "From your e-mail" (also when the list doesn't hold it). Deciding it with the link's own action goes through the link (`approvalLinkDecide`, audited as the link's use); any other decision uses the normal call; either way the token is put aside. A link that can't open its request shows a callout: `linkWords` title and, for a refusal, `linkRefusalWords` by platform-core's refusal name (never the server's `message`); "This link can’t be used here." with the catalog words when the call fails (`SDV-NTF-007`, `SDV-NTF-008`); Close puts the token aside.
+- **Calls:**
+  - `GET /api/v1/admin/access-requests` (`PendingList.grantHours`, each request's `requesterLast30Days`, task 0114)
+  - `GET /api/v1/admin/access-requests/decided`
+  - `POST /api/v1/admin/access-requests/{id}/approve`; `POST .../{id}/decline` with `{reason}`
+  - `POST /api/v1/admin/access-requests/decisions` with `{decision, requestIds}` (+ `reason` for a decline), at most 100
+  - `GET /api/v1/admin/quarantine-releases?after=` (50 a page, `total`); `POST .../{id}/approve`; `POST .../{id}/decline` with `{reason}`
+  - `GET /api/v1/admin/quarantine-releases/incidents/{incidentId}/documents?after=` (task 0114: 50 a page with `next`; `hiddenCount` "and N more you can’t open"; refuses `SDV-QUA-010` when no release waits, `SDV-APR-005` for non-approvers)
+  - `POST /api/v1/approval-links/open`, `POST /api/v1/approval-links/decide` (`{token}`)
+  - `GET /api/v1/business/documents/{id}/viewer/first-page` (the panel's picture)
+  - Stewards: `GET /api/v1/business/access-requests`, `GET /api/v1/business/intake-notices`, `POST /api/v1/business/intake-notices/read`
+- **Loading:** `SkeletonRows` for the list, Decided recently and Updates; "Reading the documents…" in a release's list; "Opening the link from your e-mail…".
+- **Error:** `FailureNotice` cards ("Requests didn't load", "Incident release requests didn't load", "Recent decisions didn't load"); a `Callout` for a release's documents and a Steward's requests; decision refusals in the panel or above the list.
+- **CSS:** `.fy-*` in `r7.css` (tokens only; rows become two lines and the panel a sheet below 900 px, targets at least 44 px).
 
 ### Quarantine (`Quarantine.tsx`, `quarantineWords.ts`)
 
@@ -227,7 +262,7 @@ SPEC §5, boards ViewerV2, ViewerDark, IpadV2.
 
 - **Who:** `BUSINESS_ADMIN`.
 - **Frame:** `AreaFrame` gives the crumbs, title, lede and tab bar for every tab of this area. IT and Platform operations use it too. Since task 0111 it takes `groups` (`AreaGroup`, `groupFor` in `ui.tsx`): group tabs above the page tabs, the page tabs cut to the chosen group; no area passes groups yet (0116).
-- **Approvals badge:** counts `GET /api/v1/admin/access-requests` plus the `total` of `GET /api/v1/admin/quarantine-releases` (task 0108).
+- Task 0114: Approvals and their count moved to For you (see above); no tab of this area counts anything now.
 
 | Tab | Component | Calls | States |
 |---|---|---|---|
@@ -237,7 +272,6 @@ SPEC §5, boards ViewerV2, ViewerDark, IpadV2.
 | Legal holds | `LegalHolds.tsx` | `GET /api/v1/admin/legal-holds/documents?identifier=` (350 ms pause after typing); `POST /api/v1/admin/legal-holds` once per document; `POST /api/v1/admin/legal-holds/{holdId}/release`; `GET /api/v1/admin/legal-holds/release-requests` | empty list; `FailureNotice` |
 | Restrictions | `Restrictions.tsx`, `restrictionWords.ts` | `GET /api/v1/admin/restrictions`, `.../records?after=`, `.../level-changes?after=` | needs `VIEW_RESTRICTIONS` |
 | Search fields | `SearchFields.tsx`, `FieldList.tsx` | see below | the order is read back after saving |
-| Approvals | `Approvals.tsx`, `ApprovalLink.tsx` | see below | see below |
 | Notifications | `NotificationsBusiness.tsx` | see below | `SDV-NTF-007` means notifications are switched off |
 | Reports | `Reports.tsx`, `storageWords.ts` | see below | see below |
 | Audit report | `AuditReports.tsx` | see "Audit report" below | see below |
@@ -259,22 +293,6 @@ The calls:
   - `POST .../import`
 
 Fields are reordered by dragging.
-
-### Approvals
-
-The calls:
-
-- `GET /api/v1/admin/access-requests`
-- `GET .../decided`
-- deciding:
-  - one request: `POST .../access-requests/{id}/{decision}`
-  - in bulk: `POST .../access-requests/decisions` (`BULK_MAX` 100)
-- quarantine releases:
-  - `GET /api/v1/admin/quarantine-releases?after=` (50 a page with `Pager`; the heading counts `total`)
-  - `POST .../{id}/approve|decline`
-- approval links (`ApprovalLink.tsx`): `POST /api/v1/approval-links/open` and `POST /api/v1/approval-links/decide`. The link token is kept in sessionStorage `vero.approvalLink`; `entry.tsx` adopts it from the address.
-
-The screen has kind chips, a requester filter, grouping and review dialogs.
 
 ### Notifications (Business admin)
 
@@ -527,9 +545,6 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - `frontend/sdv-ui/src/main.tsx`
 - `frontend/sdv-ui/src/vite-env.d.ts`
 - `frontend/sdv-ui/src/r7/About.tsx`
-- `frontend/sdv-ui/src/r7/ApprovalLink.tsx`
-- `frontend/sdv-ui/src/r7/approvalLinkWords.ts`
-- `frontend/sdv-ui/src/r7/Approvals.tsx`
 - `frontend/sdv-ui/src/r7/AuditLog.tsx`
 - `frontend/sdv-ui/src/r7/AuditReports.tsx`
 - `frontend/sdv-ui/src/r7/auditReportWords.ts`
@@ -543,6 +558,9 @@ Route `#/tenant/it-look` (tab "Access granted"). Board RoleScreens view 4 and Ip
 - `frontend/sdv-ui/src/r7/entry.tsx`
 - `frontend/sdv-ui/src/r7/FieldList.tsx`
 - `frontend/sdv-ui/src/r7/firstStartWords.ts`
+- `frontend/sdv-ui/src/r7/ForYou.tsx`
+- `frontend/sdv-ui/src/r7/ForYouPanel.tsx`
+- `frontend/sdv-ui/src/r7/forYouRules.ts`
 - `frontend/sdv-ui/src/r7/Governance.tsx`
 - `frontend/sdv-ui/src/r7/Integrations.tsx`
 - `frontend/sdv-ui/src/r7/KeepingDocuments.tsx`
@@ -613,13 +631,11 @@ File paths are relative to `frontend/sdv-ui/src/`.
 | File:line | Kind | Observation |
 |---|---|---|
 | `r7/About.tsx:52` | naming | The Build line falls back to `'SDV'` when the server sends no `productCode`. |
-| `r7/ApprovalLink.tsx:44` | defect | `REDACT_HELD`, `RELEASE_HOLD` and `LOWER_RECORD_LEVEL` requests all read "Lower the level of one document". |
-| `r7/ApprovalLink.tsx:47` | doc-code gap | Shows the server's `message`, against the task 0044 rule that screens never show server text. |
 | `r7/Sensitivity.tsx:239` | doc-code gap | The request text says "within 24 hours" as a fixed value. |
 | `r7/LegalHolds.tsx:93` | defect | The search label is fixed as "Contract number" instead of the record's own identifier label. |
-| `r7/ui.tsx:289` | defect | The `Pager` button text "Next 50" is fixed; the page size comes from the server (Restrictions, Quarantine and Approvals use it). |
 | `r7/EntityChoice.tsx:72` | unused | Tells a Business Admin they can activate further entities, but no screen calls `POST /api/v1/admin/entities/{slotId}/activate`. |
 | `r7/Licence.tsx:25` | doc-code gap | Shows the server's `clockMessage` text. |
+| `r7/Notices.tsx:143` | doc-code gap | The `IntakeNotices` pop-up shows the server's notice `message` text (For you's Updates uses its own words, `sentAgainLine`). |
 | `r7/NotificationsIt.tsx:78` | doc-code gap | Shows the server's `reason` text next to the code. |
 | `r7/Governance.tsx:99` | naming | The People & roles banner names an outside sign-in product as an example, against the independence rule. |
 | `r7/Integrations.tsx:333` | naming | The "Where the secret is kept" placeholder starts with an outside sign-in product's name. |
@@ -630,7 +646,6 @@ File paths are relative to `frontend/sdv-ui/src/`.
 | `r7/topbar/TopBar.tsx:21` | unused | The `extra` prop is never passed by `Shell`. |
 | `r7/topbar/AccountMenu.tsx:18` | unused | `AccountPerson.entity` is never set. |
 | `r7/liveApi.ts:254` | unused | `recordLevelHistory` has no caller. |
-| `r7/Approvals.tsx:49` | unused | `waitingSummary` has no caller. |
 | `r7/opsWords.ts:146` | unused | `setOnPurpose` has no caller. |
 | `r7/notificationWords.ts:20` | unused | `frequencyWords` is used only by tests. |
 | `api.ts:6` | unused | `LOCAL_ISOLATION_ENTITY_ID` is used only by tests. |

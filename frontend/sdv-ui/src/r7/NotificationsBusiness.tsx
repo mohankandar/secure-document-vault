@@ -43,7 +43,7 @@ export function NotificationsBusiness() {
       </div>
       <div className="ntf-add">
         <AddRecipient roles={RECIPIENT_ROLES} onAdd={async (role, userId, email) => { const r = await addBusinessRecipient(role ?? '', userId, email); setData((d) => (d ? { ...d, people: [...d.people, r] } : d)) }} />
-        <small className="faint">The user ID is the one Vero shows for the person, for example in Approvals.</small>
+        <small className="faint">The user ID is the one Vero shows for the person, for example in For you.</small>
       </div>
     </Panel>
   </section>

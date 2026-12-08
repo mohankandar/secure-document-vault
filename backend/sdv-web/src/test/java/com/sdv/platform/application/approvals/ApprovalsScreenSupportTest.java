@@ -175,4 +175,37 @@ class ApprovalsScreenSupportTest {
         w.build();
         assertEquals(3, w.approvals.pending(TENANT, null, null, "c").pendingExpiryDays());
     }
+
+    /**
+     * Task 0114: the decision panel's "this person's requests, last 30 days" (counts only, by the requester, the waiting
+     * request included; older ones left out) and the grant window behind "If you approve: …".
+     */
+    @Test
+    void eachWaitingRequestCarriesItsRequestersLastThirtyDaysAndTheListTheGrantWindow() throws Exception {
+        ask(RS, H2, "DOWNLOAD");                                   // 39 days old by the end: left out
+        w.clock.advance(Duration.ofDays(31));
+        ask(RS, H2, "DOWNLOAD");                                   // expires undecided after 7 days
+        UUID declined = ask(RS, H1, "PRINT");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", declined.toString(), Decision.DECLINE, "c");
+        w.clock.advance(Duration.ofDays(8));
+        ask(RS, H2, "PRINT");                                      // waiting
+        UUID approved = ask(RS, H1, "DOWNLOAD");
+        w.approvals.decide(TENANT, ADMIN, "Bea Admin", approved.toString(), Decision.APPROVE, "c");
+        ask(RS_2, H1, "PRINT");                                    // someone else, waiting
+
+        AccessRequestService.PendingList list = w.approvals.pending(TENANT, null, null, "c");
+        List<AccessRequestService.PendingRequestView> waiting = list.groups().stream().flatMap(g -> g.requests().stream()).toList();
+        assertEquals(2, waiting.size());
+        assertEquals(new AccessRequestService.RequesterHistory(4, 1, 1, 1),
+                waiting.stream().filter(v -> v.requester().equals("Person " + RS)).findFirst().orElseThrow().requesterLast30Days());
+        assertEquals(new AccessRequestService.RequesterHistory(1, 0, 0, 0),
+                waiting.stream().filter(v -> v.requester().equals("Person " + RS_2)).findFirst().orElseThrow().requesterLast30Days());
+        assertEquals(24, list.grantHours(), "the default grant window");
+        String json = JSON.writeValueAsString(list);
+        assertTrue(json.contains("\"requesterLast30Days\":{\"asked\":4,\"approved\":1,\"declined\":1,\"expired\":1}"), json);
+
+        w.settings = new ApprovalSettings("24", "7", TENANT + "=6", "");
+        w.build();
+        assertEquals(6, w.approvals.pending(TENANT, null, null, "c").grantHours());
+    }
 }

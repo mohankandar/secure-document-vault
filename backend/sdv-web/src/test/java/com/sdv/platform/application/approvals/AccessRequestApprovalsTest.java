@@ -432,8 +432,10 @@ class AccessRequestApprovalsTest {
         JsonNode first = JSON.readTree(json).at("/groups/0/requests/0");
         assertEquals(new TreeSet<>(List.of("requestId", "kind", "scope", "primaryIdentifier", "primaryIdentifierLabel",
                 "receivedAt", "pageCount", "documentCount", "position", "level", "requestedLevel", "requester", "reason",
-                "requestedAt", "documentId", "ownLevel", "recordLevel", "levelAfter", "accessUnchanged")), keys(first),
-                "exactly these fields (task 0029 0.5 adds the four level fields)");
+                "requestedAt", "documentId", "ownLevel", "recordLevel", "levelAfter", "accessUnchanged", "requesterLast30Days")),
+                keys(first), "exactly these fields (task 0029 0.5 adds the four level fields; task 0114 the requester's counts)");
+        assertEquals(new TreeSet<>(List.of("asked", "approved", "declined", "expired")), keys(first.get("requesterLast30Days")),
+                "counts only: never which documents or why");
         assertEquals(new TreeSet<>(List.of("primaryIdentifier", "primaryIdentifierLabel", "requests")),
                 keys(JSON.readTree(json).at("/groups/0")));
         String lower = json.toLowerCase();

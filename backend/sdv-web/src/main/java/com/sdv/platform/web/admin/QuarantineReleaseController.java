@@ -44,6 +44,13 @@ public class QuarantineReleaseController {
         return noStore(quarantine.pendingReleasePage(approver(), after));
     }
 
+    /** Task 0114: the documents of an incident whose release waits, a page at a time, for the decision panel. */
+    @GetMapping("/incidents/{incidentId}/documents")
+    public ResponseEntity<QuarantineService.ReleaseDocuments> documents(@PathVariable String incidentId,
+                                                                        @RequestParam(name = "after", required = false) String after) {
+        return noStore(quarantine.releaseDocuments(approver(), incidentId, after));
+    }
+
     @PostMapping("/{requestId}/approve")
     public ResponseEntity<QuarantineService.ReleaseRequestView> approve(@PathVariable String requestId) {
         return noStore(quarantine.decide(approver(), requestId, true));

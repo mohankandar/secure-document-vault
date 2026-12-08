@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Building2, FileSearch, Layers, Search, ServerCog, ShieldAlert, ShieldCheck, CornerDownLeft, UserRound } from 'lucide-react'
+import { Building2, FileSearch, Inbox, Layers, Search, ServerCog, ShieldAlert, ShieldCheck, CornerDownLeft, UserRound } from 'lucide-react'
 import { AREA_TABS, StoreProvider, useStore } from './store'
 import { type AreaId, type RoleId } from './model'
 import { opSummary } from './liveApi'
@@ -10,6 +10,7 @@ import { getLocalTestPersona, localRoleSwitchEnabled, setLocalTestPersona, type 
 import { endOidcSession, isLocalSecurityMode } from '../auth'
 import { Records } from './Records'
 import { Governance } from './Governance'
+import { ForYou, useForYouCount } from './ForYou'
 import { TenantAdmin } from './TenantAdmin'
 import { Operations } from './Operations'
 import { Quarantine } from './Quarantine'
@@ -22,6 +23,8 @@ import { EntityChooser, switchEntity, useSessionEntities } from './EntityChoice'
 const showDevelopmentUtilities = import.meta.env.DEV
 
 const AREA_META: Record<AreaId, { label: string; tab: string; short: string; Icon: typeof Search }> = {
+  // Task 0114 (SPEC §6): approvals and updates.
+  foryou: { label: 'For you', tab: 'For you', short: 'For you', Icon: Inbox },
   // Task 0112: Home and Records are one page, the Records tab.
   workspace: { label: 'Records', tab: 'Records', short: 'Records', Icon: FileSearch },
   quarantine: { label: 'Quarantine', tab: 'Quarantine', short: 'Quarantine', Icon: ShieldAlert },
@@ -162,17 +165,21 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 function ShellInner() {
   const { role, heldRoles, areas, route, navigate, themePref, setThemePref, liveSession, sessionLoading, sessionError, startedWithoutRoute } = useStore()
-  // Opened without an address: land on the person's first area (Records for search roles, their own area for admins).
+  // Opened without an address: land on Records for search roles (For you comes first on the bar but is not the
+  // landing page; task 0114), else on the person's own area.
   const landed = useRef(false)
   useEffect(() => {
     if (landed.current || !liveSession) return
     landed.current = true
-    if (startedWithoutRoute && areas[0]) navigate(areas[0], undefined, true)
+    const home = areas.includes('workspace') ? 'workspace' : areas[0]
+    if (startedWithoutRoute && home) navigate(home, undefined, true)
   }, [liveSession, startedWithoutRoute, areas, navigate])
   const [palette, setPalette] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const localMode = isLocalSecurityMode()
   const incidentCount = useIncidentCount(areas.includes('operations'), role.id)
+  // Task 0114: For you's count (yellow while something needs the person; it replaces the old Approvals tab's count).
+  const forYou = useForYouCount()
   // Task 0041: the entities this sign-in may work in; the switcher shows when there are two or more.
   const sessionEntities = useSessionEntities()
   const choosing = !!sessionEntities && sessionEntities.current === null
@@ -183,12 +190,14 @@ function ShellInner() {
     return () => window.removeEventListener('keydown', k)
   }, [])
 
-  const tabs: TopBarTab[] = areas.map((a) => ({ id: a, label: AREA_META[a].tab, count: a === 'operations' && incidentCount ? incidentCount : undefined, countTone: a === 'operations' ? 'bad' : undefined }))
+  const tabs: TopBarTab[] = areas.map((a) => a === 'foryou'
+    ? { id: a, label: AREA_META[a].tab, count: forYou?.count, countLabel: forYou?.label, countTone: forYou?.tone }
+    : { id: a, label: AREA_META[a].tab, count: a === 'operations' && incidentCount ? incidentCount : undefined, countTone: a === 'operations' ? 'bad' : undefined })
   // In LOCAL mode the test persona names the person; without a stored choice the session is the role's own persona.
   const localPersona: LocalPersona | null = localMode ? (getLocalTestPersona() ?? role.id) : null
   const person = accountPerson(liveSession, heldRoles.map((r) => r.id), localPersona)
 
-  const allowed = (route.area === 'system' && showDevelopmentUtilities) || (route.area === 'workspace' && !!liveSession?.capabilities.includes('SEARCH_RECORDS')) || (route.area === 'governance' && !!liveSession && ['CONFIGURE_ROLE_PERMISSIONS','CONFIGURE_RETENTION','CONFIGURE_METADATA_SEARCH','CONFIGURE_BUSINESS_LIMITS','APPROVE_SENSITIVE_ACCESS','MANAGE_LEGAL_HOLD','VIEW_INTAKE_REPORTS','GENERATE_AUDIT_REPORT'].some(c=>liveSession.capabilities.includes(c))) || (route.area === 'quarantine' && !!liveSession?.capabilities.includes('QUARANTINE_DOCUMENTS')) || (route.area === 'tenant' && !!liveSession?.capabilities.includes('CONFIGURE_INGESTION_SOURCES')) || (route.area === 'operations' && !!liveSession?.capabilities.includes('VIEW_TECHNICAL_FAILURES'))
+  const allowed = (route.area === 'system' && showDevelopmentUtilities) || (route.area === 'foryou' && !!liveSession && ['APPROVE_SENSITIVE_ACCESS', 'CHANGE_SENSITIVITY_LEVEL'].some((c) => liveSession.capabilities.includes(c))) || (route.area === 'workspace' && !!liveSession?.capabilities.includes('SEARCH_RECORDS')) || (route.area === 'governance' && !!liveSession && ['CONFIGURE_ROLE_PERMISSIONS','CONFIGURE_RETENTION','CONFIGURE_METADATA_SEARCH','CONFIGURE_BUSINESS_LIMITS','APPROVE_SENSITIVE_ACCESS','MANAGE_LEGAL_HOLD','VIEW_INTAKE_REPORTS','GENERATE_AUDIT_REPORT'].some(c=>liveSession.capabilities.includes(c))) || (route.area === 'quarantine' && !!liveSession?.capabilities.includes('QUARANTINE_DOCUMENTS')) || (route.area === 'tenant' && !!liveSession?.capabilities.includes('CONFIGURE_INGESTION_SOURCES')) || (route.area === 'operations' && !!liveSession?.capabilities.includes('VIEW_TECHNICAL_FAILURES'))
   return (
     <div className="r7">
       <div className="v-app">
@@ -234,6 +243,7 @@ function ShellInner() {
           {liveSession?.capabilities.includes('SEARCH_RECORDS') && <div style={{ display: route.area === 'workspace' && !sessionLoading && !sessionError && !choosing && allowed ? 'contents' : 'none' }}><Records /></div>}
           {choosing && sessionEntities ? <EntityChooser entities={sessionEntities} /> : sessionLoading ? <Loading /> : sessionError ? <SessionError detail={sessionError} /> : route.area === 'workspace' && allowed ? null : !allowed ? <AccessBoundary /> :
             route.area === 'system' ? <DesignSystem /> :
+            route.area === 'foryou' ? <ForYou /> :
             route.area === 'governance' ? <Governance /> :
             route.area === 'tenant' ? <TenantAdmin /> :
             route.area === 'quarantine' ? <Quarantine /> :
@@ -243,8 +253,8 @@ function ShellInner() {
       </div>
       {palette && <Palette onClose={() => setPalette(false)} />}
       <Toasts />
-      <RequestNotices />
-      <IntakeNotices />
+      {/* Task 0114: For you shows the same updates in its Updates group, so the notices wait while it is open. */}
+      {route.area !== 'foryou' && <><RequestNotices /><IntakeNotices /></>}
     </div>
   )
 }

@@ -266,14 +266,14 @@ export const SENSITIVITY_BOARDS: (Board & { setUp: (page: Page) => Promise<void>
   // as on the board, the first group is opened and ticked, and a second (collapsed) group is ticked too.
   { name: 'sens-approvals', canvas: SENS('Sens-Approvals.dc.html'), index: 0, width: 1440, height: 900, alone: true, setUp: async (page) => {
     await asRole(page, BA, 1440, 900)
-    await page.evaluate(() => { window.location.hash = '#/governance/approvals' })
+    // Task 0114: Approvals are For you now (board ForYouV2); the old board is compared with the nearest state.
+    await page.evaluate(() => { window.location.hash = '#/foryou/inbox' })
     const list = page.getByRole('region', { name: 'Waiting requests' })
     await expect(list).toBeVisible({ timeout: 15000 })
-    const groups = list.getByRole('group')
-    await groups.first().getByRole('button', { name: /^Expand / }).click()
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    const groups = list.getByRole('group').filter({ has: page.getByRole('checkbox', { name: /^Select all on /, disabled: false }) })
     await groups.first().getByRole('checkbox', { name: /^Select all on / }).check()
-    const second = groups.filter({ has: page.getByRole('button', { name: /^Expand / }) }).first()
-    if (await second.count()) await second.getByRole('checkbox', { name: /^Select all on / }).check()
+    if (await groups.nth(1).count()) await groups.nth(1).getByRole('checkbox', { name: /^Select all on / }).check()
     await expect(page.getByRole('region', { name: 'Selected requests' })).toBeVisible()
     await page.waitForLoadState('networkidle')
   } },
