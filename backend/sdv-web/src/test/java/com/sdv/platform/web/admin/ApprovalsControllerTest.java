@@ -56,11 +56,13 @@ class ApprovalsControllerTest {
 
     private final AuditEventPort audit = mock(AuditEventPort.class);
     private final AccessRequestService requests = mock(AccessRequestService.class);
+    private final com.sdv.platform.application.approvals.SensitiveAccessGrantStore grants =
+            mock(com.sdv.platform.application.approvals.SensitiveAccessGrantStore.class);
     private final SensitivityLevelService levels = mock(SensitivityLevelService.class);
     private final AuthorizationService authorization =
             new AuthorizationService(audit, new CapabilityPolicyService(mock(RoleCapabilityPolicyPort.class)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-                    new ApprovalsController(new SecurityContextFacade(), authorization, requests),
+                    new ApprovalsController(new SecurityContextFacade(), authorization, requests, grants),
                     new AccessRequestController(new SecurityContextFacade(), authorization, requests),
                     new SensitivityLevelController(new SecurityContextFacade(), authorization, levels))
             .setControllerAdvice(new FoundationExceptionHandler())

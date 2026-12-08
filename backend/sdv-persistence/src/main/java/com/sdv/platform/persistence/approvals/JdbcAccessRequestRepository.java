@@ -228,6 +228,19 @@ public class JdbcAccessRequestRepository implements AccessRequestRepository {
     }
 
     @Override
+    public boolean endGrant(UUID tenantId, UUID requestId, Instant now) {
+        return jdbc.update("""
+                update access_requests
+                   set status='EXPIRED', expires_at=:now
+                 where tenant_id=:tenantId and request_id=:requestId and status='APPROVED'
+                   and kind in ('PRINT', 'DOWNLOAD') and expires_at>:now
+                """, new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("requestId", requestId)
+                .addValue("now", java.sql.Timestamp.from(now))) == 1;
+    }
+
+    @Override
     public boolean giveBackGrant(UUID tenantId, UUID requestId, UUID documentId, String requestedBy,
                                  AccessRequestKind kind) {
         return jdbc.update("""

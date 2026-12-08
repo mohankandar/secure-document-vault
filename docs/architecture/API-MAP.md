@@ -21,7 +21,9 @@ Every HTTP address Vero answers, grouped by controller. All controllers live in 
    - `EntityActivationController` `POST /api/v1/admin/entities/{slotId}/activate`: an `EntityChoicePrincipal` whose activatable slots hold the slot, or a signed-in person whose verified sign-in (`OidcJwtAuthenticationConverter.VerifiedSignIn`) may activate it (in local-header mode: the `BUSINESS_ADMIN` role). No capability.
    - `SessionEntitiesController` `GET /api/v1/session/entities`: also answers an `EntityChoicePrincipal`; otherwise `requirePrincipal()` only. `POST /api/v1/session/entity-switch`: `requirePrincipal()` only; it records the switch in the audit and refuses (`SDV-AUT-010`) a `from` entity that is not one of the sign-in's.
    - `SessionCapabilitiesController` `GET /api/v1/session`: `requirePrincipal()` only (it reports the caller's own capabilities).
-   - `SystemInfoController` `GET /api/v1/system/info`: `requirePrincipal()` only; profiles and schema details only for the `IT_ADMIN` or `PLATFORM_OPERATIONS_ADMIN` role.
+   - `SystemInfoController` `GET /api/v1/system/info`: `requirePrincipal()` only; profiles and schema details only with `VIEW_TECHNICAL_FAILURES` (`AuthorizationService.has`, no audit; task 0110b: so Platform Operations only in a support session).
+   - `SupportSessionController` `GET /api/v1/support-session`: the `PLATFORM_OPERATIONS_ADMIN` role (it has no capability outside a session), else `require(CONFIGURE_TENANT_AUTH)`.
+   - `ItLookController` `/api/v1/it/it-look/**`: the `IT_ADMIN` **role** (else `SDV-ITL-004`); the look itself is the permission (`ItLookService.open`).
    - `FoundationAdminController` `GET /api/v1/admin/foundation/context`: `requirePrincipal()` only.
    - `OperationsController` `GET /api/v1/operations/capacity-banner`: `requirePrincipal()` only.
    - `NotificationsController` (all 15 endpoints): `requirePrincipal()` then a **role** check, not a capability: `/it/**` needs `IT_ADMIN`, `/business/**` needs `BUSINESS_ADMIN` (`SDV-NTF-001`).
@@ -35,12 +37,12 @@ Roles to capabilities (defaults, `RoleCapabilities`):
 
 | Role | Capabilities |
 |---|---|
-| `BUSINESS_USER` | `SEARCH_RECORDS`, `VIEW_PDF` |
+| `BUSINESS_USER` | `SEARCH_RECORDS`, `VIEW_PDF`, `VIEW_CONFIDENTIAL` (task 0110) |
 | `DOCUMENT_STEWARD` | the above, `PERMANENT_REDACTION`, `DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `ADD_DOCUMENT_TAG`, `ADD_DOCUMENT_COMMENT`, `VIEW_CONFIDENTIAL`, `CHANGE_SENSITIVITY_LEVEL`, `QUARANTINE_DOCUMENTS` |
 | `RESTRICTED_STEWARD` | Document Steward's, plus `VIEW_HIGHLY_CONFIDENTIAL`, `REQUEST_SENSITIVE_ACCESS`, `QUARANTINE_BY_FILTER` |
-| `BUSINESS_ADMIN` | `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_RETENTION`, `CONFIGURE_BUSINESS_LIMITS`, `CONFIGURE_ROLE_PERMISSIONS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT`, `VIEW_RESTRICTIONS` |
+| `BUSINESS_ADMIN` | `SEARCH_RECORDS`, `VIEW_PDF`, `VIEW_CONFIDENTIAL`, `ADD_DOCUMENT_TAG`, `ADD_DOCUMENT_COMMENT` (task 0110: reads read-only, never downloads, prints, redacts, changes a level or quarantines), `CONFIGURE_METADATA_SEARCH`, `CONFIGURE_RETENTION`, `CONFIGURE_BUSINESS_LIMITS`, `CONFIGURE_ROLE_PERMISSIONS`, `APPROVE_SENSITIVE_ACCESS`, `MANAGE_LEGAL_HOLD`, `VIEW_INTAKE_REPORTS`, `GENERATE_AUDIT_REPORT`, `VIEW_RESTRICTIONS` |
 | `IT_ADMIN` | `CONFIGURE_INGESTION_SOURCES`, `CONFIGURE_TENANT_AUTH`, `CONFIGURE_STORAGE_KEY_PROVIDER`, `VIEW_TECHNICAL_FAILURES`, `GENERATE_AUDIT_REPORT` |
-| `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES` |
+| `PLATFORM_OPERATIONS_ADMIN` | `VIEW_TECHNICAL_FAILURES`, only in an entity whose IT Admin has a support session open (task 0110b); nothing there otherwise |
 
 In the tables, "Sending system" means a sign-in that is an `IngestionSourcePrincipal` (a person is refused); "Signed in" means any person with a chosen entity.
 
@@ -249,6 +251,32 @@ All answers carry `no-store` and a strict content security policy.
 | POST | `/api/v1/admin/access-requests/{requestId}/approve` | same | Approves one request (never one's own). | `AccessRequestService.decide` | `ACCESS_REQUEST_APPROVED`; per kind `DOCUMENT_SENSITIVITY_LOWERED`, `RECORD_SENSITIVITY_LOWERED`, `LEGAL_HOLD_RELEASED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
 | POST | `/api/v1/admin/access-requests/{requestId}/decline` | same | Declines one request. | `AccessRequestService.decide` | `ACCESS_REQUEST_DECLINED`; refused `ACCESS_REQUEST_DECISION_REFUSED` |
 | POST | `/api/v1/admin/access-requests/decisions` | same | Decides many at once (`decision`, `requestIds`). | `AccessRequestService.decideMany` | as above, per request |
+| POST | `/api/v1/admin/access-requests/{requestId}/end-grant` | same; only the Business Admin who approved it, while the print or download grant is approved, unused and valid (else `SDV-APR-018`) | Task 0110b: ends a grant early. | `SensitiveAccessGrantStore.endEarly` | `SENSITIVE_ACCESS_GRANT_ENDED` |
+
+## ItLookController (`WEB/grants`)
+
+Task 0110b, "Let IT look" (`docs/product/ROLES-AND-ACCESS.md` section 6). No screen yet (0112/0113/0116).
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| POST | `/api/v1/business/documents/{documentId}/it-look` | `VIEW_PDF`, and the document must open for the caller; never Highly Confidential (`SDV-ITL-002`); not an IT Admin, not to oneself, the receiver an IT Admin of this entity (`SDV-ITL-003`) | Lets one IT Admin read the document for 15, 30 or 60 minutes (body `itAdminId`, `minutes`, `reason`; 201; `SDV-ITL-001`, `SDV-ITL-005`). | `ItLookService.grant` | `IT_LOOK_GRANTED`; refused `IT_LOOK_REFUSED` |
+| GET | `/api/v1/business/it-look` | `VIEW_PDF` | The caller's looks of the last 30 days (max 100). | `ItLookService.grantedBy` | none |
+| POST | `/api/v1/business/it-look/{grantId}/end` | `VIEW_PDF`; the granter only (else `SDV-ITL-004`) | Ends a look now. | `ItLookService.end` | `IT_LOOK_ENDED` |
+| GET | `/api/v1/business/it-look/it-admins` | `VIEW_PDF` | The entity's IT Admins to choose from (user IDs with the `IT_ADMIN` list role seen in the last 30 days). | `RoleHolderRepository` | none |
+| GET | `/api/v1/it/it-look` | role `IT_ADMIN` (else `SDV-ITL-004`) | Looks given to the caller, last 30 days. | `ItLookService.grantedTo` | none |
+| GET | `/api/v1/it/it-look/{grantId}/viewer` | role `IT_ADMIN`; the named receiver while the look is open (`SDV-ITL-004`), level not Highly Confidential now (`SDV-ITL-002`) | Opens the document read-only (pages only). | `ItLookService.open`, `DocumentViewerService.metadata` (with `Opening.clearance`; a quarantined document stays closed) | `IT_LOOK_OPENED`, and the viewer's own opening event |
+| GET | `/api/v1/it/it-look/{grantId}/viewer/pages/{pageNumber}?viewingId=` | same | One page as PNG. | `ItLookService.open` (not audited again), `DocumentViewerService.renderPage`; headers from `SecurePdfViewerController` | the page event as for any viewer |
+
+## SupportSessionController (`WEB/grants`)
+
+Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). No screen yet.
+
+| Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/support-sessions` | `CONFIGURE_TENANT_AUTH` (IT Admin) | The entity's sessions, newest first (max 50). | `SupportSessionService.recent` | none |
+| POST | `/api/v1/admin/support-sessions` | same | Opens a session for Platform Operations (body `minutes` 1–240, `reason` 3–500; 201; `SDV-SUP-001`, one open per entity `SDV-SUP-002`). | `SupportSessionService.grant` | `SUPPORT_SESSION_GRANTED` |
+| POST | `/api/v1/admin/support-sessions/{sessionId}/end` | same | Ends the open session now (`SDV-SUP-003`). | `SupportSessionService.end` | `SUPPORT_SESSION_ENDED` |
+| GET | `/api/v1/support-session` | role `PLATFORM_OPERATIONS_ADMIN`, or `CONFIGURE_TENANT_AUTH` | Whether a session is open in the entity, until when, granted by whom (no reason). | `SupportSessionService.status` | none |
 
 ## QuarantineReleaseController (`WEB/admin`)
 
@@ -318,8 +346,9 @@ All answers carry `no-store` and a strict content security policy.
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
 | GET | `/api/v1/operations/capacity-banner` | Signed in (no capability check) | Whether storage space needs a banner. | `OperationsService.capacityBanner` | none |
-| GET | `/api/v1/operations/summary` | `VIEW_TECHNICAL_FAILURES` (IT Admin, Platform operations) | Health of application, database, key service; failure and stuck counts. | `OperationsService.summary` | none |
+| GET | `/api/v1/operations/summary` | `VIEW_TECHNICAL_FAILURES` (IT Admin; Platform operations only in a support session) | Health of application, database, key service; failure and stuck counts. | `OperationsService.summary` | none |
 | GET | `/api/v1/operations/retention-status` | same | State of the retention sweep. | `RetentionSweepMonitor.status` | none |
+| GET | `/api/v1/operations/documents/{documentId}` | same | Task 0110b: the technical view of one document of the entity, whatever its level: status, sending system, type, size, pages, dates, attempts and error code, storage volume, quarantined. Never content (no file name, title, identifiers, fields, tags, comments, pages). | `TechnicalDocumentService.view` | `DOCUMENT_TECHNICAL_VIEWED` |
 | GET | `/api/v1/operations/audit-events?action=&outcome=&actorType=&actorId=&targetType=&targetId=&correlationId=&from=&to=&limit=&cursor=&recordNumber=&sensitivityLevel=` | same | Searches the audit trail, paged. | `AuditQueryService.search` | `AUDIT_VIEWED` |
 | GET | `/api/v1/operations/audit-events/export` (same filters, plus `actions`, `excludeActions`) | same | The filtered audit as CSV. | `AuditQueryService.export` | `AUDIT_EXPORTED` |
 
@@ -334,7 +363,7 @@ All answers carry `no-store` and a strict content security policy.
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/system/info` | Signed in (passes the schema gate); profiles and database state only for `IT_ADMIN` / `PLATFORM_OPERATIONS_ADMIN` (role check) | Product code and name, version, status, reference, time. | `DatabaseSchemaCheck.status` | none |
+| GET | `/api/v1/system/info` | Signed in (passes the schema gate); profiles and database state only with `VIEW_TECHNICAL_FAILURES` (task 0110b) | Product code and name, version, status, reference, time. | `DatabaseSchemaCheck.status` | none |
 
 ## LicenceController (`WEB/licensing`)
 
@@ -468,6 +497,8 @@ Checked by searching `frontend/sdv-ui/src` (non-test files) for each path. Inges
 `backend/sdv-web/src/main/java/com/sdv/platform/web/security/SessionCapabilitiesController.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/security/SessionEntitiesController.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/system/SystemInfoController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/grants/ItLookController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/grants/SupportSessionController.java`
 `backend/sdv-security/src/main/java/com/sdv/platform/security/config/SecurityConfiguration.java`
 `backend/sdv-security/src/main/java/com/sdv/platform/security/auth/ActiveTenantFilter.java`
 `backend/sdv-security/src/main/java/com/sdv/platform/security/auth/AuthorizationService.java`
@@ -496,7 +527,6 @@ Checked by searching `frontend/sdv-ui/src` (non-test files) for each path. Inges
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:178` | unused | `GET …/metadata-fields/{fieldKey}/history` has no screen calling it. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/EntityActivationController.java:31` | unused | `POST /api/v1/admin/entities/{slotId}/activate` says "the screen is a later UI task" and no screen calls it; only `/api/v1/first-start/activate` is used. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/NotificationsController.java:269` | duplicate | Access is checked by role name (`IT_ADMIN`, `BUSINESS_ADMIN`), not by capability through `AuthorizationService`, so a refusal writes no `AUTHORIZATION_DENIED` event, unlike the other admin addresses. |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/system/SystemInfoController.java:38` | duplicate | Technical details are decided by role name, not a capability, unlike the other technical views (`VIEW_TECHNICAL_FAILURES`). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceController.java:59` | duplicate | Mixes a static `RoleCapabilities.has(…, CONFIGURE_TENANT_AUTH)` (ignores entity overrides, no audit) with `authorization.require(…, VIEW_RESTRICTIONS)`, so a refused person is audited as lacking `VIEW_RESTRICTIONS`, not the licence view. |
 | `backend/sdv-security/src/main/java/com/sdv/platform/security/auth/ActiveTenantFilter.java:21` | doc-code gap | The comment says system information has no sign-in, but `/api/v1/system/info` is not in `permitAll` and `SystemInfoController` requires a person (task 0071). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/business/SealedOriginalController.java:22` | doc-code gap | Says "Restricted Stewards only", but the controller checks only `VIEW_PDF`; the restriction is in `DocumentAccessGuard.requireSealedOpenable`, so the refusal is `DOCUMENT_ACCESS_REFUSED`, not a capability refusal. |

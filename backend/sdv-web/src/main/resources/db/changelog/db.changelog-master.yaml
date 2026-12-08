@@ -154,3 +154,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/054-usage-active-seats.yaml
+
+  - include:
+      file: db/changelog/055-it-look-support-sessions.yaml

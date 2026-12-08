@@ -1,6 +1,7 @@
 package com.sdv.platform.security.auth;
 
 import com.sdv.platform.application.port.RoleCapabilityPolicyPort;
+import com.sdv.platform.application.port.SupportSessionGate;
 import com.sdv.platform.domain.error.CodedRefusal;
 import com.sdv.platform.domain.error.SdvErrorCode;
 import com.sdv.platform.security.Capability;
@@ -8,11 +9,13 @@ import com.sdv.platform.security.RoleCapabilities;
 import com.sdv.platform.security.SdvAccessRules;
 import com.sdv.platform.security.SdvRole;
 import com.sdv.platform.security.separation.ForbiddenGrant;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -38,9 +41,37 @@ public class CapabilityPolicyService {
             "Document Stewards and Restricted Stewards can never approve requests to print or download sensitive documents; only a Business Admin does.");
 
     private final RoleCapabilityPolicyPort policies;
+    /** Task 0110b: Platform Operations has its capabilities in an entity only while a support session is open there. */
+    private final SupportSessionGate supportSessions;
 
+    /** Without a support-session gate: Platform Operations has nothing anywhere (fail closed). */
     public CapabilityPolicyService(RoleCapabilityPolicyPort policies) {
+        this(policies, SupportSessionGate.CLOSED);
+    }
+
+    @Autowired
+    public CapabilityPolicyService(RoleCapabilityPolicyPort policies,
+                                   SupportSessionGate supportSessions) {
         this.policies = policies;
+        this.supportSessions = Objects.requireNonNull(supportSessions, "supportSessions");
+    }
+
+    /** Task 0110b: records a use of the entity's support session when the capability came only through it. */
+    public void recordSupportSessionUse(SdvPrincipal principal, Capability capability) {
+        if (onlyThroughSupportSession(principal, capability)) {
+            supportSessions.used(principal.tenantId(), principal.subject(), capability.name());
+        }
+    }
+
+    /** Task 0110b: true when the capability comes only from the Platform Operations role (a use of a support session). */
+    public boolean onlyThroughSupportSession(SdvPrincipal principal, Capability capability) {
+        if (!principal.roles().contains(SdvRole.PLATFORM_OPERATIONS_ADMIN)) return false;
+        for (SdvRole role : principal.roles()) {
+            if (role != SdvRole.PLATFORM_OPERATIONS_ADMIN && effectiveCapabilities(principal.tenantId(), role).contains(capability)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean has(SdvPrincipal principal, Capability capability) {
@@ -58,6 +89,9 @@ public class CapabilityPolicyService {
 
     public Set<Capability> effectiveCapabilities(UUID tenantId, SdvRole role) {
         EnumSet<Capability> result = EnumSet.noneOf(Capability.class);
+        // Task 0110b (ROLES-AND-ACCESS.md 6): without an open support session in this entity, Platform Operations
+        // gives nothing here.
+        if (role == SdvRole.PLATFORM_OPERATIONS_ADMIN && !supportSessions.open(tenantId)) return Set.of();
         result.addAll(RoleCapabilities.capabilities(role));
         if (CONFIGURABLE_ROLES.contains(role)) {
             Map<String, Boolean> overrides = policies.findOverrides(tenantId, role.name());

@@ -68,6 +68,8 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 | Raising or asking to lower needs `CHANGE_SENSITIVITY_LEVEL` | `SDV-SEN-010` (403) | `SensitivityLevelController.requireSteward` |
 | Level history: Steward or Business Admin only; a Steward must be able to open the document | `SDV-SEN-018` (403), `SDV-SEN-008` | `SensitivityLevelController.requireHistoryReader`, `SensitivityLevelService.documentHistory` |
 | Reason 3 to 500 characters (trimmed) | `SDV-SEN-012` (400) | `AccessRequestService.reasonOf` |
+| Task 0110b: "Let IT look" is never given for a Highly Confidential document, checked at the grant and again at every opening (a raised level closes an open look); the IT Admin reads with the clearance of exactly the document's level | `SDV-ITL-002` (403, audited `IT_LOOK_REFUSED`) | `ItLookService.grant`, `ItLookService.open` (SECURITY-MAP) |
+| Task 0110b: IT's technical view shows a document of any level but never its content (no file name, title, identifiers, fields, tags, comments or pages) | – | `TechnicalDocumentService`, `JdbcTechnicalDocumentRepository` (OPERATIONS-MAP) |
 | A raise must go above the level now (document: effective level; record: stored level, or above Standard when none) | `SDV-SEN-013` (409) | `SensitivityLevelService.raiseDocument`, `requireRaise` |
 | A lowering must go below the document's own level / the record's level; a record without a level can't be lowered | `SDV-SEN-014` (409) | `requestLowerDocument`, `requestLowerRecord` |
 | A Steward without Highly Confidential clearance may ask to lower only from Confidential | `SDV-SEN-015` (403) | `SensitivityLevelService.requireStewardFromConfidential` |

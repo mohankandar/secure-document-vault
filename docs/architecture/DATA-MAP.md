@@ -4,7 +4,7 @@ Checked against `c9ce280`.
 
 Read this map before changing this area; update it in the same change.
 
-This map lists every table that Vero's own changesets create (`backend/sdv-web/src/main/resources/db/changelog`, master file `db.changelog-master.yaml`, changesets 000 to 052), as each table stands after changeset 052. Tables that platform-core creates (`idn_`, `lic_`, `fld_`, `erl_`, `notif_`) are out of scope; they are named only where a Vero changeset or a Vero query touches them.
+This map lists every table that Vero's own changesets create (`backend/sdv-web/src/main/resources/db/changelog`, master file `db.changelog-master.yaml`, changesets 000 to 055), as each table stands after changeset 055. Tables that platform-core creates (`idn_`, `lic_`, `fld_`, `erl_`, `notif_`) are out of scope; they are named only where a Vero changeset or a Vero query touches them.
 
 Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence`, WEB = `backend/sdv-web/src/main/java/com/sdv/platform/web`, CL = `backend/sdv-web/src/main/resources/db/changelog`.
 
@@ -82,11 +82,12 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 051 | `051-role-holders.sql` | Creates `role_holders`. |
 | 052 | `052-first-start-attempts.sql` | Creates `first_start_attempts` with append-only triggers. |
 | 054 | `054-usage-active-seats.sql` | Creates `usage_active_seats`. |
+| 055 | `055-it-look-support-sessions.sql` | Creates `it_look_grants` and `support_sessions` (task 0110b). |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
 
-Live tables after 054: 40. Dropped along the way: 9 (listed at the end).
+Live tables after 055: 42. Dropped along the way: 9 (listed at the end).
 
 ### `tenants`
 
@@ -667,6 +668,33 @@ Live tables after 054: 40. Dropped along the way: 9 (listed at the end).
 - **Writes:** `WEB/licensing/ActiveSeats.record` (from `UsageJob.run`, every run): upsert, a later `last_seen_at` wins (`greatest`). `ActiveSeats.deleteBefore`: rows older than an hour (`UsageJob.KEEP_ACTIVE`).
 - **Reads:** `ActiveSeats.count`: people seen at or after now − 15 minutes (`SeatMeter.ACTIVE`).
 - **Retention/erase:** Rows live at most about an hour. Nothing is written without a key service (each Vero then counts only its own people).
+
+### `it_look_grants`
+
+- **Changesets:** 055 (task 0110b).
+- **Purpose:** "Let IT look": someone who can open a document lets one named IT Admin read it, read-only, for 15, 30 or 60 minutes, with a ticket reference or reason. Never Highly Confidential (the service checks at the grant and at every opening).
+- **Key columns:**
+  - PK `grant_id`; `tenant_id` FK to `tenants`; `document_id` (no FK: an erased document leaves its grants, which then can't be opened).
+  - `granted_by`, `granted_by_name`, `granted_to` (a user ID, pattern `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`), `reason` (3–200, trimmed), `minutes` (15, 30 or 60).
+  - `granted_at`, `expires_at` (= `granted_at` + `minutes`, checked), `first_opened_at`, `ended_at`, `ended_by`, `end_reason` (`ENDED_BY_GRANTER`, `EXPIRED`).
+  - Checks: `ck_it_look_not_self` (never to oneself), `ck_it_look_expires`, `ck_it_look_ended`, `ck_it_look_opened`.
+- **Indexes:** `ix_it_look_open` (`tenant_id`, `granted_to`, `expires_at`) where not ended; `ix_it_look_granted_by` (`tenant_id`, `granted_by`, `granted_at desc`); `ix_it_look_due` (`expires_at`) where not ended.
+- **Writes:** `PER/grants/JdbcItLookRepository` insert (`ItLookService.grant`), `markOpened` (first opening only), `end` (`ItLookService.end` by the granter, `expireDue` by time).
+- **Reads:** `find`, `findOpen`, `grantedBy`, `grantedTo` (last 30 days, max 100), `due` (the sweep, 100 at a time).
+- **Retention/erase:** Kept (small; the audit trail holds the same facts). Not part of a document erase.
+
+### `support_sessions`
+
+- **Changesets:** 055 (task 0110b).
+- **Purpose:** The entity's IT Admin lets Platform Operations in for at most 4 hours, with a reason. Only while one is open does `PLATFORM_OPERATIONS_ADMIN` give anything in the entity.
+- **Key columns:**
+  - PK `session_id`; `tenant_id` FK to `tenants`.
+  - `granted_by`, `granted_by_name`, `reason` (3–500, trimmed), `started_at`, `expires_at` (after the start, at most 4 hours later: `ck_support_session_length`).
+  - `ended_at`, `ended_by`, `ended_by_name`, `end_reason` (`ENDED_BY_IT`, `EXPIRED`; `ck_support_session_ended`).
+- **Indexes:** `ux_support_session_open` (`tenant_id`) unique where not ended (one open session per entity); `ix_support_session_recent` (`tenant_id`, `started_at desc`); `ix_support_session_due` (`expires_at`) where not ended.
+- **Writes:** `PER/grants/JdbcSupportSessionRepository` insert and `end` (`SupportSessionService.grant`, `end`, `expireDue`; a session past its time and not yet swept is ended before a new one).
+- **Reads:** `lockUnended` (`for update`), `findOpen` (every capability check of Platform Operations, via `SupportSessionGate.open`), `recent` (max 50), `due`.
+- **Retention/erase:** Kept (small; the audit trail holds the same facts).
 
 ### `notification_recipients`
 

@@ -375,6 +375,16 @@ final class ApprovalsFixture {
             return grant.map(AccessRequest::requestId);
         }
 
+        @Override public synchronized boolean endGrant(UUID tenantId, UUID requestId, Instant now) {
+            AccessRequest r = rows.get(requestId);
+            if (r == null || !r.tenantId().equals(tenantId) || r.status() != AccessRequestStatus.APPROVED
+                    || (r.kind() != AccessRequestKind.PRINT && r.kind() != AccessRequestKind.DOWNLOAD) || !r.expiresAt().isAfter(now)) {
+                return false;
+            }
+            rows.put(requestId, copy(r, AccessRequestStatus.EXPIRED, r.decidedBy(), r.decidedByName(), r.decidedAt(), now, null));
+            return true;
+        }
+
         @Override public synchronized boolean giveBackGrant(UUID tenantId, UUID requestId, UUID documentId,
                                                             String requestedBy, AccessRequestKind kind) {
             AccessRequest r = rows.get(requestId);

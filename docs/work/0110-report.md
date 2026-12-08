@@ -1,8 +1,8 @@
 # Report 0110: Roles and access, the code change (server side)
 
 Date: 2026-12-07 (New York)
-Branch: `feat/roles-and-access` (0110a), into `release/vero-v2`
-Outcome: PARTLY DONE (0110a done; 0110b follows in its own PR)
+Branches: `feat/roles-and-access` (0110a, PR #97, merged 75f0974) and `feat/roles-and-access-b` (0110b), into `release/vero-v2`
+Outcome: DONE (server side; screens come in 0112, 0113, 0116)
 
 **Split (task allows it):** **0110a** = requirement update + roles/capabilities, forbidden grants, the new separation rule, Confidential for Business users, Business admin read-only, self-approval proof per kind. **0110b** = "Let IT look", support session, technical view of one document, Platform ops only inside a session, ending a print/download grant early.
 
@@ -59,16 +59,54 @@ New or changed: `FinalRoleMatrixTest` (new matrix; new `theBusinessAdminReadsBut
 - 75af890 feat(security): roles and access 0110a
 - docs(work): report 0110 (0110a)
 
+## What was done (0110b)
+
+1. **Changeset 055** (`055-it-look-support-sessions.sql/.yaml`, approved by the task): `it_look_grants` and `support_sessions`, with their rules in the database too (15/30/60 minutes and the end time that follows from them; reason lengths; never to oneself; a session at most 4 hours; one open session per entity, `ux_support_session_open`). Checksum baseline updated.
+2. **"Let IT look"** (`ItLookService`, `ItLookController`): someone who can open the document (the document's own check) names one IT Admin who signed in to this entity as IT Admin (`role_holders`), 15, 30 or 60 minutes, ticket or reason required. Never Highly Confidential, checked at the grant and at every opening (a raised level closes it). An IT Admin can't grant (not even to another IT Admin), nobody grants to themselves. The granter ends it early; it ends by itself (sweep every 30 s). The IT Admin's view is the normal viewer with a clearance of exactly the document's level and no other capability: pages only. Audited: `IT_LOOK_GRANTED` (with the ticket), `IT_LOOK_OPENED`, `IT_LOOK_ENDED`, `IT_LOOK_REFUSED`. Codes `SDV-ITL-001` to `-005`.
+3. **Support session** (`SupportSessionService`, `SupportSessionController`): the IT Admin opens one for 1 to 240 minutes with a reason; any IT Admin of the entity ends it; it ends by itself. `SUPPORT_SESSION_GRANTED`, `SUPPORT_SESSION_ENDED`. Codes `SDV-SUP-001` to `-003`.
+4. **Platform ops only inside a session**: `CapabilityPolicyService.effectiveCapabilities` gives `PLATFORM_OPERATIONS_ADMIN` nothing in an entity without an open session there (`SupportSessionGate`; a failed lookup counts as none; no gate means closed). Every use inside one is recorded in the entity's trail as `SUPPORT_SESSION_USED` (once a minute per session, person and capability). Health details now go to `IT_ADMIN` only (`application.yml`); system info's technical details go by `VIEW_TECHNICAL_FAILURES` instead of the role name (fixes an open point of the API map).
+5. **Technical view of one document** for IT (`GET /api/v1/operations/documents/{documentId}`, `VIEW_TECHNICAL_FAILURES`): status, sending system, type, size, pages, dates, attempts and error code, storage volume, quarantined; any level; never content. Audited `DOCUMENT_TECHNICAL_VIEWED`.
+6. **Ending a print/download grant early** (`POST /api/v1/admin/access-requests/{requestId}/end-grant`): only the approving Business Admin, only while approved, unused and valid; else `SDV-APR-018`. Audited `SENSITIVE_ACCESS_GRANT_ENDED`.
+7. **Audit sentences** for the 9 new actions in `AuditSentences` (CSV export and sealed reports). Not in `auditWords.ts`: this task is server side; the screen words come with the screens.
+8. **Error codes** documented in `docs/api/error-codes.md` (new sections SUP and ITL, plus APR-018).
+9. **Schema check script** knows 055 (`-From 055`, step 4zg, the two tables excluded from the fingerprint), and CI's list of PostgreSQL-only tests includes the new `GrantsPostgresTest`.
+10. **Maps**: SECURITY (functions, rules, settings, matrix note, sources), API (two new controllers, end-grant, technical view, system info; the stale role table fixed for 0110a), DATA (055, both tables), AUDIT (9 new actions, 106 in all), OPERATIONS (technical view, health roles, codes), APPROVALS (end early), SCREENS (what has no screen yet), SENSITIVITY-REDACTION (never Highly Confidential; technical view without content), README (changesets 001–055). IT admin guide: support sessions, "Let IT look", technical view.
+
+### Decisions taken (0110b)
+
+- **The vendor's name stays out of code** (`NexZenAI` appears only in the requirement): code says "support session" and "Platform Operations".
+- **Platform ops gating is in the capability layer**, not in each controller, so every present and future Platform ops address follows it, and refusals are the usual `AUTHORIZATION_DENIED`. `GET /api/v1/support-session` is checked by role, since Platform ops has no capability outside a session.
+- **The IT Admin's viewer** reuses the normal viewer service with a clearance built from the grant (only the document's level, no Highly Confidential, no quarantine review); download, print, tags, comments and redaction have no address under `/api/v1/it/it-look`.
+- **Who can be named**: an IT Admin who signed in to this entity in the last 30 days (`role_holders`), since Vero has no user directory.
+- **`SUPPORT_SESSION_USED` once a minute** per session, person and capability, so a screen that polls does not flood the trail; the first use is always there.
+- **Ending a grant early sets it `EXPIRED`** (no new status, no schema change to `access_requests`); the audit event says it was ended.
+
+### Commands run and results (0110b)
+
+| Command | Result |
+|---|---|
+| `mvn -o -q test -pl sdv-security,sdv-web -am -Dtest=SupportSessionServiceTest,ItLookServiceTest,TechnicalDocumentServiceTest,SupportSessionCapabilityTest,AccessRequestApprovalsTest,CapabilityPolicyServiceTest,SystemInfoControllerTest,ProductNameGuardTest` | 55 tests, 0 failures |
+| `mvn -o -q test -pl sdv-web -am -Dtest=AuditExportTest` | 8 tests, 0 failures |
+| `mvn -o -q test -pl sdv-web -am -Dtest=GrantsPostgresTest` | compiles; 5 skipped (no local test database; runs in CI) |
+| `pwsh ./Build-SDV-All.ps1` | BUILD SUCCESS: sdv-security 79, sdv-web 862 (0 failures, 65 Postgres tests skipped locally), sdv-setup 14; frontend typecheck and build |
+| `pwsh ./scripts/Test-SDV-MapCoverage.ps1` | 456 of 456 files mapped |
+| `pwsh ./Test-SDV-SchemaUpgrade.ps1 -From 055` | **not run: refused by this machine's permission check** (QUESTIONS.md Q-8). CI builds every changeset and runs every PostgreSQL-only test, `GrantsPostgresTest` and the new end-early part of `AccessRequestPostgresTest` included. |
+
+### Tests (0110b)
+
+New: `SupportSessionServiceTest` (9), `ItLookServiceTest` (13), `TechnicalDocumentServiceTest` (3), `SupportSessionCapabilityTest` (5), `GrantsPostgresTest` (5, CI). Changed: `AccessRequestApprovalsTest` (two end-early tests), `AccessRequestPostgresTest` (end early on PostgreSQL), `SystemInfoControllerTest` (details with and without a session), `AuditExportTest` (the new sentences), `ApprovalsControllerTest`, `ApprovalsFixture`.
+
 ## Not done, and why
 
-0110b (next PR, branch `feat/roles-and-access-b` from `release/vero-v2`): "Let IT look", support session, technical view of one document, Platform ops only in a session, ending a print/download grant early.
+- `Test-SDV-SchemaUpgrade.ps1 -From 055`: refused by the permission check (Q-8); CI covers a fresh schema.
+- Screens: by design (0112, 0113, 0116).
 
 ## Suggested next step
 
-Merge this PR on green `ci-passed`, then 0110b.
+Merge 0110b on green `ci-passed`; then 0111.
 
-0110 partially done: 0110b (Let IT look, support session, technical view, ending a grant early) follows in its own PR
+0110 done
 
 ## Questions for the owner
 
-None.
+Q-8 (schema upgrade check permission), not blocking.

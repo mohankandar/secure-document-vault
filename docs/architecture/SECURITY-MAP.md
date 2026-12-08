@@ -66,6 +66,7 @@ Legend: **Y** built in. **Y\*** built in, a Business Admin can switch it off for
 - Task 0110: Business User reads Confidential (built in, not configurable). Business Admin reads Standard and Confidential documents read-only, with tags and notes (built in, not configurable); it never downloads, prints, redacts, changes a level or quarantines (forbidden grants), and never sees Highly Confidential.
 - Only `BUSINESS_USER` and `DOCUMENT_STEWARD` are configurable, and only the five document actions (`DOWNLOAD_CURRENT_PDF`, `PRINT_DOCUMENT`, `ADD_DOCUMENT_TAG`, `ADD_DOCUMENT_COMMENT`, `PERMANENT_REDACTION`). `RESTRICTED_STEWARD` is fixed.
 - A refusal message names the action in plain words (`CapabilityDenied.inPlainWords`).
+- Task 0110b: the `PLATFORM_OPERATIONS_ADMIN` column counts in an entity only while that entity's IT Admin has a support session open (`CapabilityPolicyService.effectiveCapabilities` with `SupportSessionGate`); outside one the role has nothing there. Health details go to `IT_ADMIN` only; system info's technical details go by `VIEW_TECHNICAL_FAILURES` (so Platform Operations sees them in a session).
 
 **Roles never held together** (`SdvAccessRules.SEPARATION`, applied at every sign-in):
 
@@ -120,6 +121,11 @@ When a rule is broken, every held role named by that rule (both sides) is withhe
 | Records which list roles a person held at their last sign-in | APP/port/RoleHolderRepository (port only here; filter and service in the notifications map) | – | `role_holders` | (notifications map) |
 | Wires platform-core identity: grants cache, client bindings, entity store, login connections, slot activation, licensed slots, development licence | WEB/security/PlatformIdentityConfiguration; VeroLicenceBuild | – | `idn_*` tables (platform-core) | – |
 | First-start activation and Business Admin entity activation | see ENTITIES-LICENSING-MAP | `/api/v1/first-start`, `/api/v1/admin/entities/{slotId}/activate` | – | `ENTITY_ACTIVATED`, `FIRST_START_REFUSED` |
+| Task 0110b. "Let IT look": someone who can open a document lets one named IT Admin read it, read-only, for 15, 30 or 60 minutes with a ticket or reason; lists their looks; ends one early; lists the entity's IT Admins to choose from | WEB/grants/ItLookController (granter: `VIEW_PDF`); APP/itlook/ItLookService.grant/end/grantedBy; APP/port/RoleHolderRepository (the IT Admins: list role `IT_ADMIN` seen in the last 30 days) | POST `/api/v1/business/documents/{documentId}/it-look` (body `itAdminId`, `minutes`, `reason`; 201), GET `/api/v1/business/it-look`, POST `/api/v1/business/it-look/{grantId}/end`, GET `/api/v1/business/it-look/it-admins` | `it_look_grants` (PER/grants/JdbcItLookRepository), `documents`, `role_holders` | `IT_LOOK_GRANTED`, `IT_LOOK_ENDED`; refused: `IT_LOOK_REFUSED` (DENIED, with code); the document's own refusals as before |
+| Task 0110b. The IT Admin's side of "Let IT look": their looks, and the read-only viewer (pages only: no download, print, tags, comments, redaction or level) with the clearance of exactly the document's level | ItLookController (role `IT_ADMIN`, else SDV-ITL-004); ItLookService.grantedTo/open; WEB/business/SecurePdfViewerController.parseViewingId/viewerHeaders | GET `/api/v1/it/it-look`, GET `/api/v1/it/it-look/{grantId}/viewer`, GET `/api/v1/it/it-look/{grantId}/viewer/pages/{pageNumber}` | `it_look_grants`, `documents` | `IT_LOOK_OPENED` (once per opening; the viewer's page events as for anyone), `IT_LOOK_REFUSED` when the level rose to Highly Confidential |
+| Task 0110b. Support session: the entity's IT Admin lets Platform Operations in for at most 4 hours with a reason; any IT Admin ends it now; Platform Operations sees whether one is open | WEB/grants/SupportSessionController (IT side: `CONFIGURE_TENANT_AUTH`; status: role `PLATFORM_OPERATIONS_ADMIN` or `CONFIGURE_TENANT_AUTH`); APP/support/SupportSessionService | GET, POST `/api/v1/admin/support-sessions`, POST `/api/v1/admin/support-sessions/{sessionId}/end`, GET `/api/v1/support-session` | `support_sessions` (PER/grants/JdbcSupportSessionRepository) | `SUPPORT_SESSION_GRANTED`, `SUPPORT_SESSION_ENDED` |
+| Task 0110b. Platform Operations has its capabilities in an entity only while a support session is open there; each use is recorded in that entity's trail | SEC/auth/CapabilityPolicyService.effectiveCapabilities (gate APP/port/SupportSessionGate, implemented by SupportSessionService.open; fails closed), recordSupportSessionUse/onlyThroughSupportSession; AuthorizationService.require | every address Platform Operations uses | `support_sessions` | `SUPPORT_SESSION_USED` (at most once a minute per session, person and capability) |
+| Task 0110b. Ends looks and sessions past their end time | WEB/grants/GrantExpiryScheduler.endDue (behind the work gate); ItLookService.expireDue; SupportSessionService.expireDue | – | `it_look_grants`, `support_sessions` | `IT_LOOK_ENDED`, `SUPPORT_SESSION_ENDED` (SYSTEM, `endReason` EXPIRED) |
 
 ## Rules and limits
 
@@ -157,6 +163,18 @@ When a rule is broken, every held role named by that rule (both sides) is withhe
 | Role-conflict lists stored as comma text; a name with a comma is refused | InternalCheckFailed | PER/business/JdbcRoleGovernanceRepository.join |
 | Grants, platform grants and active entities cached 30 s per connection; empty answers before the first activation are not cached | – | PlatformIdentityConfiguration.CachedIdentityLookup |
 | Test sign-in: OIDC only; http login system only under a development-signed licence | platform-core `IDN_TEST_…` codes | WEB/security/ActiveConnectionCheck |
+| Task 0110b, "Let IT look": 15, 30 or 60 minutes; a ticket or reason of 3 to 200 characters; a named IT Admin (a user ID) | SDV-ITL-001 | ItLookService.grant; `it_look_grants` checks |
+| Only someone who can open the document grants a look (the document's own access check, quarantine and level) | as opening the document | ItLookService.grant → DocumentAccessGuard.requireOpenable |
+| Never for a Highly Confidential document: checked at the grant and at every opening (a level can rise meanwhile) | SDV-ITL-002 (audited `IT_LOOK_REFUSED`) | ItLookService.grant/open |
+| IT can't grant itself: the granter holds no IT Admin role and is not the receiver; the receiver held the IT Admin role at their last sign-in to this entity | SDV-ITL-003 (audited); `ck_it_look_not_self` | ItLookService.grant |
+| One open look per document and IT Admin | SDV-ITL-005 | ItLookService.grant |
+| Only the named IT Admin opens a look, only while it is open; only the granter ends it early | SDV-ITL-004 | ItLookService.open/end; ItLookController.requireItAdmin |
+| The IT Admin's view of a look is read-only: pages only, with the clearance of exactly the document's level (never Highly Confidential) | – | ItLookService.Opening; ItLookController |
+| Support session: 1 to 240 minutes, a reason of 3 to 500 characters | SDV-SUP-001; `ck_support_session_length` | SupportSessionService.grant |
+| One open support session per entity (an expired one not yet swept is ended first) | SDV-SUP-002; `ux_support_session_open` | SupportSessionService.grant |
+| Ending a session: only an open one, of this entity | SDV-SUP-003 | SupportSessionService.end |
+| Platform Operations gives nothing in an entity without an open session there; a failed session lookup counts as none (fail closed); without a gate (tests, other wiring) it is closed | – (the capability check refuses, `AUTHORIZATION_DENIED`) | CapabilityPolicyService.effectiveCapabilities; SupportSessionGate.CLOSED |
+| Health details only for the IT Admin (Platform Operations sees the technical view through a support session instead) | – | `management.endpoint.health.roles` |
 
 ## Settings
 
@@ -177,13 +195,14 @@ When a rule is broken, every held role named by that rule (both sides) is withhe
 | `sdv.identity.trusted-keys-file` (`SDV_TRUSTED_KEYS_FILE`) | empty | Removed; setting it stops the start |
 | `sdv.tenant-status-cache-seconds` (`SDV_TENANT_STATUS_CACHE_SECONDS`) | `30` (0 to 60) | How long the entity-active check is kept |
 | `sdv.trusted-proxies` / `SDV_TRUSTED_PROXIES`, `server.address` | empty; local profile `127.0.0.1` | Local start refused when a proxy is trusted or Vero listens beyond this computer |
-| `management.endpoint.health.roles` | `IT_ADMIN,PLATFORM_OPERATIONS_ADMIN` | Who sees health details |
+| `management.endpoint.health.roles` | `IT_ADMIN` (task 0110b: Platform Operations removed) | Who sees health details |
+| `sdv.grants.expiry-initial-delay-ms`, `sdv.grants.expiry-sweep-delay-ms` | `30000`, `30000` | Task 0110b: when ended looks and support sessions are recorded as ended (they stop working at their end time anyway) |
 | `VITE_SECURITY_MODE` (frontend, development build only); `sessionStorage` key `sdv.dev.security-mode` | `LOCAL` in development; production build always `OIDC` | Local test sign-in in the browser |
 | Fixed in code | grants cache 30 s; discovery 5 min / 1 h / 10 s; keys check every 10 s, 2 s wait; browser round trip 10 min; refresh at 80 % of token life | – |
 
 ## Tests
 
-Backend: `RoleCapabilitiesTest`, `FinalRoleMatrixTest`, `CapabilityPolicyServiceTest`, `SdvAccessRulesTest`, `RoleSeparationPolicyTest`, `RoleSeparationGuardTest`, `RoleSeparationAtSignInTest`, `RoleSeparationAdminTest`, `RoleGovernanceServicesTest`, `RestrictedAttemptRolesTest`, `SdvRoleCatalogTest`, `OidcJwtAuthenticationConverterTest`, `AccessTokenShapeValidatorTest`, `MaximumTokenLifetimeValidatorTest`, `SignInChainTest`, `SignInCodesTest`, `SignInBaselineTest`, `SignInKeysDownTest`, `SignInKeysHealthIndicatorTest`, `SignInSettingsCodeTest`, `SignInTestKit`, `BrowserSignInTest`, `CachedIdentityLookupTest`, `PlatformIdentityPostgresTest`, `EntityChoiceFilterTest`, `EntityEndpointsTest`, `ActiveTenantCacheTest`, `SessionCapabilitiesControllerTest`, `SessionNamedAuditEventPortTest`, `ActiveConnectionCheckTest`, `TestSignInTokenNotKeptTest`, `LocalHeaderTestNamesTest`, `LocalSignInAddressTest`, `LocalSignInRoleSeparationTest`, `LocalTunnelCheckTest`, `RoleHolderFilterTest`, `ErrorPlumbingTest`.
+Backend: `RoleCapabilitiesTest`, `FinalRoleMatrixTest`, `CapabilityPolicyServiceTest`, `SdvAccessRulesTest`, `RoleSeparationPolicyTest`, `RoleSeparationGuardTest`, `RoleSeparationAtSignInTest`, `RoleSeparationAdminTest`, `RoleGovernanceServicesTest`, `RestrictedAttemptRolesTest`, `SdvRoleCatalogTest`, `OidcJwtAuthenticationConverterTest`, `AccessTokenShapeValidatorTest`, `MaximumTokenLifetimeValidatorTest`, `SignInChainTest`, `SignInCodesTest`, `SignInBaselineTest`, `SignInKeysDownTest`, `SignInKeysHealthIndicatorTest`, `SignInSettingsCodeTest`, `SignInTestKit`, `BrowserSignInTest`, `CachedIdentityLookupTest`, `PlatformIdentityPostgresTest`, `EntityChoiceFilterTest`, `EntityEndpointsTest`, `ActiveTenantCacheTest`, `SessionCapabilitiesControllerTest`, `SessionNamedAuditEventPortTest`, `ActiveConnectionCheckTest`, `TestSignInTokenNotKeptTest`, `LocalHeaderTestNamesTest`, `LocalSignInAddressTest`, `LocalSignInRoleSeparationTest`, `LocalTunnelCheckTest`, `RoleHolderFilterTest`, `ErrorPlumbingTest`, task 0110b: `SupportSessionCapabilityTest`, `SupportSessionServiceTest`, `ItLookServiceTest`, `GrantsPostgresTest` (CI only), `SystemInfoControllerTest`.
 
 Frontend: `frontend/sdv-ui/src/auth.test.ts`, `r7/signInTestWords.test.ts`, `r7/firstStartWords.test.ts`.
 
@@ -258,6 +277,16 @@ Frontend: `frontend/sdv-ui/src/auth.test.ts`, `r7/signInTestWords.test.ts`, `r7/
 `frontend/sdv-ui/src/r7/firstStartWords.ts` (also entities)
 `frontend/sdv-ui/src/r7/EntityChoice.tsx` (also entities)
 `frontend/sdv-ui/src/r7/topbar/AccountMenu.tsx`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/itlook/ItLookService.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/ItLookRepository.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/support/SupportSessionService.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/SupportSessionRepository.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/SupportSessionGate.java`
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/grants/JdbcItLookRepository.java`
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/grants/JdbcSupportSessionRepository.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/grants/ItLookController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/grants/SupportSessionController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/grants/GrantExpiryScheduler.java`
 
 ## Open points seen while reading
 

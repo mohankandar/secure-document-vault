@@ -103,6 +103,12 @@ public interface AccessRequestRepository {
      */
     boolean giveBackGrant(UUID tenantId, UUID requestId, UUID documentId, String requestedBy, AccessRequestKind kind);
 
+    /**
+     * Task 0110b: an approved, unused, still valid print or download grant ends now (status EXPIRED, end time now).
+     * False when it is not such a grant any more.
+     */
+    boolean endGrant(UUID tenantId, UUID requestId, Instant now);
+
     /** PENDING requests, oldest first. kinds: null or empty for all; requester: matches the subject or the name exactly. */
     List<AccessRequest> findPending(UUID tenantId, Collection<AccessRequestKind> kinds, String requester, int limit);
 
