@@ -99,7 +99,17 @@ describe('item 3: quiet level chips, and Admin\'s group switch as a segmented co
   })
   it('a For you row draws its level as a chip with the tone', () => {
     const html = renderToStaticMarkup(<RequestRow w={one(req({ level: 'CONFIDENTIAL', ownLevel: 'CONFIDENTIAL' }))} withContract={false} current={false} fromEmail={false} ticked={false} expiresToday={false} now={Date.now()} onOpen={noop} onTick={noop} />)
-    expect(html).toContain('<span class="fy-lv c">Confidential</span>')
+    expect(html).toContain('<span class="fy-lv-cell"><span class="fy-lv c" title="Confidential">Confidential</span></span>')
+  })
+  it('task 0123: a lowering chip fits its 240 px cell; a longer chip ends in … inside the cell, never over the age', () => {
+    const html = renderToStaticMarkup(<RequestRow w={one(req({ kind: 'LOWER_LEVEL', ownLevel: 'HIGHLY_CONFIDENTIAL', requestedLevel: 'CONFIDENTIAL' }))} withContract={false} current={false} fromEmail={false} ticked={false} expiresToday={false} now={Date.now()} onOpen={noop} onTick={noop} />)
+    expect(html).toContain('<span class="fy-lv-cell"><span class="fy-lv hc" title="Highly Confidential → Confidential">Highly Confidential → Confidential</span></span>')
+    expect(rule('.fy-row-main')).toContain('grid-template-columns: 110px minmax(0, 1fr) 240px 70px 12px')
+    expect(rule('.fy-lv-cell')).toContain('min-width: 0')
+    const chip = rule('.fy-row-main .fy-lv')
+    expect(chip).toContain('max-width: 100%')
+    expect(chip).toContain('overflow: hidden')
+    expect(chip).toContain('text-overflow: ellipsis')
   })
   it('chips are outlined in their tint; Highly Confidential one step stronger and never solid black', () => {
     expect(rule('.v-lvl, .fy-lv')).toMatch(/border: 1px solid [^;]*var\(--lvl-s-ink\)/)
