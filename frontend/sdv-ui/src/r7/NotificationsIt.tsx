@@ -3,7 +3,7 @@ import { addItRecipient, connectChannels, itNotificationEvents, itNotifications,
 import { ActionError, FailureNotice, actionFailed, loadFailed, type Failure } from './CardError'
 import { Callout, Panel, SkeletonRows, fmtDateTime } from './ui'
 import { AddRecipient, EventsTable, RecipientTable, SwitchedOff, ZoneForm, isSwitchedOff } from './NotificationParts'
-import { channelWords, chatDestinations, mailAuthWords, stateTone, appAddressNote, type Channels, type EventRow, type ItNotifications, type Recipient } from './notificationWords'
+import { channelWords, destinationFailureWords, chatDestinations, mailAuthWords, stateTone, appAddressNote, type Channels, type EventRow, type ItNotifications, type Recipient } from './notificationWords'
 import { PRODUCT_NAME } from './brand'
 
 // Task 0081: IT › Notifications. The channels (mail, Teams, Slack: set in the install configuration, shown by the path of
@@ -76,7 +76,7 @@ function ChannelsPanel({ channels, onSaved }: { channels: Channels; onSaved: (v:
             <td data-label="Channel">{channelWords(d.channel)}</td>
             <td data-label="Where the secret is kept" className="mono">{d.secretPath ?? '—'}</td>
             <td data-label="State"><span className={`v-status ${stateTone(d.state)}`}>{d.state}</span>
-              {(d.reason || d.code) && <small className="faint ntf-note">{d.reason}{d.code ? ` (${d.code})` : ''}</small>}</td>
+              {d.code && <small className="faint ntf-note">{destinationFailureWords(d.code, d.channel)} ({d.code})</small>}</td>
             <td data-label="Last attempt" className="faint">{fmtDateTime(d.lastAttempt)}</td>
           </tr>)}</tbody></table>}
     </div>

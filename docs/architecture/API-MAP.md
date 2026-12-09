@@ -363,7 +363,7 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Scre
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/operations/checks` | `VIEW_TECHNICAL_FAILURES` | The dependency checks with cause and fix while not working. | platform-core `DependencyStatus.results` (Vero's checks in `VeroMonitoringConfiguration`) | none |
+| GET | `/api/v1/operations/checks` | `VIEW_TECHNICAL_FAILURES` | The dependency checks; while not working, each check's code and values, never a sentence (task 0126; words in `checkWords.ts`). | platform-core `DependencyStatus.results` (Vero's checks in `VeroMonitoringConfiguration`) | none |
 | GET | `/api/v1/operations/diagnostic-bundle` | same | A zip for support, with key-service settings removed. | platform-core `DiagnosticBundles.write`, `KeyServiceSettingsFilter` | `DIAGNOSTIC_BUNDLE_DOWNLOADED` |
 
 ## SystemInfoController (`WEB/system`)
@@ -385,7 +385,7 @@ Access is by role, not capability: `/it…` needs the `IT_ADMIN` role, `/busines
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/notifications/it` | `IT_ADMIN` | Channels, their health and the customer's time zone. | `NotificationSettingsService.channels` | none |
+| GET | `/api/v1/admin/notifications/it` | `IT_ADMIN` | Channels, their health (a failure as its code only, task 0126) and the customer's time zone. | `NotificationSettingsService.channels` | none |
 | PUT | `/api/v1/admin/notifications/it` | `IT_ADMIN` | Connects the channels under the install's app address (no address read from the request). | `NotificationSettingsService.connect` | `NOTIFICATION_CHANNELS_CONNECTED` |
 | GET | `/api/v1/admin/notifications/it/events` | `IT_ADMIN` | Technical events and their settings. | `NotificationSettingsService.events` | none |
 | PUT | `/api/v1/admin/notifications/it/events/{eventId}` | `IT_ADMIN` | Changes one technical event (on/off, frequency, time, email, channels). | `NotificationSettingsService.change` | `NOTIFICATION_SETTING_CHANGED` |

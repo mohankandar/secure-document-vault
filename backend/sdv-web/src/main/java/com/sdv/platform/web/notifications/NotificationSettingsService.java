@@ -67,9 +67,11 @@ public class NotificationSettingsService {
 
     // ------------------------------------------------------------------------------------------- channels (IT)
 
-    /** state: Working, Having problems, Down, Not used yet. code and reason: of the last failure (fixed texts). */
-    public record Destination(String id, String channel, String secretPath, String state, String code, String reason,
-                              Instant lastAttempt) { }
+    /**
+     * state: Working, Having problems, Down, Not used yet. code: of the last failure. Task 0126: the module's reason
+     * sentence stays here; the screen picks the words for the code and the channel (notificationWords.ts).
+     */
+    public record Destination(String id, String channel, String secretPath, String state, String code, Instant lastAttempt) { }
 
     /** mailAuth: PASSWORD or OAUTH2_MICROSOFT, null without a mail server. */
     public record Channels(String appAddress, boolean connected, boolean mailConfigured, String mailAuth,
@@ -82,7 +84,7 @@ public class NotificationSettingsService {
         configured().forEach((id, kind) -> {
             Map<String, Object> s = statuses.getOrDefault(id.value(), Map.of());
             out.add(new Destination(id.value(), kind.name(), secretPath(id, kind),
-                    String.valueOf(s.getOrDefault("state", "Not used yet")), text(s.get("code")), text(s.get("reason")),
+                    String.valueOf(s.getOrDefault("state", "Not used yet")), text(s.get("code")),
                     s.get("lastAttempt") == null ? null : Instant.parse(s.get("lastAttempt").toString())));
         });
         boolean mail = mailConfigured();

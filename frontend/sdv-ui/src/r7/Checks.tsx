@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { diagnosticBundle, serviceChecks, type ServiceCheck } from './liveApi'
 import { exportFailureText, FailureNotice, loadFailed, type Failure } from './CardError'
-import { CHECK_STATE, checkName } from './checkWords'
+import { CHECK_STATE, checkName, checkSentences } from './checkWords'
 import { Callout, SkeletonRows, fmtDateTime } from './ui'
 import { PRODUCT_NAME } from './brand'
 
 // Task 0074: what Vero depends on, each with its state, its code and what to do; and the diagnostic bundle for support.
 // Task 0116 (boards ItAdmin "Status", PlatformOps "Checks"): IT › Status and Platform operations › Checks show the same
-// list, with Check again and the bundle.
+// list, with Check again and the bundle. Task 0126: the server sends a code and its values; the words are checkWords.ts's.
 
 export function Checks({ role, at }: { role: 'platform' | 'tenantIt'; /** Changes when the page is checked again. */ at?: string | null }) {
   const [checks, setChecks] = useState<ServiceCheck[] | null>(null)
@@ -46,12 +46,12 @@ export function Checks({ role, at }: { role: 'platform' | 'tenantIt'; /** Change
     {!checks && !error && <SkeletonRows rows={3} columns={4} label="Loading the checks" />}
     {checks && checks.length === 0 && <p className="muted" style={{ padding: 16 }}>Not checked yet. Check again in a minute.</p>}
     {checks && checks.length > 0 && <table className="v-table ops-rows" aria-label="Checks list"><thead><tr><th>Check</th><th>State</th><th>Why</th><th>What to do</th><th>Code</th></tr></thead>
-      <tbody>{checks.map((c) => { const st = CHECK_STATE[c.state] ?? CHECK_STATE.DOWN; return (
+      <tbody>{checks.map((c) => { const st = CHECK_STATE[c.state] ?? CHECK_STATE.DOWN; const words = c.state === 'WORKING' ? null : checkSentences(c.code, c.values); return (
         <tr key={c.name}>
           <td className="lead" data-label="Check"><strong style={{ fontWeight: 500 }}>{checkName(c.name)}</strong></td>
           <td data-label="State" title={`Checked ${fmtDateTime(c.checkedAt)}`}><span className={`v-dot ${st.dot}`} aria-hidden />{st.word}</td>
-          <td data-label="Why">{c.cause ?? '—'}</td>
-          <td data-label="What to do">{c.fix ?? 'Nothing'}</td>
+          <td data-label="Why">{words?.cause ?? '—'}</td>
+          <td data-label="What to do">{words?.fix ?? 'Nothing'}</td>
           <td data-label="Code" className="mono faint">{c.state === 'WORKING' ? '—' : c.code}</td>
         </tr>) })}</tbody></table>}
     <p className="faint" style={{ padding: '4px 16px 12px', margin: 0, fontSize: 13 }}>The diagnostic bundle is a zip for support: versions, settings without secrets, these checks and the last error codes. It holds no document, name or value.</p>
