@@ -93,7 +93,8 @@ export function Panel({ title, description, meta, actions, children, flush, id }
 export function Callout({ tone = '', title, children }: { tone?: 'warn' | 'bad' | 'ok' | ''; title: ReactNode; children?: ReactNode }) {
   const IconC = tone === 'bad' ? XCircle : tone === 'warn' ? AlertTriangle : tone === 'ok' ? CheckCircle2 : Info
   return (
-    <div className={`v-callout ${tone}`} role={tone === 'bad' ? 'alert' : undefined}>
+    // Task 0127 (WCAG 4.1.3): a problem is an alert; a done note (ok) a status message, so a screen reader says it too.
+    <div className={`v-callout ${tone}`} role={tone === 'bad' ? 'alert' : tone === 'ok' ? 'status' : undefined}>
       <IconC size={18} aria-hidden />
       <div><strong>{title}</strong>{children && <p>{children}</p>}</div>
     </div>
@@ -318,8 +319,12 @@ function useEscape(onClose: () => void, ref: React.RefObject<HTMLElement | null>
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/** Keeps Tab inside the panel or dialog, and puts focus in it when it opens; gives it back when it closes. */
-function useFocusInside(ref: React.RefObject<HTMLElement | null>) {
+/**
+ * Keeps Tab inside the panel or dialog, and puts focus in it when it opens; gives it back when it closes.
+ * Task 0127: also for the dialogs that aren't a Drawer or Dialog (the viewer, Let IT look, the Go to palette, the
+ * sign-in gate). A Tab a panel inside already kept in (defaultPrevented) is left alone.
+ */
+export function useFocusInside(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     const node = ref.current
@@ -328,7 +333,7 @@ function useFocusInside(ref: React.RefObject<HTMLElement | null>) {
     return () => { if (before && document.contains(before)) before.focus({ preventScroll: true }) }
   }, [ref])
   return useCallback((e: ReactKeyboardEvent) => {
-    if (e.key !== 'Tab' || !ref.current) return
+    if (e.key !== 'Tab' || !ref.current || e.defaultPrevented) return
     const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null)
     if (items.length === 0) return
     const first = items[0]

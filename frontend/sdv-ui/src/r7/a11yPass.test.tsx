@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Dialog, Drawer } from './ui'
+import { Callout, Dialog, Drawer } from './ui'
 import { GroupRows, RequestRow } from './ForYou'
 import { waitingItems, arrange } from './forYouRules'
 import type { PendingList, PendingRequest } from './liveApi'
@@ -128,5 +128,48 @@ describe('For you ticks (task 0117): a large target, a label for readers', () =>
     const groups = arrange(waitingItems(list, null), 'oldest', true)
     const html = renderToStaticMarkup(<GroupRows g={groups[0]} grouped openKey={null} linkKey={null} selected={new Set()} showTicks={false} days={7} now={NOW} onOpen={noop} onTick={noop} />)
     expect(html).toMatch(/<label class="fy-hit"><input type="checkbox" class="fy-tick" aria-label="Select all on [^"]+"/)
+  })
+})
+
+// Task 0127 (WCAG 2.2 AA review): what axe found in the v2 states, and the manual pass, kept fixed.
+describe('accessibility review (task 0127)', () => {
+  const sources: Record<string, string> = {}
+  const FILES = ['topbar/TopBar.tsx', 'topbar/AccountMenu.tsx', 'Viewer.tsx', 'ViewerPages.tsx', 'RecordsResults.tsx', 'Records.tsx',
+    'ItLook.tsx', 'Shell.tsx', 'SignInGate.tsx', 'Sensitivity.tsx', 'ui.tsx']
+  beforeAll(async () => {
+    const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as Fs
+    for (const f of FILES) sources[f] = fs.readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')
+  })
+  it('a button\'s name holds its visible text (2.5.3): the command button, the account button, the viewer title', () => {
+    expect(sources['topbar/TopBar.tsx']).toMatch(/className="tb-command" onClick=\{onOpenCommand\} aria-keyshortcuts/)
+    expect(sources['topbar/AccountMenu.tsx']).toContain("aria-label={`Account: ${person.name}, ${subtitle}. ${person.roleLabel}`}")
+    // The initials are drawn by CSS, so the button has no text that its name lacks.
+    expect(sources['topbar/AccountMenu.tsx']).toContain('data-initials={initials || undefined}>{initials ? null :')
+    expect(topbarCss).toContain('.am-avatar[data-initials]::before { content: attr(data-initials); }')
+    expect(sources['Viewer.tsx']).toContain('<span className="sr-only">. Switch document</span>')
+    expect(sources['Viewer.tsx']).not.toContain('Switch document`}')
+  })
+  it('only allowed ARIA: a list row is current, a grid row has no aria-expanded (its toggle button has)', () => {
+    expect(sources['RecordsResults.tsx']).toContain('className="rc-row-item" aria-current=')
+    expect(sources['RecordsResults.tsx']).not.toMatch(/className="clickable"[^>]*aria-expanded/)
+    expect(css).toContain(".rc-row-item[aria-current='true']")
+  })
+  it('the viewer\'s scrolling pages can be reached and scrolled with the keyboard', () => {
+    expect(sources['ViewerPages.tsx']).toContain('className="vw-canvas" ref={canvasRef} tabIndex={0} role="region" aria-label="Document pages"')
+  })
+  it('every modal dialog keeps focus inside and gives it back', () => {
+    for (const [file, text] of Object.entries(sources)) {
+      if (file === 'ui.tsx' || !/aria-modal="true"/.test(text)) continue
+      expect(text.includes('useFocusInside(') || text.includes('<Drawer') || text.includes('<Dialog'), file).toBe(true)
+    }
+    expect(sources['ui.tsx']).toContain("if (e.key !== 'Tab' || !ref.current || e.defaultPrevented) return")
+  })
+  it('a search sent before the live list loaded closes the list, so it never opens over the results', () => {
+    expect(sources['Records.tsx']).toContain('e?.preventDefault(); live.close(); searchEverywhere()')
+  })
+  it('a done note is a status message, a problem an alert (4.1.3)', () => {
+    expect(renderToStaticMarkup(<Callout tone="ok" title="Saved">Done.</Callout>)).toContain('role="status"')
+    expect(renderToStaticMarkup(<Callout tone="bad" title="Not saved">No.</Callout>)).toContain('role="alert"')
+    expect(renderToStaticMarkup(<Callout title="Note">Text.</Callout>)).not.toMatch(/role=/)
   })
 })

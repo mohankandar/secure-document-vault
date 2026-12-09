@@ -40,7 +40,9 @@ const THEMES: { value: ThemeChoice; label: string }[] = [{ value: 'light', label
 const STOP = '[data-menu-stop]:not([disabled])'
 
 function Avatar({ initials, size }: { initials?: string; size: 'sm' | 'lg' }) {
-  return <span className={`am-avatar am-avatar-${size}`} aria-hidden>{initials ? initials : <UserRound size={size === 'lg' ? 20 : 16} />}</span>
+  // Task 0127 (WCAG 2.5.3): the initials are drawn by CSS (data-initials), so they aren't text inside the account button,
+  // whose name is the person's name, organisation and role.
+  return <span className={`am-avatar am-avatar-${size}`} aria-hidden data-initials={initials || undefined}>{initials ? null : <UserRound size={size === 'lg' ? 20 : 16} />}</span>
 }
 
 export function AccountMenu({ person, theme, onThemeChange, entities, currentEntityId, onEntityChange, onSignOut, extraSection, open: controlledOpen, onOpenChange }: Props) {
@@ -85,12 +87,13 @@ export function AccountMenu({ person, theme, onThemeChange, entities, currentEnt
     <div className="am" ref={rootRef}
       onBlur={(e) => { if (open && e.relatedTarget && !rootRef.current?.contains(e.relatedTarget as Node)) setOpen(false) }}>
       <button ref={buttonRef} type="button" className="am-button" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined}
-        aria-label={`Account: ${person.name}, ${person.roleLabel}`}
+        // Task 0127 (WCAG 2.5.3 label in name): the name holds the visible name and organisation, then the role.
+        aria-label={`Account: ${person.name}, ${subtitle}. ${person.roleLabel}`}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true) } if (e.key === 'Escape' && open) { e.preventDefault(); close() } }}>
         <Avatar initials={person.initials} size="sm" />
         {/* Long values end in "…"; the full text shows on hover (title) and in the open menu. */}
-        <span className="am-who"><strong title={person.name}>{person.name}</strong><span title={subtitle}>{subtitle}</span></span>
+        <span className="am-who"><strong title={person.name}>{person.name}</strong>{' '}<span title={subtitle}>{subtitle}</span></span>
         {open ? <ChevronUp size={16} aria-hidden className="am-chev" /> : <ChevronDown size={16} aria-hidden className="am-chev" />}
       </button>
 

@@ -146,7 +146,8 @@ export function PageStage({ docKey, scrollKey, pageTotal, ready, loadPage, zoom,
     <div className="vw-stage">
       {before}
       {/* The browser scrolls (sideways too once the page is wider than the area) but never zooms the app: a pinch is ours. */}
-      <div className="vw-canvas" ref={canvasRef} style={{ touchAction: drawing ? 'none' : width > area.w - 24 ? 'pan-x pan-y' : 'pan-y' }}
+      {/* Task 0127: the pages scroll, so the area takes focus (arrow keys scroll it) and has a name. */}
+      <div className="vw-canvas" ref={canvasRef} tabIndex={0} role="region" aria-label="Document pages" style={{ touchAction: drawing ? 'none' : width > area.w - 24 ? 'pan-x pan-y' : 'pan-y' }}
         onPointerDown={onTouchDown} onPointerMove={onTouchMove} onPointerUp={(e) => onTouchEnd(e, false)} onPointerCancel={(e) => onTouchEnd(e, true)}>
         <div className="vw-pages" style={pinchRatio !== 1 ? { transform: `scale(${pinchRatio})`, transformOrigin: 'top center' } : undefined}>
           {Array.from({ length: pageTotal }, (_, i) => {

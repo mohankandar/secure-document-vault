@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -97,10 +98,17 @@ async function openAccountMenu(page: Page) {
   return menu
 }
 
+/** Task 0127: the account button reads "Account: <name>, <organisation · entity>. <roles>" (the visible text in its name). */
+function accountLabel(expected: string): RegExp {
+  const at = expected.indexOf(', ')
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^${esc(expected.slice(0, at))}, [^.]+\\. ${esc(expected.slice(at + 2))}$`)
+}
+
 async function selectRole(page: Page, role: string) {
-  const expected = ACCOUNT_BY_ROLE[role]
+  const expected = accountLabel(ACCOUNT_BY_ROLE[role])
   await signedIn(page)
-  if ((await accountButton(page).getAttribute('aria-label')) !== expected) {
+  if (!expected.test((await accountButton(page).getAttribute('aria-label')) ?? '')) {
     const menu = await openAccountMenu(page)
     const roleSelect = menu.getByLabel('Local test role')
     await expect(roleSelect).toBeVisible()
@@ -1482,7 +1490,8 @@ async function tryBusinessRecordJourney(page: Page, testInfo: TestInfo, role: st
   // Wide screens show the record in a side panel; narrower ones (e.g. iPad portrait) in a drawer.
   const inspector = recordPanel(page).or(page.getByRole('dialog').filter({ hasText: demoRecord }))
   await expect(inspector).toBeVisible({ timeout: 15000 })
-  await expect(recordRow).toHaveAttribute('aria-selected', 'true')
+  // Task 0127: a table row is aria-selected; a list row (below 1024 px) is aria-current.
+  await expect(recordRow.and(page.locator('[aria-selected="true"], [aria-current="true"]'))).toHaveCount(1)
   await capture(page, testInfo, 'record-inspector')
 
   await inspector.getByRole('button', { name: /Open documents/ }).click()
@@ -1649,10 +1658,34 @@ async function v2Shots(page: Page, testInfo: TestInfo, name: string, allShots: S
     const file = `${name}-${shot.width}x${shot.height}-${shot.theme}`
     const body = await page.screenshot({ path: path.join(folder, `${file}.png`), animations: 'disabled' })
     await testInfo.attach(file, { body, contentType: 'image/png' })
+    await axeCheck(page, file)
   }
   await page.evaluate((t) => { if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme') }, before)
   await page.setViewportSize(back)
   await page.waitForTimeout(200)
+}
+
+// Task 0127: an automated accessibility check (axe-core, WCAG 2.0, 2.1 and 2.2 A and AA) of every v2 state, in each
+// size and theme it is shot in. Serious and critical findings are collected for the whole test, written next to the shots
+// (axe-<project>-<theme>.json) and fail the test at its end, so one run shows them all.
+type AxeFinding = { state: string; rule: string; impact: string; help: string; targets: string[] }
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+let axeFindings: AxeFinding[] = []
+async function axeCheck(page: Page, state: string) {
+  const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()
+  for (const v of result.violations) {
+    if (v.impact !== 'serious' && v.impact !== 'critical') continue
+    axeFindings.push({ state, rule: v.id, impact: v.impact, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target.join(' ')) })
+  }
+}
+function axeVerdict(testInfo: TestInfo) {
+  const folder = path.resolve(process.cwd(), '..', '..', '.runtime', 'ui-checks', TOUR_SHOTS)
+  fs.mkdirSync(folder, { recursive: true })
+  const file = path.join(folder, `axe-${testInfo.project.name}-${TOUR_THEME ?? 'both'}.json`)
+  fs.writeFileSync(file, JSON.stringify(axeFindings, null, 2))
+  const found = axeFindings
+  axeFindings = []
+  expect(found, `axe: serious or critical findings (all of them in ${file})`).toEqual([])
 }
 
 /** Closes the top panel or dialog with Esc (SPEC §1: Esc closes). */
@@ -1662,6 +1695,12 @@ async function closeTop(page: Page) {
 
 /** The v2 states of SPEC §10, in the order of the board IpadV2 (tweak page). Optional states need demo data. */
 async function v2States(page: Page, testInfo: TestInfo, shots: Shot[]) {
+  axeFindings = []
+  await v2StatesShot(page, testInfo, shots)
+  axeVerdict(testInfo)
+}
+
+async function v2StatesShot(page: Page, testInfo: TestInfo, shots: Shot[]) {
   const shoot = (name: string) => v2Shots(page, testInfo, name, shots)
 
   // Records: start, results, All filters (a full-height sheet on iPad), the record panel (a bottom sheet on iPad).

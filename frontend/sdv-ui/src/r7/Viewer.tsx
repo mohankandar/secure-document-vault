@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, ChevronDown, Download, Eraser, Eye, MoreHorizontal
 import { useStore } from './store'
 import type { Doc, RecordItem, Redaction } from './model'
 import { ApiRequestError } from '../api'
-import { Callout, Dialog, Drawer, ErrorCard, useMediaQuery } from './ui'
+import { Callout, Dialog, Drawer, ErrorCard, useFocusInside, useMediaQuery } from './ui'
 import { Loading } from './Mark'
 import { SealedOriginalBar } from './SealedOriginal'
 import { viewerMetadata, viewerPage, viewerSearch, record as fetchRecord, toRecord, type ViewerSearch, secureDownload, recordPrintEvent, permanentRedaction, viewerPreviews, myRequests, LEVEL_NAMES, type MyRequest } from './liveApi'
@@ -29,6 +29,9 @@ const PREVIEW_CHUNK = 12
 
 export function Viewer({ record, results, docId, onClose, recordTitle, backLabel = 'Results' }: { record: RecordItem; results: RecordItem[]; docId: string; onClose: () => void; /** Same title as the record panel. */ recordTitle?: string; backLabel?: string }) {
   const { can, setOpenDocId, setSelectedRef, setRecords, toast, heldRoles } = useStore()
+  // Task 0127: focus stays in the viewer while it is open and goes back where it was when it closes.
+  const trapRef = useRef<HTMLDivElement>(null)
+  const trapKey = useFocusInside(trapRef)
   // Task 0112 item 6: the Business admin reads only; Download, Print and Quarantine show greyed ("Ask a Document steward").
   const reader = readsOnly(heldRoles.map((r) => r.id))
   const listed = record.docs.find((d) => d.id === docId) ?? record.docs[0]
@@ -362,13 +365,15 @@ export function Viewer({ record, results, docId, onClose, recordTitle, backLabel
   }
 
   return (
-    <div className={`vw${reading ? ' reading' : ''}`} role="dialog" aria-modal="true" aria-label={`${kind}, ${record.identifiers[0].value}`}>
+    <div ref={trapRef} className={`vw${reading ? ' reading' : ''}`} role="dialog" aria-modal="true" aria-label={`${kind}, ${record.identifiers[0].value}`} onKeyDown={trapKey}>
       <div className="vw-bar">
         <button type="button" className="v-btn quiet sm vw-back" onClick={onClose} aria-label={`Back to ${backLabel.toLowerCase()}`}><ArrowLeft size={18} aria-hidden /><span className="vw-label">{backLabel}</span></button>
         <span className="vw-sep vw-hide-sm" aria-hidden />
-        <button type="button" className="vw-title" onClick={() => { if (!railInline) setDocsOpen(true); else if (railFolded) setRailFolded(false) }} aria-label={`${kind} · ${title}. Switch document`}>
+        <button type="button" className="vw-title" onClick={() => { if (!railInline) setDocsOpen(true); else if (railFolded) setRailFolded(false) }}>
+          {/* Task 0127 (WCAG 2.5.3): the name is the visible text, then what the button does. */}
           <strong className="truncate">{kind} · {title}</strong>
           <span className="truncate mono">{record.identifiers[0].value} · {doc.filename} · {docIndex + 1} of {record.docs.length} document{record.docs.length === 1 ? '' : 's'}</span>
+          <span className="sr-only">. Switch document</span>
         </button>
         {/* Task 0029: the document's level next to its title (the effective level). */}
         {doc.level && <span className="vw-level"><LevelBadge level={doc.level} lock={doc.level === 'HIGHLY_CONFIDENTIAL'} /></span>}

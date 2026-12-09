@@ -21,9 +21,10 @@ test('a document comment persists after leaving and reopening Viewer', async ({ 
     await page.goto('/')
     // Switch to the Document Steward test role from the account menu (development builds, LOCAL mode only).
     const account = page.getByRole('banner').getByRole('button', { name: /^Account: / })
-    const steward = 'Account: Local document steward, Document steward'
+    // Task 0127: "Account: <name>, <organisation · entity>. <role>".
+    const steward = /^Account: Local document steward, [^.]+\. Document steward$/
     await expect(account).toBeVisible({ timeout: 15000 })
-    if ((await account.getAttribute('aria-label')) !== steward) {
+    if (!steward.test((await account.getAttribute('aria-label')) ?? '')) {
       await account.click()
       const roleSelect = page.getByRole('dialog', { name: 'Account menu' }).getByLabel('Local test role')
       await Promise.all([page.waitForEvent('load'), roleSelect.selectOption({ label: 'Document Steward' })])

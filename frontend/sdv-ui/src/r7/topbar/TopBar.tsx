@@ -47,7 +47,7 @@ export function TopBar({ productName, mark, tabs, currentTabId, onSelectTab, onO
       )}
       <div className="tb-grow" />
       {onOpenCommand && (
-        <button type="button" className="tb-command" onClick={onOpenCommand} aria-label="Go to page or record" aria-keyshortcuts="Control+K Meta+K">
+        <button type="button" className="tb-command" onClick={onOpenCommand} aria-keyshortcuts="Control+K Meta+K">
           <Search size={16} aria-hidden /><span>{commandLabel}</span><kbd>{commandShortcut}</kbd>
         </button>
       )}

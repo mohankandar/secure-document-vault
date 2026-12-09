@@ -275,7 +275,7 @@ export function ResultsList(props: RowsProps) {
           const s = rowSummaries[idx]
           const values = extra.map((c) => ({ c, v: valueOf(s, c.label) })).filter((x) => x.v)
           return (
-            <li key={r.ref} className="rc-row-item" aria-selected={r.ref === selectedRef}>
+            <li key={r.ref} className="rc-row-item" aria-current={r.ref === selectedRef ? 'true' : undefined}>{/* task 0127: a list item may not be "selected"; the open one is "current" */}
               <div ref={(el) => { rows.current[idx] = el }} className="rc-row" tabIndex={idx === focusIdx ? 0 : -1} onClick={() => onToggle(r.ref)} onKeyDown={(e) => onKey(e, idx, r.ref)}>
                 {toggleButton(r)}
                 <div className="grow rc-row-main">
@@ -310,7 +310,7 @@ export function ResultsList(props: RowsProps) {
           const s = rowSummaries[idx]
           const open = expanded.has(r.ref)
           return [
-            <tr key={r.ref} ref={(el) => { rows.current[idx] = el }} className="clickable" tabIndex={idx === focusIdx ? 0 : -1} aria-selected={r.ref === selectedRef} aria-expanded={open}
+            <tr key={r.ref} ref={(el) => { rows.current[idx] = el }} className="clickable" tabIndex={idx === focusIdx ? 0 : -1} aria-selected={r.ref === selectedRef}
               onClick={() => onToggle(r.ref)} onKeyDown={(e) => onKey(e, idx, r.ref)}>
               <td className="rc-col-toggle">{toggleButton(r)}</td>
               <td className="mono lead" data-label={numberLabel}>{numberCell(r, s)}</td>

@@ -3,7 +3,7 @@ import { Building2, FileSearch, Inbox, Layers, Search, ServerCog, ShieldAlert, S
 import { AREA_TABS, StoreProvider, useStore } from './store'
 import { type AreaId, type RoleId } from './model'
 import { opSummary } from './liveApi'
-import { ErrorCard, Toasts } from './ui'
+import { ErrorCard, Toasts, useFocusInside } from './ui'
 import { Loading, Mark } from './Mark'
 import { IntakeNotices, RequestNotices } from './Notices'
 import { getLocalTestPersona, localRoleSwitchEnabled, setLocalTestPersona, type LocalPersona, type SessionInfo } from '../api'
@@ -139,10 +139,13 @@ function Palette({ onClose }: { onClose: () => void }) {
     return [...dest, ...recs].filter((i) => !needle || `${i.label} ${i.hint}`.toLowerCase().includes(needle)).slice(0, 12)
   }, [q, areas, records, can, navigate, setSelectedRef])
   const run = (i: number) => { items[i]?.run(); onClose() }
+  // Task 0127: focus stays in the palette while it is open and goes back where it was when it closes.
+  const trapRef = useRef<HTMLDivElement>(null)
+  const trapKey = useFocusInside(trapRef)
   return (
     <>
       <div className="v-scrim v-dialog-scrim" onClick={onClose} aria-hidden />
-      <div className="v-palette" role="dialog" aria-modal="true" aria-label="Go to">
+      <div ref={trapRef} className="v-palette" role="dialog" aria-modal="true" aria-label="Go to" onKeyDown={trapKey}>
         <input autoFocus value={q} placeholder={can('SEARCH_RECORDS') ? 'Jump to a page or record number…' : 'Jump to a page…'} aria-label="Search destinations"
           onChange={(e) => { setQ(e.target.value); setActive(0) }}
           onKeyDown={(e) => {

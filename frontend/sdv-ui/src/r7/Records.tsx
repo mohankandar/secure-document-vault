@@ -283,7 +283,8 @@ export function Records() {
     setBox('')
   }
   const live = useLiveMatches({ text: box, source, fields, recent: recentRecords, enabled: !nothingToSearch && !!source, onPick })
-  const submitBox = (e?: FormEvent) => { e?.preventDefault(); searchEverywhere() }
+  // Task 0127: a search sent before the live list had loaded closes it too, or the list would open over the results later.
+  const submitBox = (e?: FormEvent) => { e?.preventDefault(); live.close(); searchEverywhere() }
   const clearAll = () => { setBox(''); setBoxMessage(''); runSearch(null) }
 
   // ---- Searches started elsewhere (store.requestSearch): run them once the sources are known; optionally open a record.

@@ -3,7 +3,7 @@ import { ApiRequestError } from '../api'
 import { useStore } from './store'
 import type { Doc, RecordItem } from './model'
 import { failureText } from './CardError'
-import { Callout, Dialog, SkeletonRows, fmtDateTime, useMediaQuery } from './ui'
+import { Callout, Dialog, SkeletonRows, fmtDateTime, useFocusInside, useMediaQuery } from './ui'
 import { endItLook, grantItLook, itLookAdmins, itLookPage, myItLooks, openItLook, technicalDocument, type TechnicalDocument, type ViewerMetadata } from './liveApi'
 import { DEFAULT_LOOK_MINUTES, LOOK_MINUTES, LOOK_REASON_MAX, countdownWords, granterWords, lookFormProblem, lookStateWords, openLooksAt, reasonCount, timeLeft, type ItLook } from './itLookRules'
 import { PageStage, type PageControls } from './ViewerPages'
@@ -114,6 +114,9 @@ export function ItLooksHere({ documentId, revision }: { documentId: string; revi
 /** Board RoleScreens view 4: IT's read-only view. Pages and a technical panel; no download, print, redact, level, comments or tags. */
 export function ItLookViewer({ look, onClose }: { look: ItLook; onClose: () => void }) {
   const { toast } = useStore()
+  // Task 0127: focus stays in the viewer while it is open and goes back where it was when it closes.
+  const trapRef = useRef<HTMLDivElement>(null)
+  const trapKey = useFocusInside(trapRef)
   const [meta, setMeta] = useState<ViewerMetadata | null>(null)
   const [failure, setFailure] = useState('')
   const [tech, setTech] = useState<TechnicalDocument | null>(null)
@@ -164,7 +167,7 @@ export function ItLookViewer({ look, onClose }: { look: ItLook; onClose: () => v
     </dl>
   )
   return (
-    <div className="vw vw-itlook" role="dialog" aria-modal="true" aria-label={`Let IT look: ${name}`}>
+    <div ref={trapRef} className="vw vw-itlook" role="dialog" aria-modal="true" aria-label={`Let IT look: ${name}`} onKeyDown={trapKey}>
       <div className="vw-itbanner" role="status">
         <span className="vw-itpill">Looking</span>
         <span className="grow">{granterWords(look)} let you look at {name} for {look.reason}. View only.</span>
