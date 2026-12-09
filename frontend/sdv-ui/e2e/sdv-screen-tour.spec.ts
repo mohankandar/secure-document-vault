@@ -972,9 +972,15 @@ async function healthChecks(page: Page, testInfo: TestInfo) {
   await expect(page.getByRole('status').filter({ hasText: /^Checked (just now|\d+ minutes? ago)$/ })).toBeVisible({ timeout: 15000 })
   await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(0)
   const services = page.getByRole('table', { name: 'Services' })
-  await expect(services.locator('tbody tr')).toHaveCount(3)
-  for (const [name, does] of [['Vero', 'The application itself'], ['Database', 'Keeps records, settings and the audit'], ['Key service', 'Locks and unlocks stored documents (Vault)']]) {
-    await expect(services.locator('tbody tr').filter({ hasText: name }).first()).toContainText(does)
+  // Task 0125: four services (Storage joined), each with its response time and when it was last checked.
+  await expect(services.locator('thead')).toContainText('Response time')
+  await expect(services.locator('thead')).toContainText('Last checked')
+  await expect(services.locator('tbody tr')).toHaveCount(4)
+  for (const [name, does] of [['Vero', 'The application itself'], ['Database', 'Keeps records, settings and the audit'], ['Key service', 'Locks and unlocks stored documents (Vault)'], ['Storage', 'Keeps the document files']]) {
+    const row = services.locator('tbody tr').filter({ hasText: name }).first()
+    await expect(row).toContainText(does)
+    await expect(row).toContainText(/\d+ ms|Not measured/)
+    await expect(row).toContainText(/Today \d{2}:\d{2}|Not checked/)
   }
   const cleanup = page.getByRole('region', { name: 'Automatic cleanup' })
   await expect(cleanup).toContainText(/Last ran (today|yesterday|on .+) at \d{2}:\d{2}|hasn’t run since Vero last started/)
@@ -2209,8 +2215,8 @@ test.describe('SDV role-based screen capture', () => {
     // tour's own document, a Business admin declines it, and the next time she opens Vero she is told; the Requests
     // tab counts it.
     await selectRole(page, 'Restricted Steward')
-    // The notice has read her requests once, so what is there now counts as seen.
-    await page.waitForFunction(() => Object.keys(window.localStorage).some((k) => k.startsWith('vero.requests.seen.')), undefined, { timeout: 15000 })
+    // Task 0125: her read state is on the server; its first read counts what is there now as seen.
+    expect((await page.request.get('/api/v1/business/access-requests/read-state', { headers: dana })).ok()).toBeTruthy()
     const tourDoc = await tourCheckDocument(page)
     const asked = await page.request.post(`/api/v1/business/documents/${tourDoc}/access-requests`, { headers: dana, data: { kind: 'PRINT', reason: 'Tour check (task 0030)' } })
     let requestId = asked.ok() ? (await asked.json() as { requestId: string }).requestId : ''

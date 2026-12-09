@@ -4,18 +4,32 @@ import type { MyRequest } from './liveApi'
 
 // Task 0118 (0117c): a Business user's For you, drawn without a browser: their own requests (waiting first, then the
 // last 30 days), the notices on them (decided with the reason, about to expire, expired) and Mark as read, which is kept
-// per person. A minimal window stands in for the browser's storage.
-const store = new Map<string, string>()
+// per person. Task 0125: on the server, so a fake server stands in (one state per caller, as the real one keeps per
+// signed-in person); a minimal window stands in for the browser.
+const fake = vi.hoisted(() => ({ server: new Map<string, { noticedUpTo: string | null; viewed: Record<string, string> }>(), caller: '', removed: [] as string[] }))
+vi.mock('./liveApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./liveApi')>()),
+  requestReadState: async () => {
+    if (!fake.server.has(fake.caller)) fake.server.set(fake.caller, { noticedUpTo: null, viewed: {} })
+    return structuredClone(fake.server.get(fake.caller)!)
+  },
+  markRequestReadState: async (c: { viewed?: { requestId: string; state: string }[]; noticedUpTo?: string }) => {
+    const st = fake.server.get(fake.caller)!
+    for (const v of c.viewed ?? []) st.viewed[v.requestId] = v.state
+    if (c.noticedUpTo && (!st.noticedUpTo || c.noticedUpTo > st.noticedUpTo)) st.noticedUpTo = c.noticedUpTo
+    return structuredClone(st)
+  },
+}))
 vi.stubGlobal('window', {
   location: { hash: '#/foryou/inbox', pathname: '/' }, history: { replaceState: () => undefined },
-  localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } },
+  localStorage: { getItem: () => null, setItem: () => undefined, removeItem: (k: string) => { fake.removed.push(k) } },
   matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
   addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true,
 })
 vi.stubGlobal('Event', class { constructor(public type: string) {} })
 
 const { OwnForYouView, OwnRequestRow } = await import('./ForYouOwn')
-const { expiringSoon, markOwnUpdatesRead, ownUpdates, unreadOf, unreadOwnUpdates, updateLine } = await import('./Notices')
+const { expiringSoon, loadReadState, markOwnUpdatesRead, markViewed, unseenDecisions, ownUpdates, unreadOf, unreadOwnUpdates, updateLine } = await import('./Notices')
 const { FOR_YOU_REQUESTER_LEDE, mayUseForYou, ownRequestList, ownStatus } = await import('./forYouRules')
 
 const NOW = new Date('2026-12-08T12:00:00').getTime()
@@ -106,19 +120,55 @@ describe('the notices on their own requests', () => {
     expect(unreadOf(viewed, before)).toEqual([])
     expect(unreadOf(viewed, ownUpdates([{ ...soon, status: 'EXPIRED' }], NOW)).map((u) => u.state)).toEqual(['EXPIRED'])
   })
-  it('mark as read affects only the person who marked it', () => {
-    store.clear()
-    // Both people opened Vero before anything was decided (the first visit counts what is there as seen).
+  it('mark as read affects only the person who marked it, and shows on every device of theirs (task 0125)', async () => {
+    fake.server.clear()
+    const settle = () => new Promise((r) => setTimeout(r, 0))
+    /** The person signs in on a device: this page reads their state from the server. */
+    const on = async (who: string) => { fake.caller = who; await loadReadState(who, true) }
+    // Before the state has loaded nothing counts as unread (nothing is announced twice), and reading starts.
+    fake.caller = 'bu-0'
+    expect(unreadOwnUpdates('bu-0', [declined], NOW)).toEqual([])
+    await settle()
+    expect(unreadOwnUpdates('bu-0', [declined], NOW).map((u) => u.r.requestId)).toEqual(['d1'])
+    // Both people opened Vero before anything was decided.
+    await on('bu-1')
     expect(unreadOwnUpdates('bu-1', [waiting], NOW)).toEqual([])
+    await on('bu-2')
     expect(unreadOwnUpdates('bu-2', [waiting], NOW)).toEqual([])
     const now = [declined, soon]
+    await on('bu-1')
     const first = unreadOwnUpdates('bu-1', now, NOW)
     expect(first.map((u) => u.r.requestId).sort()).toEqual(['d1', 'w2'])
     markOwnUpdatesRead('bu-1', now, first.filter((u) => u.r.requestId === 'd1'))
     expect(unreadOwnUpdates('bu-1', now, NOW).map((u) => u.r.requestId)).toEqual(['w2'])
+    await settle()
+    expect(fake.server.get('bu-1')!.viewed).toEqual({ d1: 'DECLINED' })
+    // Another device of the same person reads it from the server.
+    await on('bu-1')
+    expect(unreadOwnUpdates('bu-1', now, NOW).map((u) => u.r.requestId)).toEqual(['w2'])
+    // Nobody else's.
+    await on('bu-2')
     expect(unreadOwnUpdates('bu-2', now, NOW).map((u) => u.r.requestId).sort()).toEqual(['d1', 'w2'])
+    await on('bu-1')
     markOwnUpdatesRead('bu-1', now, unreadOwnUpdates('bu-1', now, NOW))
+    await settle()
     expect(unreadOwnUpdates('bu-1', now, NOW)).toEqual([])
+    await on('bu-2')
     expect(unreadOwnUpdates('bu-2', now, NOW)).toHaveLength(2)
+    expect(fake.server.get('bu-2')!.viewed).toEqual({})
+    // The browser copy of before goes.
+    expect(fake.removed).toContain('vero.requests.seen.bu-1')
+  })
+  it('a Steward\'s decisions looked at under Requests are kept on the server too (task 0125)', async () => {
+    fake.server.clear()
+    fake.caller = 'steward-1'
+    await loadReadState('steward-1', true)
+    expect(unseenDecisions('steward-1', [declined, waiting]).map((r) => r.requestId)).toEqual(['d1'])
+    markViewed('steward-1', [declined, waiting])
+    expect(unseenDecisions('steward-1', [declined, waiting])).toEqual([])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(fake.server.get('steward-1')!.viewed).toEqual({ d1: 'DECLINED' })
+    await loadReadState('steward-1', true)
+    expect(unseenDecisions('steward-1', [declined, waiting])).toEqual([])
   })
 })

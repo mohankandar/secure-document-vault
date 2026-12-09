@@ -1,6 +1,7 @@
 package com.sdv.platform.web.business;
 
 import com.sdv.platform.application.approvals.AccessRequestService;
+import com.sdv.platform.application.approvals.RequestReadStateService;
 import com.sdv.platform.domain.error.CodedRefusal;
 import com.sdv.platform.domain.error.SdvErrorCode;
 import com.sdv.platform.security.Capability;
@@ -18,7 +19,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Task 0028 (S6):
@@ -31,6 +35,8 @@ import java.util.List;
  *       may redact (PERMANENT_REDACTION) lists their own, because that is how a Business user asks (a redaction of a
  *       document on legal hold). It gives no right over anyone else's request. Anyone with neither is refused with
  *       SDV-APR-015 (audited as a refused CHANGE_SENSITIVITY_LEVEL).</li>
+ *   <li>Task 0125: {@code GET} and {@code POST /access-requests/read-state}: the same people’s own read state
+ *       (RequestReadStateService).</li>
  * </ul>
  */
 @RestController
@@ -42,12 +48,14 @@ public class AccessRequestController {
     private final SecurityContextFacade security;
     private final AuthorizationService authorization;
     private final AccessRequestService requests;
+    private final RequestReadStateService readStates;
 
     public AccessRequestController(SecurityContextFacade security, AuthorizationService authorization,
-                                   AccessRequestService requests) {
+                                   AccessRequestService requests, RequestReadStateService readStates) {
         this.security = security;
         this.authorization = authorization;
         this.requests = requests;
+        this.readStates = readStates;
     }
 
     @PostMapping("/documents/{documentId}/access-requests")
@@ -62,13 +70,63 @@ public class AccessRequestController {
 
     @GetMapping("/access-requests")
     public ResponseEntity<List<AccessRequestService.RequestView>> mine() {
-        SdvPrincipal p = security.requirePrincipal();
-        if (!authorization.has(p, Capability.PERMANENT_REDACTION)) {
-            p = require(Capability.CHANGE_SENSITIVITY_LEVEL, SdvErrorCode.APR_015, MINE_REFUSED);
-        }
+        SdvPrincipal p = requireAsker();
         return SensitivityLevelController.noStore(HttpStatus.OK,
                 requests.mine(p.tenantId(), p.subject(), MDC.get("correlationId")));
     }
+
+    /**
+     * Task 0125: the caller's own read state for their requests (made on the first call). The same people as the
+     * request list; nobody reads another person's.
+     */
+    @GetMapping("/access-requests/read-state")
+    public ResponseEntity<RequestReadStateService.ReadState> readState() {
+        SdvPrincipal p = requireAsker();
+        return SensitivityLevelController.noStore(HttpStatus.OK, readStates.state(p.tenantId(), p.subject()));
+    }
+
+    /**
+     * Task 0125: marks the caller's own requests read ({@code viewed}: request and state) and/or moves the pop-up's
+     * {@code noticedUpTo}; answers the new state. SDV-APR-019 for a bad change or a request that isn't theirs.
+     */
+    @PostMapping("/access-requests/read-state")
+    public ResponseEntity<RequestReadStateService.ReadState> markRead(@RequestBody(required = false) ReadStateChange body) {
+        SdvPrincipal p = requireAsker();
+        ReadStateChange c = body == null ? new ReadStateChange(null, null) : body;
+        return SensitivityLevelController.noStore(HttpStatus.OK,
+                readStates.mark(p.tenantId(), p.subject(), items(c.viewed()), instant(c.noticedUpTo())));
+    }
+
+    /** Who has a request list: Stewards, and whoever may redact (task 0118); else SDV-APR-015. */
+    private SdvPrincipal requireAsker() {
+        SdvPrincipal p = security.requirePrincipal();
+        if (authorization.has(p, Capability.PERMANENT_REDACTION)) return p;
+        return require(Capability.CHANGE_SENSITIVITY_LEVEL, SdvErrorCode.APR_015, MINE_REFUSED);
+    }
+
+    /** A reference that is not a UUID is refused like any bad change (SDV-APR-019). */
+    private static List<RequestReadStateService.Item> items(List<ReadItem> viewed) {
+        if (viewed == null) return null;
+        try {
+            return viewed.stream().map(v -> v == null ? null : new RequestReadStateService.Item(
+                    v.requestId() == null ? null : UUID.fromString(v.requestId().trim()), v.state())).toList();
+        } catch (IllegalArgumentException ex) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.APR_019, RequestReadStateService.REFUSED);
+        }
+    }
+
+    private static Instant instant(String value) {
+        if (value == null) return null;
+        try {
+            return Instant.parse(value.trim());
+        } catch (DateTimeParseException ex) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.APR_019, RequestReadStateService.REFUSED);
+        }
+    }
+
+    public record ReadItem(String requestId, String state) { }
+
+    public record ReadStateChange(List<ReadItem> viewed, String noticedUpTo) { }
 
     private SdvPrincipal require(Capability capability, SdvErrorCode code, String message) {
         SdvPrincipal principal = security.requirePrincipal();

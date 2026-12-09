@@ -16,7 +16,7 @@ const iso = (minutesFromNow: number) => new Date(NOW + minutesFromNow * 60000).t
 const noop = () => undefined
 const fmt = { when: (x: string) => x, level: () => '—' }
 const detail = (o: Partial<OpsDetail> = {}): OpsDetail => ({
-  overallStatus: 'ATTENTION', observedAt: iso(0), application: {} as never, database: {} as never, keyService: {} as never,
+  overallStatus: 'ATTENTION', observedAt: iso(0), application: {} as never, database: {} as never, keyService: {} as never, storage: {} as never,
   processingFailureCount: 1, stuckDocumentCount: 1, attentionSubmissionCount: 1, dataObservations: [], storageVolumes: [],
   processingFailures: [{ documentId: 'd1', submissionId: 's1', sourceId: 'src', errorCode: 'DOCUMENT_FINALIZATION_FAILED', processingAttemptCount: 3, ingestedAt: iso(-60) }],
   stuckDocuments: [{ documentId: 'd2', submissionId: 's2', status: 'PROCESSING', stateSince: iso(-120), processingErrorCode: null }],

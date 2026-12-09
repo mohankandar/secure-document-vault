@@ -5,7 +5,7 @@ import { FailureNotice, exportFailureText, failureText, loadFailed, type Failure
 import { Callout, Dialog, EmptyCard, FoldGroup, PageHead, Pager, SkeletonRows, Tile, Tiles } from './ui'
 import { refusalText } from './Sensitivity'
 import { itemWords } from './problemWords'
-import { markViewed, noticeLine, decisionTime, isDecision, unreadOwnUpdates, unseenDecisions, useSeenRevision } from './Notices'
+import { loadReadState, markViewed, noticeLine, decisionTime, isDecision, unreadOwnUpdates, unseenDecisions, useSeenRevision } from './Notices'
 import { Viewer } from './Viewer'
 import { DecisionPanel } from './ForYouPanel'
 import { OwnForYou } from './ForYouOwn'
@@ -52,8 +52,9 @@ export function useForYouCount() {
     let live = true
     const needs = approver ? Promise.all([pendingRequests(), incidentReleaseRequests().catch(() => null)]).then(([l, r]) => waitingWithReleases(l, r).count).catch(() => 0) : Promise.resolve(0)
     const updates = steward && subject
-      ? Promise.all([myRequests().then((rs) => unseenDecisions(subject, rs).length).catch(() => 0), intakeNotices().then((n) => n.unread).catch(() => 0)]).then(([a, b]) => a + b)
-      : asker && subject ? myRequests().then((rs) => unreadOwnUpdates(subject, rs).length).catch(() => 0)
+      // Task 0125: the read state comes from the server (fresh: another device may have marked some read).
+      ? Promise.all([Promise.all([myRequests(), loadReadState(subject, true)]).then(([rs]) => unseenDecisions(subject, rs).length).catch(() => 0), intakeNotices().then((n) => n.unread).catch(() => 0)]).then(([a, b]) => a + b)
+      : asker && subject ? Promise.all([myRequests(), loadReadState(subject, true)]).then(([rs]) => unreadOwnUpdates(subject, rs).length).catch(() => 0)
       : Promise.resolve(0)
     void Promise.all([needs, updates]).then(([n, u]) => { if (live) setBadge(forYouBadge(n, u)) })
     return () => { live = false }

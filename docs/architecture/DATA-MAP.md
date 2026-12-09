@@ -85,6 +85,7 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 055 | `055-it-look-support-sessions.sql` | Creates `it_look_grants` and `support_sessions` (task 0110b). |
 | 056 | `056-decline-reasons.sql` | Adds `decline_reason` to `access_requests` and `quarantine_release_requests` (task 0114b). |
 | 057 | `057-support-session-end-by-support.sql` | Lets `support_sessions.end_reason` be `ENDED_BY_SUPPORT`; the unnamed check of 055 is replaced by `ck_support_session_end_reason` (task 0118, Q-17). |
+| 058 | `058-request-read-state.sql` | Creates `access_request_reads` and `access_request_notice_marks`: a requester's read state for their own requests, on the server (task 0125, backlog 7). |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
@@ -460,6 +461,25 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
 - **Writes:** `JdbcSecureIngestionRepository`.
 - **Reads:** `JdbcSecureIngestionRepository`, `JdbcIntakeReportRepository`, `JdbcOperationalRepository`.
 - **Retention/erase:** Never deleted.
+
+### `access_request_reads`
+
+- **Changesets:** 058 creates it (task 0125).
+- **Purpose:** what each requester marked read about their own access requests, so every device shows the same (before, each browser kept it).
+- **Key columns:** `tenant_id` (FK `tenants`), `subject` (the person, as `access_requests.requested_by`; not blank, `ck_access_request_reads_subject`), `request_id` (FK `access_requests`, `on delete cascade`), `read_state` (`APPROVED`, `DECLINED`, `EXPIRED` or `EXPIRING`, `ck_access_request_reads_state`), `read_at`. PK `(tenant_id, subject, request_id)`. IDs, state codes and times only, never text.
+- **Indexes:** `idx_access_request_reads_request` (the cascade).
+- **Writes:** `PER/approvals/JdbcRequestReadStateRepository` (`start`: the first read, every decision there; `markRead`: upsert, a later state replaces the earlier). The service checks that each request is the person's own in this entity (`findOwn`).
+- **Reads:** `JdbcRequestReadStateRepository.findReads`, one person's only.
+- **Retention/erase:** goes with its request (requests are never deleted today).
+
+### `access_request_notice_marks`
+
+- **Changesets:** 058 creates it (task 0125).
+- **Purpose:** one row per requester: up to which decision time the pop-up has told them, and when Vero first read their state.
+- **Key columns:** `tenant_id` (FK `tenants`), `subject` (not blank), `noticed_up_to` (null while nothing was decided; only moves forward, never past the server's now), `created_at`. PK `(tenant_id, subject)`.
+- **Writes:** `JdbcRequestReadStateRepository` (`start`, in the same statement as the first reads; `noticedUpTo`: `greatest`).
+- **Reads:** `JdbcRequestReadStateRepository.findMark`.
+- **Retention/erase:** kept; no personal text (the subject is the sign-in ID, as in `access_requests`).
 
 ### `steward_notices`
 

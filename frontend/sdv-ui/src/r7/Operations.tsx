@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { opsAudit, opsDetail, opsRetention, systemInfo, type OpsAuditEvent, type OpsDetail, type OpsRetention, type SystemInfo } from './liveApi'
+import { opsAudit, opsDetail, opsRetention, systemInfo, type OpsAuditEvent, type OpsDetail, type OpsRetention, type OpSummary, type SystemInfo } from './liveApi'
 import { AREA_TABS, useStore } from './store'
 import { AreaFrame } from './Governance'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
@@ -13,7 +13,7 @@ import { Banner, Callout, Panel, SkeletonRows, TechDetails, fmtDateTime } from '
 import { OpsSessionBar } from './OpsSession'
 import {
   SERVICE_KEYS, SERVICE_STATE_WORDS, SERVICE_WORDS, ago, asLiveVolume, canStoreWords, cleanupWords, fmtWhen, overviewSentence, whenNext,
-  problemKinds, problemTotal, serviceSentence, serviceState, servicesDown, storageRoleWord, storageWhatToDo, volumeNeedsAttention,
+  problemKinds, problemTotal, responseTimeWords, lastCheckedWords, serviceSentence, serviceState, servicesDown, storageRoleWord, storageWhatToDo, volumeNeedsAttention,
 } from './opsWords'
 import { PRODUCT_NAME } from './brand'
 
@@ -199,6 +199,23 @@ function OpsStorage() {
   </>
 }
 
+/**
+ * Task 0125 (Q-16): one row per service, with the server's response time and last-checked time of that service's
+ * own check. A time the server couldn't measure reads "Not measured"; none is made up here.
+ */
+export function ServiceRows({ data, now }: { data: OpSummary; now?: Date }) {
+  return <section className="v-panel">
+    <table className="v-table ops-rows" aria-label="Services"><thead><tr><th>Service</th><th>What it does</th><th>Status</th><th>Response time</th><th>Last checked</th></tr></thead>
+      <tbody>{SERVICE_KEYS.map((k) => { const st = serviceState(data[k]?.status); return (
+        <tr key={k}><td className="lead" data-label="Service"><strong style={{ fontWeight: 500 }}>{SERVICE_WORDS[k].name}</strong></td>
+          <td data-label="What it does">{SERVICE_WORDS[k].does}</td>
+          <td data-label="Status"><span className={`v-dot ${st === 'working' ? 'g' : st === 'notConfigured' || st === 'attention' ? 'y' : 'r'}`} aria-hidden />{SERVICE_STATE_WORDS[st]}
+            {(st === 'notConfigured' || st === 'attention') && <div className="faint">{serviceSentence(k, data[k]?.status)}</div>}</td>
+          <td data-label="Response time" className="num">{responseTimeWords(data[k]?.responseTimeMs)}</td>
+          <td data-label="Last checked">{lastCheckedWords(data[k]?.lastCheckedAt, now)}</td></tr>) })}</tbody></table>
+  </section>
+}
+
 function Health() {
   useTick()
   const { data, cleanup, cleanupError, error, checkedAt, tookMs, loading, load } = useOps(true)
@@ -222,16 +239,9 @@ function Health() {
       <span className="muted" style={{ display: 'block', marginTop: 6 }}>{PRODUCT_NAME} checks this when it starts. After the schema step, start {PRODUCT_NAME} again.</span></Callout>}
     {error && !schemaOff && <FailureNotice failure={error} loadTitle={`${PRODUCT_NAME} couldn't check its services`} onRetry={() => void load()} />}
     {data && <>
-      {SERVICE_KEYS.map((k) => { const s = serviceSentence(k, data[k]?.status); return s && serviceState(data[k]?.status) !== 'notConfigured'
+      {SERVICE_KEYS.map((k) => { const s = serviceSentence(k, data[k]?.status), st = serviceState(data[k]?.status); return s && st !== 'notConfigured' && st !== 'attention'
         ? <Callout key={k} tone="bad" title={`${SERVICE_WORDS[k].name} isn’t working`}>{s}</Callout> : null })}
-      <section className="v-panel">
-        <table className="v-table ops-rows" aria-label="Services"><thead><tr><th>Service</th><th>What it does</th><th>Status</th></tr></thead>
-          <tbody>{SERVICE_KEYS.map((k) => { const st = serviceState(data[k]?.status); return (
-            <tr key={k}><td className="lead" data-label="Service"><strong style={{ fontWeight: 500 }}>{SERVICE_WORDS[k].name}</strong></td>
-              <td data-label="What it does">{SERVICE_WORDS[k].does}</td>
-              <td data-label="Status"><span className={`v-dot ${st === 'working' ? 'g' : st === 'notConfigured' ? 'y' : 'r'}`} aria-hidden />{SERVICE_STATE_WORDS[st]}
-                {st === 'notConfigured' && <div className="faint">{serviceSentence(k, data[k]?.status)}</div>}</td></tr>) })}</tbody></table>
-      </section>
+      <ServiceRows data={data} />
     </>}
     <p className="faint">The checks of everything {PRODUCT_NAME} depends on, and the diagnostic bundle, are under Checks.</p>
     {!schemaOff && <section className={`v-panel ov-cleanup ${sweep.tone}`} aria-label="Automatic cleanup"><div className="v-panel-body">
@@ -244,8 +254,8 @@ function Health() {
     </div></section>}
     {data && <TechDetails hint="component names, response times, raw cleanup fields">
       <dl className="v-kv">
-        {SERVICE_KEYS.map((k) => <div key={k}><dt>{SERVICE_WORDS[k].name}</dt><dd><span className="mono">{data[k]?.component} · {data[k]?.status}</span><div className="faint">checked {fmtDateTime(data[k]?.observedAt)}</div></dd></div>)}
-        <div><dt>Response time</dt><dd>{tookMs == null ? '—' : `${tookMs} ms for the whole check (the server reports no time per service)`}</dd></div>
+        {SERVICE_KEYS.map((k) => <div key={k}><dt>{SERVICE_WORDS[k].name}</dt><dd><span className="mono">{data[k]?.component} · {data[k]?.status} · {data[k]?.responseTimeMs == null ? 'no time' : `${data[k]?.responseTimeMs} ms`}</span><div className="faint">checked {fmtDateTime(data[k]?.lastCheckedAt)}</div></dd></div>)}
+        <div><dt>Whole check</dt><dd>{tookMs == null ? '—' : `${tookMs} ms in the browser, the network included`}</dd></div>
         {cleanup && <div><dt>Cleanup, last run</dt><dd className="mono">outcome {cleanup.outcome} · started {cleanup.startedAt ? fmtDateTime(cleanup.startedAt) : '—'} · finished {cleanup.completedAt ? fmtDateTime(cleanup.completedAt) : '—'} · candidates {cleanup.candidates} · deleted {cleanup.deleted} · failed {cleanup.failed}{cleanup.reasonCode ? ` · ${cleanup.reasonCode}` : ''}</dd></div>}
         <div><dt>Overall</dt><dd className="mono">{data.overallStatus}</dd></div>
       </dl>

@@ -217,6 +217,11 @@ public enum SdvErrorCode {
     APR_017("SDV-APR-017"),
     /** Task 0110b: an approved print or download can be ended early only by the Business Admin who approved it, while it is unused and valid (409). */
     APR_018("SDV-APR-018", false, true),
+    /**
+     * Task 0125: a read-state change is malformed (nothing to mark, more than 100, an unknown state) or names a request
+     * that isn't one of the caller's own (400; the same whether it is someone else's or isn't there).
+     */
+    APR_019("SDV-APR-019", false, true),
     /** Task 0110b: a support session needs a reason of 3 to 500 characters and a length of 1 to 240 minutes (400). */
     SUP_001("SDV-SUP-001", false, true),
     /** Task 0110b: a support session is open for this entity already; end it first (409). */

@@ -132,7 +132,7 @@ public class OperationsService {
         List<OperationalRepository.StuckDocument> stuck = full.stuckDocuments().stream()
                 .map(s -> s.withLevel(known.get(s.documentId()))).toList();
         return new OperationsSummary(full.overallStatus(), full.observedAt(), full.application(), full.database(),
-                full.keyService(), full.dataObservations(), full.storageVolumes(), full.processingFailureCount(), failures,
+                full.keyService(), full.storage(), full.dataObservations(), full.storageVolumes(), full.processingFailureCount(), failures,
                 full.stuckDocumentCount(), stuck, full.attentionSubmissionCount(), full.attentionSubmissions(),
                 full.problemRecords(), full.unidentifiedIntakeAttemptCount(), full.unidentifiedIntakeAttempts(),
                 full.busyAnswers());
@@ -141,11 +141,14 @@ public class OperationsService {
     private OperationsSummary summaryWithoutLevels(UUID tenantId) {
         requireActiveTenant(tenantId);
         Instant now = clock.instant();
-        ComponentHealth application = new ComponentHealth("application", "UP", "SDV application is serving requests.", now);
-        ComponentHealth database = databaseHealth(now);
+        long started = System.nanoTime();
+        ComponentHealth database = databaseHealth();
         ComponentHealth key = keyHealth(now);
 
+        Instant storageCheckedAt = clock.instant();
+        long storageStarted = System.nanoTime();
         SectionResult<StorageVolumeStatus> storageRead = storageStatuses(tenantId);
+        ComponentHealth storageHealth = storageHealth(storageRead, storageCheckedAt, storageStarted);
         IncidentResult<OperationalRepository.ProcessingFailure> failures = incidentSection(
                 "processing-failures",
                 () -> repository.countProcessingFailures(tenantId),
@@ -196,7 +199,12 @@ public class OperationsService {
             records = java.util.Map.of();
         }
 
-        return new OperationsSummary(overall, now, application, database, key, observations, storageRead.items(),
+        // Task 0125 (Q-16): Vero's own row has no separate probe; its time is how long the server took to gather
+        // this health answer (the other checks included), measured here, checked at the start of the answer.
+        ComponentHealth application = new ComponentHealth("application", "UP", "SDV application is serving requests.",
+                now, millisSince(started), now);
+        return new OperationsSummary(overall, now, application, database, key, storageHealth, observations,
+                storageRead.items(),
                 failures.count(), failures.items(), stuck.count(), stuck.items(), incomplete.count(), incomplete.items(),
                 records, attempts.count(), attempts.items(),
                 busyAnswers == null ? BusyAnswers.Count.NONE : busyAnswers.count());
@@ -220,23 +228,67 @@ public class OperationsService {
         var tenant = ActiveTenant.require(tenants, tenantId);
     }
 
-    private ComponentHealth databaseHealth(Instant now) {
+    /*
+     * Task 0125 (Q-16): each service check is timed by the server (a monotonic clock, whole milliseconds) and
+     * carries the instant it ran. A check that fails without an answer has no response time (null): no time is
+     * made up. Nothing here is cached, so the instant is always that of the real check.
+     */
+    private ComponentHealth databaseHealth() {
+        Instant at = clock.instant();
+        long started = System.nanoTime();
         try {
-            return repository.databaseAvailable()
-                    ? new ComponentHealth("database", "UP", "PostgreSQL check succeeded.", now)
-                    : new ComponentHealth("database", "DOWN", "PostgreSQL check failed.", now);
+            boolean up = repository.databaseAvailable();
+            Long took = millisSince(started);
+            return up
+                    ? new ComponentHealth("database", "UP", "PostgreSQL check succeeded.", at, took, at)
+                    : new ComponentHealth("database", "DOWN", "PostgreSQL check failed.", at, took, at);
         } catch (RuntimeException ex) {
-            return new ComponentHealth("database", "DOWN", "PostgreSQL check failed.", now);
+            return new ComponentHealth("database", "DOWN", "PostgreSQL check failed.", at, null, at);
         }
     }
 
     private ComponentHealth keyHealth(Instant now) {
+        Instant at = clock.instant();
+        long started = System.nanoTime();
         try {
             KeyServiceHealthProbe.Health health = keyHealth.check();
-            return new ComponentHealth("key-service", health.status().name(), health.message(), health.observedAt());
+            Long took = millisSince(started);
+            // The probe's own instant is the time of its real check; it is used when the probe gives one.
+            Instant checked = health.observedAt() == null ? at : health.observedAt();
+            return new ComponentHealth("key-service", health.status().name(), health.message(), health.observedAt(),
+                    took, checked);
         } catch (RuntimeException ex) {
-            return new ComponentHealth("key-service", "DOWN", "Key service health check failed.", now);
+            return new ComponentHealth("key-service", "DOWN", "Key service health check failed.", now, null, at);
         }
+    }
+
+    /**
+     * Task 0125 (Q-16): storage as one service. DOWN when the volumes could not be read or none can store (no ACTIVE
+     * volume that answers and is below its stop-write mark); NOT_CONFIGURED with no volume; WARNING when any volume that is not
+     * OFFLINE is not UP; UP otherwise. The time is that of reading and inspecting every volume.
+     */
+    private ComponentHealth storageHealth(SectionResult<StorageVolumeStatus> read, Instant at, long started) {
+        if (read.observation().degraded()) {
+            return new ComponentHealth("storage", "DOWN", "Storage volumes could not be read.", at, null, at);
+        }
+        Long took = millisSince(started);
+        List<StorageVolumeStatus> volumes = read.items();
+        if (volumes.isEmpty()) {
+            return new ComponentHealth("storage", "NOT_CONFIGURED", "No storage volume is set up.", at, took, at);
+        }
+        boolean canStore = volumes.stream().anyMatch(v -> v.state().equals(StorageVolumeState.ACTIVE.name())
+                && (v.health().equals("UP") || v.health().equals("WARNING")));
+        if (!canStore) {
+            return new ComponentHealth("storage", "DOWN", "No storage volume can store documents.", at, took, at);
+        }
+        boolean attention = volumes.stream().anyMatch(v -> !v.health().equals("UP") && !v.health().equals("OFFLINE"));
+        return attention
+                ? new ComponentHealth("storage", "WARNING", "A storage volume needs attention.", at, took, at)
+                : new ComponentHealth("storage", "UP", "Storage volumes answer.", at, took, at);
+    }
+
+    private static Long millisSince(long startedNanos) {
+        return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
     }
 
     private SectionResult<StorageVolumeStatus> storageStatuses(UUID tenantId) {
@@ -280,7 +332,12 @@ public class OperationsService {
             int criticalVolumeCount,
             Instant observedAt) { }
 
-    public record ComponentHealth(String component, String status, String message, Instant observedAt) { }
+    /**
+     * One service's health. Task 0125 (Q-16): {@code responseTimeMs} is how long the server's own check of this
+     * service took (null when it couldn't be measured); {@code lastCheckedAt} is the server's instant of that check.
+     */
+    public record ComponentHealth(String component, String status, String message, Instant observedAt,
+                                  Long responseTimeMs, Instant lastCheckedAt) { }
 
     public record OperationalDataObservation(String section, String status, String message) {
         private static OperationalDataObservation available(String section) {
@@ -318,6 +375,8 @@ public class OperationsService {
             ComponentHealth application,
             ComponentHealth database,
             ComponentHealth keyService,
+            /* Task 0125 (Q-16): the storage volumes as one service. */
+            ComponentHealth storage,
             List<OperationalDataObservation> dataObservations,
             List<StorageVolumeStatus> storageVolumes,
             Long processingFailureCount,

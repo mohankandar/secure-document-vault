@@ -6,7 +6,7 @@ import { KIND_FILTERS, STATE_KIND, codesWithoutWords, kindCounts, kindOfState, o
 const fmt = { when: (iso: string) => `at ${iso}`, level: (l: unknown) => String(l ?? '—') }
 const detail = (o: Partial<OpsDetail> = {}): OpsDetail => ({
   overallStatus: 'ATTENTION', observedAt: '2026-12-08T08:00:00Z',
-  application: { component: 'app', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never, database: { component: 'db', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never, keyService: { component: 'ks', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never,
+  application: { component: 'app', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never, database: { component: 'db', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never, keyService: { component: 'ks', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never, storage: { component: 'storage', status: 'UP', observedAt: '2026-12-08T08:00:00Z' } as never,
   processingFailureCount: 1, stuckDocumentCount: 1, attentionSubmissionCount: 1, dataObservations: [], storageVolumes: [],
   processingFailures: [{ documentId: 'd1', submissionId: 's1', sourceId: 'src', errorCode: 'DOCUMENT_FINALIZATION_FAILED', processingAttemptCount: 3, ingestedAt: '2026-12-08T07:41:00Z', pageCount: 4, sensitivityLevel: 'STANDARD' }],
   stuckDocuments: [{ documentId: 'd2', submissionId: 's2', status: 'PROCESSING', stateSince: '2026-12-08T06:10:00Z', processingErrorCode: null }],

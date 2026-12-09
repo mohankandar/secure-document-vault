@@ -4,8 +4,8 @@ import type { LiveStorageVolume, OpsDetail, OpsRetention, OpSummary } from './li
 import { onPurposeWord, storageRoles } from './Storage'
 import { PRODUCT_NAME } from './brand'
 
-export type ServiceKey = 'application' | 'database' | 'keyService'
-type ServiceWords = { name: string; does: string; down: string; notConfigured?: string }
+export type ServiceKey = 'application' | 'database' | 'keyService' | 'storage'
+type ServiceWords = { name: string; does: string; down: string; notConfigured?: string; attention?: string }
 
 /** One entry per service: its name, what it does, and what a reader needs when it is not working. */
 export const SERVICE_WORDS: Record<ServiceKey, ServiceWords> = {
@@ -25,27 +25,48 @@ export const SERVICE_WORDS: Record<ServiceKey, ServiceWords> = {
     down: 'Key service isn’t answering. Nobody can open documents and new deliveries wait. Check that Vault is running and unsealed.',
     notConfigured: 'No key service is set up, so documents are stored without Vault’s locks. This is expected only on a test computer.',
   },
+  // Task 0125 (Q-16): storage as one service, beside the volumes under Storage.
+  storage: {
+    name: 'Storage',
+    does: 'Keeps the document files',
+    down: `No storage volume can take documents, or ${PRODUCT_NAME} couldn’t read them. New deliveries can’t be stored. Look at the volumes under Storage.`,
+    notConfigured: 'No storage volume is set up, so new deliveries can’t be stored.',
+    attention: 'A storage volume is filling up or isn’t answering. Look at the volumes under Storage.',
+  },
 }
 
-export type ServiceState = 'working' | 'down' | 'notConfigured' | 'unknown'
+export type ServiceState = 'working' | 'attention' | 'down' | 'notConfigured' | 'unknown'
 export function serviceState(status: string | undefined): ServiceState {
   if (status === 'UP') return 'working'
+  if (status === 'WARNING') return 'attention'
   if (status === 'DOWN') return 'down'
   if (status === 'NOT_CONFIGURED') return 'notConfigured'
   return 'unknown'
 }
-export const SERVICE_STATE_WORDS: Record<ServiceState, string> = { working: 'Working', down: 'Not answering', notConfigured: 'Not set up', unknown: 'Unknown' }
+export const SERVICE_STATE_WORDS: Record<ServiceState, string> = { working: 'Working', attention: 'Needs attention', down: 'Not answering', notConfigured: 'Not set up', unknown: 'Unknown' }
 /** The status in words, for one service. */
 export function serviceSentence(key: ServiceKey, status: string | undefined): string | null {
   const s = serviceState(status), w = SERVICE_WORDS[key]
   if (s === 'down') return w.down
+  if (s === 'attention') return w.attention ?? `${w.name} needs attention.`
   if (s === 'notConfigured') return w.notConfigured ?? `${w.name} isn’t set up.`
   if (s === 'unknown') return `${PRODUCT_NAME} couldn’t tell whether the ${w.name.toLowerCase()} is working. Check now again; if it stays like this, look at ${PRODUCT_NAME}’s log.`
   return null
 }
-export const SERVICE_KEYS: ServiceKey[] = ['application', 'database', 'keyService']
+export const SERVICE_KEYS: ServiceKey[] = ['application', 'database', 'keyService', 'storage']
 /** Services that are not working (a key service that isn't set up counts only when it isn't expected). */
 export const servicesDown = (s: OpSummary) => SERVICE_KEYS.filter((k) => ['down', 'unknown'].includes(serviceState(s[k]?.status)))
+
+/** Task 0125 (Q-16): the server's time for one service's own check: "12 ms", "Under 1 ms", or "Not measured" when it has none. */
+export function responseTimeWords(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return 'Not measured'
+  return ms < 1 ? 'Under 1 ms' : `${Math.round(ms)} ms`
+}
+/** Task 0125 (Q-16): when the server last checked one service ("Today 09:12"), or "Not checked" when it doesn't say. */
+export function lastCheckedWords(iso: string | null | undefined, now = new Date()): string {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return 'Not checked'
+  return fmtWhen(iso, now)
+}
 
 // ---- Times, without ISO stamps ----
 

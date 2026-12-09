@@ -3,7 +3,7 @@ import { Bell, X } from 'lucide-react'
 import { useStore } from './store'
 import { whenWords } from './Sensitivity'
 import { failureText } from './CardError'
-import { LEVEL_NAMES, intakeNotices, markIntakeNoticesRead, myRequests, type IntakeNotices as IntakeNoticeList, type MyRequest } from './liveApi'
+import { LEVEL_NAMES, intakeNotices, markIntakeNoticesRead, markRequestReadState, myRequests, requestReadState, type IntakeNotices as IntakeNoticeList, type MyRequest, type RequestReadState } from './liveApi'
 import { OWN_DAYS, hasOwnRequests, whenAt } from './forYouRules'
 import { PRODUCT_NAME } from './brand'
 
@@ -12,9 +12,9 @@ import { PRODUCT_NAME } from './brand'
  * sees a short notice the next time they open Vero, and a count on the viewer's Requests tab until they look at it.
  * Email, Teams and Slack come later through the shared notification module.
  *
- * What the person has already been told is kept in this browser, per person (localStorage), and compared with the
- * server's own times only (never this computer's clock). The first time Vero opens in a browser it starts from what
- * is there, so old decisions aren't announced as new.
+ * What the person has already been told is kept on the server, per person (task 0125, backlog 7: before, each browser
+ * kept it, so another device announced it again), and compared with the server's own times only (never this
+ * computer's clock). The server's first read counts what is there as told, so old decisions aren't announced as new.
  */
 
 /** A decision the requester is told about: approved, declined, or expired with nobody deciding. */
@@ -23,35 +23,69 @@ export const isDecision = (r: MyRequest) => r.status === 'APPROVED' || r.status 
 export const decisionTime = (r: MyRequest) => (r.status === 'EXPIRED' && !r.decidedAt ? r.expiresAt : r.decidedAt ?? r.expiresAt)
 
 type Seen = { noticedUpTo: string; viewed: Record<string, string> }
-const KEY = (subject: string) => 'vero.requests.seen.' + subject
-const read = (subject: string): Seen | null => {
-  try { const v = JSON.parse(window.localStorage.getItem(KEY(subject)) ?? 'null') as Seen | null; return v && typeof v.noticedUpTo === 'string' && v.viewed ? v : null } catch { return null }
-}
-const write = (subject: string, s: Seen) => { try { window.localStorage.setItem(KEY(subject), JSON.stringify(s)) } catch { /* storage unavailable: notices show again next time */ } }
-const latest = (rs: MyRequest[], from: string) => rs.filter(isDecision).map(decisionTime).reduce((m, t) => (t > m ? t : m), from)
 const SEEN_EVENT = 'vero-requests-seen'
+const latest = (rs: MyRequest[], from: string) => rs.filter(isDecision).map(decisionTime).reduce((m, t) => (t > m ? t : m), from)
+const changed = () => window.dispatchEvent(new Event(SEEN_EVENT))
+const fromServer = (s: RequestReadState): Seen => ({ noticedUpTo: s.noticedUpTo ?? '', viewed: { ...(s.viewed ?? {}) } })
+const sameSeen = (a: Seen, b: Seen) => a.noticedUpTo === b.noticedUpTo && Object.keys(a.viewed).length === Object.keys(b.viewed).length
+  && Object.entries(a.viewed).every(([k, v]) => b.viewed[k] === v)
 
-/** First run in this browser: everything there now counts as seen. */
-function seenOf(subject: string, requests: MyRequest[]): Seen {
-  const s = read(subject)
-  if (s) return s
-  const start: Seen = { noticedUpTo: latest(requests, ''), viewed: Object.fromEntries(requests.filter(isDecision).map((r) => [r.requestId, r.status])) }
-  write(subject, start)
-  return start
+// Task 0125: this page's copy of the person's state on the server. Until it has loaded nothing counts as unread
+// (nothing is announced twice); a failed read is not retried on every render, only by loadReadState.
+let held: { subject: string; seen: Seen } | null = null
+let loading: { subject: string; p: Promise<Seen | null> } | null = null
+let failedFor = ''
+
+/** Reads the person's state from the server (again when fresh), for every screen on the page. */
+export function loadReadState(subject: string, fresh = false): Promise<Seen | null> {
+  if (!subject) return Promise.resolve(null)
+  if (!fresh && held?.subject === subject) return Promise.resolve(held.seen)
+  if (loading?.subject === subject) return loading.p
+  const p = requestReadState().then((s) => {
+    const seen = fromServer(s)
+    // Screens are told only when something changed (they read it again on being told, so this ends).
+    const same = held?.subject === subject && sameSeen(held.seen, seen)
+    held = { subject, seen }
+    failedFor = ''
+    // The browser copy of before task 0125 goes.
+    try { window.localStorage.removeItem('vero.requests.seen.' + subject) } catch { /* nothing kept */ }
+    if (!same) changed()
+    return seen
+  }).catch(() => { failedFor = subject; return null }).finally(() => { if (loading?.p === p) loading = null })
+  loading = { subject, p }
+  return p
+}
+
+/** The person's state if this page has it; else starts reading it and counts nothing as unread meanwhile. */
+function seenOf(subject: string): Seen | null {
+  if (held?.subject === subject) return held.seen
+  if (subject && failedFor !== subject && loading?.subject !== subject) void loadReadState(subject)
+  return null
+}
+
+/** Records on the server; shows it at once, then the server's answer. If the server refuses, reads its state again. */
+function record(subject: string, viewed: { requestId: string; state: string }[], noticedUpTo?: string) {
+  if (held?.subject === subject) {
+    held = { subject, seen: { noticedUpTo: noticedUpTo && noticedUpTo > held.seen.noticedUpTo ? noticedUpTo : held.seen.noticedUpTo,
+      viewed: { ...held.seen.viewed, ...Object.fromEntries(viewed.map((v) => [v.requestId, v.state])) } } }
+    changed()
+  }
+  const chunks = viewed.length ? Array.from({ length: Math.ceil(viewed.length / 100) }, (_, i) => viewed.slice(i * 100, i * 100 + 100)) : [[]]
+  chunks.reduce<Promise<unknown>>((before, part, i) => before.then(() => markRequestReadState({ ...(part.length ? { viewed: part } : {}), ...(i === 0 && noticedUpTo ? { noticedUpTo } : {}) })
+    .then((s) => { if (held?.subject === subject) { held = { subject, seen: fromServer(s) }; changed() } })), Promise.resolve())
+    .catch(() => { void loadReadState(subject, true) })
 }
 
 /** Decisions the person hasn't looked at under Requests yet (each counts once per state it reaches). */
 export function unseenDecisions(subject: string, requests: MyRequest[]): MyRequest[] {
-  const s = seenOf(subject, requests)
-  return requests.filter((r) => isDecision(r) && s.viewed[r.requestId] !== r.status)
+  const s = seenOf(subject)
+  return s ? requests.filter((r) => isDecision(r) && s.viewed[r.requestId] !== r.status) : []
 }
 /** The person looked at these under Requests: they no longer count. */
 export function markViewed(subject: string, requests: MyRequest[]) {
-  const s = seenOf(subject, requests)
-  const fresh = requests.filter((r) => isDecision(r) && s.viewed[r.requestId] !== r.status)
+  const fresh = unseenDecisions(subject, requests)
   if (!fresh.length) return
-  write(subject, { ...s, viewed: { ...s.viewed, ...Object.fromEntries(fresh.map((r) => [r.requestId, r.status])) } })
-  window.dispatchEvent(new Event(SEEN_EVENT))
+  record(subject, fresh.map((r) => ({ requestId: r.requestId, state: r.status })))
 }
 /** Re-renders when the person looks at their requests somewhere else on the page. */
 export function useSeenRevision(): number {
@@ -78,8 +112,8 @@ export function noticeLine(r: MyRequest): string {
 
 // ---- Task 0118 (0117c, Q-16 B): a Business user's notices on their own requests ----
 // Built from their own request list (nothing else is read): decided (approved, or declined with the reason), about to
-// expire, and expired. What they marked read is kept in this browser per person, in the same place as a Steward's
-// (vero.requests.seen.<subject>), so marking read changes nothing for anyone else. "About to expire" counts once; the
+// expire, and expired. What they marked read is kept on the server per person (task 0125), in the same place as a
+// Steward's, so marking read changes nothing for anyone else and shows on every device. "About to expire" counts once; the
 // expiry itself is a new notice.
 
 /** A waiting request whose wait ends within this many hours is "about to expire". */
@@ -103,14 +137,13 @@ const updateTime = (u: OwnUpdate) => (u.state === 'EXPIRING' ? u.r.requestedAt :
 export const unreadOf = (viewed: Readonly<Record<string, string>>, items: OwnUpdate[]) => items.filter((u) => viewed[u.r.requestId] !== u.state)
 /** This person's unread notices, from this browser's record of what they marked read. */
 export function unreadOwnUpdates(subject: string, requests: MyRequest[], now = Date.now()): OwnUpdate[] {
-  return unreadOf(seenOf(subject, requests).viewed, ownUpdates(requests, now))
+  const s = seenOf(subject)
+  return s ? unreadOf(s.viewed, ownUpdates(requests, now)) : []
 }
 /** Marks these notices read for this person only. */
-export function markOwnUpdatesRead(subject: string, requests: MyRequest[], items: OwnUpdate[]) {
+export function markOwnUpdatesRead(subject: string, _requests: MyRequest[], items: OwnUpdate[]) {
   if (!subject || !items.length) return
-  const s = seenOf(subject, requests)
-  write(subject, { ...s, viewed: { ...s.viewed, ...Object.fromEntries(items.map((u) => [u.r.requestId, u.state])) } })
-  window.dispatchEvent(new Event(SEEN_EVENT))
+  record(subject, items.map((u) => ({ requestId: u.r.requestId, state: u.state })))
 }
 /** "Redaction on legal hold on 300000000001 expires today 18:00: no Business admin has decided yet". */
 export function updateLine(u: OwnUpdate, now = Date.now()): string {
@@ -131,11 +164,10 @@ export function RequestNotices() {
   useEffect(() => {
     if (!requester || !subject) return
     let active = true
-    myRequests().then((rs) => {
-      if (!active) return
-      const s = seenOf(subject, rs)
+    Promise.all([myRequests(), loadReadState(subject, true)]).then(([rs, s]) => {
+      if (!active || !s) return
       const fresh = rs.filter((r) => isDecision(r) && decisionTime(r) > s.noticedUpTo)
-      if (fresh.length) { setNews(fresh); write(subject, { ...s, noticedUpTo: latest(fresh, s.noticedUpTo) }) }
+      if (fresh.length) { setNews(fresh); record(subject, [], latest(fresh, s.noticedUpTo)) }
     }).catch(() => { /* no notice: the Requests tab still shows every state */ })
     return () => { active = false }
   }, [requester, subject])
