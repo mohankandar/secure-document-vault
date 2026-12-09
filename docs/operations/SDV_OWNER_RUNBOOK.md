@@ -10,7 +10,7 @@ scripts with a real key, opens its folder or sees the key.** Windows PowerShell 
 
 1. Make a folder outside every repository and outside folders that are copied to the cloud (OneDrive), on an encrypted drive
    (BitLocker): `New-Item -ItemType Directory D:\vero-licence-keys`.
-2. Make the key, in the checkout of a new branch from `release/vero-r7`:
+2. Make the key, in the checkout of a new branch from `main`:
 
    ```powershell
    .\New-SDV-ReleaseLicenceKey.ps1 -KeyFolder D:\vero-licence-keys -KeyId vero-release-2026

@@ -21,7 +21,7 @@ updates:
   # updates both the SHA and the version comment.
   - package-ecosystem: github-actions
     directory: /
-    target-branch: release/vero-r7
+    target-branch: main
     schedule:
       interval: weekly
       day: monday
@@ -31,7 +31,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /frontend/sdv-ui
-    target-branch: release/vero-r7
+    target-branch: main
     schedule:
       interval: weekly
       day: monday
@@ -51,7 +51,7 @@ updates:
 
   - package-ecosystem: maven
     directory: /backend
-    target-branch: release/vero-r7
+    target-branch: main
     registries:
       - platform-core
     schedule:

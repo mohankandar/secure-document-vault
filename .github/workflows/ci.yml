@@ -1,5 +1,5 @@
-# Vero CI (task 0042). Runs on every pull request to release/vero-r7, release/vero-v2 (task 0110) and main, and on
-# every push to main.
+# Vero CI (task 0042). Runs on every pull request to main, release/vero-v2 (task 0110) and release/vero-r7, and on
+# every push to main. Task 0129: main is the integration branch; the two release branches are kept as markers.
 # Task 0103: no run on a push to release/vero-r7 (or release/vero-v2). A merge there brings only what its pull request's run already checked,
 # so a second run after the merge checked the same code again.
 #

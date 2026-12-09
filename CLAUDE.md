@@ -10,7 +10,7 @@ Related repositories on this machine:
 
 | Repository | Location | Branch |
 |---|---|---|
-| SDV (this one) | `C:\dev\sdv\secure-document-vault` | `release/vero-r7` |
+| SDV (this one) | `C:\dev\sdv\secure-document-vault` | `main` (the integration branch, owner 2026-12-09) |
 | LexaVault | `C:\dev\lexavault\secure-document-platform` | `feature/lexavault-r1b-tenant-identity` |
 
 The agreed UI changes are in the Lexavault project document `SDV-UI-Review-Findings.md`; each one reaches this repository as a task in `docs/work/`.
@@ -23,7 +23,8 @@ The agreed UI changes are in the Lexavault project document `SDV-UI-Review-Findi
 - Add or adjust tests with each change. Anything unclear must be refused, not guessed (fail closed).
 
 **Branches**
-- One branch per piece of work, taken from `release/vero-r7`.
+- One branch per piece of work, taken from `main`; one PR into `main`. `main` is the integration branch (owner, 2026-12-09, task 0129).
+- `release/vero-v2` (the v2 line until 0129) and `release/vero-r7` (the fallback) are kept as markers: no new work goes to them, and no branch is deleted.
 - Do not commit to `main`. Do not push, merge or rewrite history unless the owner says so in the session.
 
 **Independence.** Vero carries no other product's name or behaviour in code, tests, scripts or install guides. Other products reach Vero only through its published APIs. The product-name guard (`ProductNameGuardTest`) enforces it.

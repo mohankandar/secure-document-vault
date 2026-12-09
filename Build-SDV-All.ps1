@@ -7,7 +7,7 @@ param(
     # modules that use them, and build the frontend only if it changed. Maven runs in parallel (-T 1C), tests only: no
     # jar. Not a replacement for the full build; anything it can't place in a module runs the full build instead.
     [switch]$Quick,
-    [string]$Base = 'origin/release/vero-r7'
+    [string]$Base = 'origin/main'
 )
 
 $ErrorActionPreference = 'Stop'
