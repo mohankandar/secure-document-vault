@@ -364,7 +364,7 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
   - `record_level_id uuid` PK.
   - `tenant_id`, `source_id`, `record_id`; unique `uq_record_levels_record`, FK `fk_record_levels_record`.
   - `sensitivity_level` (three values), `reason`.
-  - `set_by` (`SOURCE` or a person), `set_at`, `updated_at`.
+  - `set_by` (`SOURCE` or a person), `set_at` (when the current level was set; task 0131: a raise or lowering moves it), `updated_at`.
   - FK `fk_record_sensitivity_levels_source`.
 - **Writes:** `PER/business/JdbcRecordSensitivityRepository`: insert `on conflict (tenant_id, source_id, record_id) do nothing`, and update.
 - **Reads:** `JdbcRecordSensitivityRepository`, `JdbcBusinessRecordRepository`, `JdbcRestrictionsRepository`, `JdbcSensitivityReportRepository`.

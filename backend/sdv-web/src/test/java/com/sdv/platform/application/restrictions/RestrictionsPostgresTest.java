@@ -128,6 +128,15 @@ class RestrictionsPostgresTest {
         assertEquals("Contract number", o.records().items().getFirst().identifierLabel());
         assertTrue(o.records().items().getFirst().identifier().startsWith("5500"));
         assertTrue(o.changes().items().stream().anyMatch(c -> c.scope().equals("DOCUMENT") && c.identifier().startsWith("5500")));
+        // Task 0131 (#22): a later raise dates and orders the record by its latest change, not its first level.
+        UUID oldest = jdbc.queryForObject("select record_level_id from record_sensitivity_levels where tenant_id=:t order by set_at, record_level_id limit 1",
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("t", T), UUID.class);
+        java.time.Instant raisedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        new com.sdv.platform.persistence.business.JdbcRecordSensitivityRepository(jdbc).raise(T, oldest,
+                com.sdv.platform.domain.document.SensitivityLevel.HIGHLY_CONFIDENTIAL, "dee", raisedAt);
+        var newest = new JdbcRestrictionsRepository(jdbc).findRestrictedRecords(T, null, 1).getFirst();
+        assertEquals(oldest, newest.levelId(), "the record just raised is first");
+        assertEquals(raisedAt, newest.setAt(), "dated by the raise");
         String json = com.sdv.platform.application.json.VeroJson.mapper().writeValueAsString(o);
         for (String never : List.of("Secret reason", "secret-", ".pdf", "documentId", "5501-doc")) assertFalse(json.contains(never), never);
         // Pages: every restricted record once, 50 at a time; a deep page of changes.
