@@ -7,7 +7,6 @@ import com.documentplatform.licensing.LicenceStatus;
 import com.documentplatform.licensing.usage.UsageAssessment;
 import com.sdv.platform.persistence.identity.PlatformIdentityReads;
 import com.sdv.platform.security.Capability;
-import com.sdv.platform.security.RoleCapabilities;
 import com.sdv.platform.security.auth.AuthorizationService;
 import com.sdv.platform.security.auth.SdvPrincipal;
 import com.sdv.platform.security.auth.SecurityContextFacade;
@@ -56,7 +55,8 @@ public class LicenceController {
     @GetMapping
     public ResponseEntity<View> licence() {
         SdvPrincipal person = security.requirePrincipal();
-        if (!RoleCapabilities.has(person.roles(), Capability.CONFIGURE_TENANT_AUTH)) authorization.require(person, Capability.VIEW_RESTRICTIONS);
+        // Task 0131 (#40): IT Admin or Business Admin, with the entity's role settings; a refusal is audited naming both.
+        authorization.requireAny(person, Capability.CONFIGURE_TENANT_AUTH, Capability.VIEW_RESTRICTIONS);
         LicenceStatus status = licence.status();
         Licence l = status.licence();
         YearMonth month = licence.usage().currentMonth();

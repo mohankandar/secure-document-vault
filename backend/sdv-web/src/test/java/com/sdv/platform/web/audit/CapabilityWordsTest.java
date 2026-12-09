@@ -1,5 +1,8 @@
 package com.sdv.platform.web.audit;
 
+import com.sdv.platform.application.audit.AuditQueryService;
+import com.sdv.platform.application.audit.AuditSentences;
+import com.sdv.platform.domain.audit.AuditOutcome;
 import com.sdv.platform.security.Capability;
 import org.junit.jupiter.api.Test;
 
@@ -7,9 +10,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -56,5 +61,18 @@ class CapabilityWordsTest {
         Set<String> keys = keys(ts, "const CAPABILITY_WORDS", "\n}", Pattern.compile("\\b([A-Z][A-Z_]+):\\s*'"));
         assertTrue(keys.contains("DOWNLOAD_CURRENT_PDF"));
         for (String k : keys) assertTrue(CAPABILITIES.contains(k), k + " is not a capability");
+    }
+
+    private static String refused(String details) {
+        return AuditSentences.sentence(new AuditQueryService.AuditEntry(UUID.randomUUID(), "USER", "ari", "AUTHORIZATION_DENIED", "CAPABILITY",
+                "x", Instant.parse("2026-12-09T10:00:00Z"), "corr", AuditOutcome.DENIED, details, "Ari", null, null, null, null, null));
+    }
+
+    /** Task 0131 (#40): a refusal where either of two capabilities would have done names both, as auditWords.ts does. */
+    @Test
+    void aRefusalWithSeveralRulesNamesThemAll() {
+        assertEquals("Ari tried to change the sign-in settings or see the Restrictions page without permission",
+                refused("{\"capability\":\"CONFIGURE_TENANT_AUTH\",\"anyOf\":[\"CONFIGURE_TENANT_AUTH\",\"VIEW_RESTRICTIONS\"]}"));
+        assertEquals("Ari tried to see the Restrictions page without permission", refused("{\"capability\":\"VIEW_RESTRICTIONS\"}"));
     }
 }
