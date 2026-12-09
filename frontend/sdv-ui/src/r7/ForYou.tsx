@@ -361,7 +361,7 @@ export function RequestRow({ w, withContract, current, fromEmail, ticked, expire
         <span className="fy-kind">{kindLabel(w.type === 'release' ? 'RELEASE' : w.r.kind)}</span>
         <span className="fy-what"><b>{who}</b> {what}{w.type === 'request' && <span className="muted"> · “{w.r.reason}”</span>}
           {fromEmail && <span className="fy-mailtag">From your e-mail</span>}</span>
-        <span><span className={levelChipClass(level.tone)}>{level.text}</span></span>
+        <span className="fy-lv-cell"><span className={levelChipClass(level.tone)} title={level.text}>{level.text}</span></span>
         <span className={`fy-age${expiresToday ? ' expiring' : ''}`} title={`Asked ${whenAt(askedAt(w), now)}`}>{expiresToday ? <>today<span className="sr-only"> (expires today)</span></> : waitedFor(askedAt(w), now)}</span>
         <span aria-hidden className="muted">›</span>
       </button>

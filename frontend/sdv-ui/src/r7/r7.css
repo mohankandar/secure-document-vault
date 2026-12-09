@@ -1383,13 +1383,17 @@ button.v-tile:active { transform: scale(.97); }
 .fy-sub .fy-hit { display: inline-grid; align-self: auto; }
 .fy-tick { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
 .fy-ticking .fy-hit, .fy-row.ticked .fy-hit, .fy-row:focus-within .fy-hit, .fy-sub:focus-within .fy-hit { visibility: visible; }
-.fy-row-main { display: grid; grid-template-columns: 110px minmax(0, 1fr) 190px 70px 12px; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 8px 16px 8px 0; border: 0; background: none; font: inherit; font-size: var(--fs-small); color: var(--ink); text-align: left; cursor: pointer; }
+.fy-row-main { display: grid; grid-template-columns: 110px minmax(0, 1fr) 240px 70px 12px; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 8px 16px 8px 0; border: 0; background: none; font: inherit; font-size: var(--fs-small); color: var(--ink); text-align: left; cursor: pointer; }
 .fy-row-main:active { transform: scale(.995); }
 .fy-kind { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
 .fy-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fy-what b { font-weight: 600; }
 .fy-mailtag { margin-left: 8px; font-size: 12px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--needs); color: var(--warn-ink); background: var(--warn-bg); white-space: nowrap; }
 .fy-lv { font-size: 12px; border-radius: 999px; padding: 1px 8px; white-space: nowrap; } /* colours: task 0120 item 3, with .v-lvl */
+/* Task 0123: a row's level cell is 240 px ("Highly Confidential → Confidential" fits); a longer chip (a release's
+   level counts) ends in "…" inside its cell, the whole text in its title, so it never runs into the age. */
+.fy-lv-cell { min-width: 0; }
+.fy-row-main .fy-lv { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .fy-age { font-size: 13px; color: var(--muted); }
 .fy-age.expiring { color: var(--warn-ink); font-weight: 600; }
 .fy-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); font-size: var(--fs-small); }
