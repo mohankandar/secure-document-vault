@@ -87,6 +87,7 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 057 | `057-support-session-end-by-support.sql` | Lets `support_sessions.end_reason` be `ENDED_BY_SUPPORT`; the unnamed check of 055 is replaced by `ck_support_session_end_reason` (task 0118, Q-17). |
 | 058 | `058-request-read-state.sql` | Creates `access_request_reads` and `access_request_notice_marks`: a requester's read state for their own requests, on the server (task 0125, backlog 7). |
 | 059 | `059-quarantine-release-request-key.sql` | Adds the key `fk_quarantined_documents_release_request`: a quarantined document's `release_request_id` names a real `quarantine_release_requests` row (task 0131, #62). No row changes. |
+| 060 | `060-audit-integrity.sql`, `060-audit-integrity-append-only.sql` | Task 0133 (VSEC-14): creates `audit_seal_keys`, `audit_seals` and `audit_chain_heads` (empty; each entity's chain starts at the next start), and the append-only triggers and revokes on `audit_seals` and `audit_seal_keys` (the 037 function). No row changes. |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
@@ -580,6 +581,29 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
   - `csv bytea`, not empty.
 - **Indexes:** `idx_audit_reports_tenant`, `idx_audit_reports_fingerprint`.
 - **Triggers:** `trg_audit_reports_append_only` and `trg_audit_reports_no_truncate`, the same as `audit_events`. Rights are revoked the same way.
+
+### `audit_seal_keys`
+
+- **Changesets:** 060 (task 0133).
+- **Purpose:** Each entity's audit seal key, only as the key service wrapped it; one per entity.
+- **Key columns:** `key_id uuid` PK; `tenant_id` FK, unique; `wrapped_key text` (null: no key service, the chain is sealed with plain SHA-256; else 1–4000); `created_at`.
+- **Triggers:** `trg_audit_seal_keys_append_only`, `trg_audit_seal_keys_no_truncate`; UPDATE, DELETE, TRUNCATE revoked.
+- **Writes and reads:** `PER/audit/JdbcAuditSealKeyStore` (`insertIfNone` on conflict of `tenant_id`, `forTenant`, `byId`), through `WEB/audit/ChainSealKeys`.
+
+### `audit_seals`
+
+- **Changesets:** 060 (task 0133).
+- **Purpose:** One seal per audit row: its number in the entity's chain and HMAC-SHA256 over the row as stored, that number and the seal before. Rows from before 060 have none.
+- **Key columns:** `audit_event_id` PK, FK to `audit_events`; `tenant_id` FK; `chain_seq bigint` (≥ 1, unique with `tenant_id`, `uq_audit_seals_chain`); `key_id` FK to `audit_seal_keys`; `seal bytea` (32 bytes).
+- **Triggers:** `trg_audit_seals_append_only`, `trg_audit_seals_no_truncate`; UPDATE, DELETE, TRUNCATE revoked.
+- **Writes and reads:** `PER/audit/JdbcAuditChain` (insert, in the writing transaction's `beforeCommit`); `JdbcAuditChainReader` (`links`, `unsealed`, `sealsWithoutRow`); `PER/operations/JdbcOperationalRepository.findRows` (left join, for the list and the export).
+
+### `audit_chain_heads`
+
+- **Changesets:** 060 (task 0133).
+- **Purpose:** The end of each entity's chain (last number, last seal, key); the one audit table Vero updates. The check compares it with the last seal and with the anchors outside the database.
+- **Key columns:** `tenant_id` PK, FK; `last_seq` (≥ 1); `last_seal` (32 bytes); `key_id` FK; `updated_at`.
+- **Writes and reads:** `PER/audit/JdbcAuditChain` (insert at the start, update with each sealing); `JdbcAuditChainReader.heads`, `head`.
 - **Writes and reads:** `PER/audit/JdbcAuditReportRepository` (`insert`, `find`, `list`, `findByFingerprint`).
 - **Retention/erase:** Kept forever. Change and removal are refused.
 

@@ -93,7 +93,7 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $folder 'service\vero.env.example'), (@(
     '# /etc/vero/vero.env (owner root, mode 600). Every value is yours; see docs/operations/SDV_V1_GA_CLEAN_INSTALL_RUNBOOK.md, "All settings".',
     'SDV_DB_URL=jdbc:postgresql://<database host>:5432/<database>', 'SDV_DB_USERNAME=<app user>', 'SDV_DB_PASSWORD=<app user password>',
-    'SDV_ERASE_LOG_FOLDER=/var/lib/vero/erase-log', 'SDV_STORAGE_ALLOWED_ROOTS=/var/lib/vero/documents',
+    'SDV_ERASE_LOG_FOLDER=/var/lib/vero/erase-log', 'SDV_AUDIT_ANCHOR_FOLDER=/var/lib/vero/audit-anchors', 'SDV_STORAGE_ALLOWED_ROOTS=/var/lib/vero/documents',
     'SDV_KEY_SERVICE_ADDRESS=https://<key service>:8200', 'SDV_VAULT_LOGIN_FILE=/etc/vero/vero-vault-login.properties',
     'SDV_AUTH_MODE=enterprise-jwt', 'SDV_AUTH_JWT_ISSUER=https://<login system>/<issuer path>', 'SDV_AUTH_JWT_JWK_SET_URI=https://<login system>/<keys path>',
     'SDV_AUTH_JWT_AUDIENCE=<Vero API audience>', 'SDV_AUTH_JWT_PROVIDER_ID=customer-oidc', 'SDV_PUBLIC_URL=https://<the address people open Vero on>',

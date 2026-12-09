@@ -128,15 +128,17 @@ class RestrictedNamesInAdminViewsTest {
         assertNoFileField(json, "the audit list");
         assertEquals(new TreeSet<>(List.of("auditEventId", "actorType", "actorId", "action", "targetType", "targetId",
                         "occurredAt", "correlationId", "outcome", "safeDetailsJson", "actorDisplayName", "recordNumber",
-                        "documentId", "sensitivityLevel", "documentReceivedAt", "documentPageCount")),
+                        "documentId", "sensitivityLevel", "documentReceivedAt", "documentPageCount",
+                        // Task 0133: the row's place in the audit chain and its seal; they say nothing about the document.
+                        "chainSeq", "seal")),
                 keys(json.at("/events/0")), "exactly these fields; nothing else about the document");
 
         String csv = new String(service.export(TENANT, "ops", new AuditQueryService.ExportRequest(null, null, null), "c").csv(),
                 StandardCharsets.UTF_8);
         List<String> lines = List.of(csv.substring(1).split("\r\n"));
-        assertEquals("When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages", lines.get(0));
-        assertTrue(lines.get(1).endsWith(",\"" + STANDARD + "\",\"STANDARD\",\"2026-11-14T09:30:00Z\",\"9\""), lines.get(1));
-        assertTrue(lines.get(3).endsWith(",\"" + RAISED + "\",\"HIGHLY_CONFIDENTIAL\",\"2026-11-14T09:30:00Z\",\"22\""), lines.get(3));
+        assertEquals("When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages,Chain no.,Seal", lines.get(0));
+        assertTrue(lines.get(1).endsWith(",\"" + STANDARD + "\",\"STANDARD\",\"2026-11-14T09:30:00Z\",\"9\",\"\",\"\""), lines.get(1));
+        assertTrue(lines.get(3).endsWith(",\"" + RAISED + "\",\"HIGHLY_CONFIDENTIAL\",\"2026-11-14T09:30:00Z\",\"22\",\"\",\"\""), lines.get(3));
         assertTrue(lines.get(1).contains("Maya Okafor opened a document"), lines.get(1));
         assertFalse(csv.toLowerCase().contains(".pdf"), csv);
     }

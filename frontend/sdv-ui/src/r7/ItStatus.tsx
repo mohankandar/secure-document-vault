@@ -6,10 +6,12 @@ import { problemsTile, signInTile, sourcesTile, storageTile, type ItTile } from 
 import { ProblemsBlock, useProblems } from './Problems'
 import { Checks } from './Checks'
 import { ItAccess } from './ItAccess'
+import { AuditIntegrityCard } from './AuditIntegrity'
 
 // Task 0116 item 3 (SPEC §9, boards ItAdmin "Status", IpadV2 "IT admin"): IT's first page. Four tiles in plain words,
 // Problems by kind with Check again (before the tab Problems; the old address opens Status), the checks with the
-// diagnostic bundle, and "Access granted to you and to support" (before the tab Access granted).
+// diagnostic bundle, and "Access granted to you and to support" (before the tab Access granted). Task 0133: "Audit
+// integrity", the sealed audit's last check, after the checks.
 
 /** At most this many sending systems are asked for their last delivery (one request each). */
 const SUMMARY_LIMIT = 20
@@ -55,6 +57,7 @@ export function ItStatus() {
       <ItTiles tiles={tiles} onOpen={(tab) => navigate('tenant', tab)} />
       <ProblemsBlock role="tenantIt" state={problems} />
       <Checks role="tenantIt" at={String(problems.round)} />
+      <AuditIntegrityCard />
       <ItAccess />
     </div>
   )

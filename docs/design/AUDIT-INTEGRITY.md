@@ -216,6 +216,39 @@ The report gives both sets of numbers.
 - **Release documents.** Part 3 closes VSEC-14 in `docs/RELEASE-CHECKLIST.md`, removes the mitigation text from
   `docs/releases/vero-1.0.0.md` (it keeps the "server access" limit above), and updates the security docs.
 
+## What part 2 built differently
+
+Part 2 (task 0133) follows this design except for these points; the code and `AUDIT-MAP.md` are the reference.
+
+- **Anchors are written after each check** (every 5 minutes, `sdv.audit.check-every-ms`, and the nightly full check), and
+  only for an entity with no open finding. There is no separate `sdv.audit.anchor-every` and no anchor when Vero stops: a
+  stop between two checks loses at most the last 5 minutes' anchor, and the next start's check writes one.
+- **The stamp line** of the sealed report comes from an incremental check of the entity when the report is made, not a
+  check of the report's rows alone: "N of M rows sealed, chain numbers a to b; audit check at <time>: no problem found"
+  or "… K problem(s) open (IT, Status)". Checking a held report's rows again (section 7, "Verify") is not built; the
+  report's fingerprint check stays as it was.
+- **Partly guarded has its own code,** `SDV-AUD-022` (a warning: no anchor folder or no key service), so the screen's
+  words follow the code. `SDV-AUD-018` is only "the check found something".
+- **The budget is restated (Q-26 (a), design chat 2026-12-09):** the throughput part of section 8 ("at least 80% of
+  today's for one entity at 8 threads") can't hold while one entity's chain is sealed one transaction at a time, in the
+  transaction. The budget is now what a user feels: an action's audit write at most 1 ms slower (median and p95, one
+  event a transaction), and at least 1,000 sealed transactions a second for one entity. Measured in CI (three runs, the
+  same runner for both columns of each):
+
+  | Run | 1 event, median / p95 | 100 events, median / p95 | 8 threads, one entity |
+  |---|---|---|---|
+  | 57ddea8 | 0.36 / 0.55 → 0.60 / 0.89 ms | 2.67 / 5.87 → 5.40 / 11.18 ms | 8,198 → 2,332 a second |
+  | 7180aad | 0.58 / 0.82 → 1.11 / 1.40 ms | 6.14 / 10.91 → 13.23 / 18.00 ms | 4,238 → 1,345 a second |
+  | 6605c05 | 0.41 / 0.70 → 0.77 / 1.55 ms | 3.88 / 22.53 → 7.18 / 25.87 ms | 2,689 → 1,117 a second |
+
+  The lock's wait shows on Operations › Health ("Audit chain", from `ChainLockWaits`); several chains per entity are in
+  BACKLOG with the trigger "an entity's audit writes pass 50% of the measured rate". Sealing after the commit (Q-26 (b))
+  is out: it leaves a window.
+- **Q-25 answered (a)** (design chat, 2026-12-09): an upgraded database starts without the folder, and IT › Status warns
+  until it is set (`SDV-AUD-022`, what it means and how to set it); a new install doesn't start without it
+  (`SDV-AUD-021`). "New install" is read from the schema step's changelog: changeset 060 applied in the same run as the
+  first changeset (`AuditIntegrityConfiguration.newInstall`). The upgrade guide has the note.
+
 ## Tests part 2 must have
 
 - **Detection** (PostgreSQL, run as the table owner with the triggers disabled, as an attacker would):

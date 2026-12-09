@@ -107,6 +107,7 @@ try {
     & (Join-Path $root 'scripts\local\Use-SdvScratchVault.ps1')
     # Task 0080: the scratch database's own erase log.
     $env:SDV_ERASE_LOG_FOLDER = (Join-Path $run 'erase-log')
+    $env:SDV_AUDIT_ANCHOR_FOLDER = (Join-Path $run 'audit-anchors')
     # Task 0075: Vero starts only with a licence.
     $ErrorActionPreference = 'Continue'
     & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Seed-SDV-Canvas-Demo.ps1') -SetupOnly -Database $db *> (Join-Path $run 'setup.log')
@@ -397,6 +398,7 @@ from information_schema.tables where table_schema='public' and table_type='BASE 
     Stop-Vite
     if ($script:app -and -not $script:app.HasExited) { Stop-Process -Id $script:app.Id -Force; $script:app.WaitForExit(30000) | Out-Null }
     Remove-Item Env:SDV_ERASE_LOG_FOLDER -ErrorAction SilentlyContinue
+    Remove-Item Env:SDV_AUDIT_ANCHOR_FOLDER -ErrorAction SilentlyContinue
     try { $null = Sql 'postgres' "drop database if exists ${db}_restored with (force);"; & docker exec $container rm -f "/tmp/$db.dump" } catch { Write-Warning "Could not drop ${db}_restored or the dump. $_" }
     try { $null = Sql 'postgres' "drop database if exists $db with (force);"; Write-Host "Dropped scratch database $db" } catch { Write-Warning "Could not drop $db; run again with -DropLeftover. $_" }
 }

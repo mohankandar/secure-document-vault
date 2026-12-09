@@ -68,6 +68,13 @@ public class SealedAuditReportService {
     private final AuditEventPort audit;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private AuditIntegrityService integrity;
+
+    /** Task 0133: the audit check, for the stamp's "Audit chain" line; without it the line is left out (tests). */
+    @Autowired(required = false)
+    void setIntegrity(AuditIntegrityService integrity) {
+        this.integrity = integrity;
+    }
 
     @Autowired
     public SealedAuditReportService(AuditQueryService audits, AuditReportRepository register, AuditEventPort audit,
@@ -124,7 +131,8 @@ public class SealedAuditReportService {
         UUID reportId = UUID.randomUUID();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         String who = name(actor);
-        byte[] csv = SealedAuditCsv.write(new SealedAuditCsv.Stamp(reportId, who, now, from, to, filters, entries.size()), entries);
+        byte[] csv = SealedAuditCsv.write(new SealedAuditCsv.Stamp(reportId, who, now, from, to, filters, entries.size(),
+                chainWords(actor.tenantId(), entries)), entries);
         String fingerprint = sha256(csv);
         StoredReport stored = new StoredReport(reportId, actor.tenantId(), actor.actorId(), actor.displayName(), now, from, to,
                 json(filters), entries.size(), fingerprint, csv);
@@ -299,5 +307,25 @@ public class SealedAuditReportService {
 
     static String text(byte[] csv) {
         return new String(csv, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Task 0133 (design section 7): how many of the report's rows are sealed, their chain numbers, and what the audit
+     * check found for this entity when the report was made (an incremental check runs first). Numbers only.
+     */
+    String chainWords(UUID tenantId, List<AuditQueryService.AuditEntry> entries) {
+        if (integrity == null) return null;
+        long sealed = entries.stream().filter(e -> e.chainSeq() != null).count();
+        String rows = sealed == 0 ? "no row of this report is sealed (all are from before the chain)"
+                : sealed + " of " + entries.size() + " rows sealed, chain numbers "
+                + entries.stream().map(AuditQueryService.AuditEntry::chainSeq).filter(Objects::nonNull).min(Long::compare).orElseThrow()
+                + " to " + entries.stream().map(AuditQueryService.AuditEntry::chainSeq).filter(Objects::nonNull).max(Long::compare).orElseThrow();
+        try {
+            AuditIntegrityService.Status s = integrity.check(false);
+            long open = s.findings().stream().filter(f -> f.tenantId().equals(tenantId)).count();
+            return rows + "; audit check at " + s.checkedAt() + ": " + (open == 0 ? "no problem found" : open + " problem(s) open (IT, Status)");
+        } catch (RuntimeException e) {
+            return rows + "; the audit check could not run";
+        }
     }
 }

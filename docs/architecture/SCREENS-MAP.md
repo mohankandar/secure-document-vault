@@ -402,6 +402,9 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
   - Calls: `GET /api/v1/admin/storage-volumes`, `GET /api/v1/admin/ingestion-sources`, `GET .../{id}/operations` (at most 20), `GET /api/v1/admin/login-connection`; the Problems tile reads the summary below. A part that didn't load says so on its tile; "Checking…" while it loads.
 - **Problems by kind:** `ProblemsBlock` with `role="tenantIt"` (see Platform operations › Problems), without the code column. Check again reads the summary, the tiles and the checks again.
 - **Checks:** `Checks` with `role="tenantIt"` (see Platform operations › Checks), with the diagnostic bundle.
+- **Audit integrity** (`AuditIntegrity.tsx`, words `auditIntegrityRules.ts`; task 0133, after the checks): a dot and headline ("Every audit row is sealed and unchanged", "Sealed, but only partly guarded" with what is off, "Not checked yet", or "The audit was changed outside Vero" with the count); each finding in words ("An audit row was changed", "The newest audit rows are gone (…)") with its place ("chain no. 7", "chain no. 5 to 9", "chain no. 13, anchored <time>"), a cut-off end adding "usually a restore of the database alone"; "Last checked <time> (every row | new rows)" and Check now.
+  - **Acknowledge…** (only with `CONFIGURE_TENANT_AUTH`): a dialog naming the finding, saying to acknowledge only what can be explained, a Reason (1–500, counter); toast "Finding acknowledged".
+  - **Calls:** `GET /api/v1/operations/audit-integrity`, `POST …/check`, `POST …/acknowledge` (`SDV-AUD-020`). **Loading:** `SkeletonRows`. **Error:** `ErrorCard` "The audit check didn't load."; a refused acknowledgement in a callout.
 - **Access granted to you and to support** (`ItAccess.tsx`; tasks 0113 and 0116; board ItAdmin "Status", IpadV2):
   - **Let IT look:** each open look given to this IT admin: "Let IT look · a document · Granted by … · “reason” · N min left", Open read-only. None: "Let IT look: nobody has let you look at a document right now." The server's list carries no document name, so the row can't name it; the opened look does.
   - **Support session** (only with `CONFIGURE_TENANT_AUTH` in the session): open: "Support session · open · Granted by … · “reason” · 3 h 12 min left" and End now (a dialog "End the support session now?", Keep it / End now; toast "Support session ended"). None: "Support session: none active" and "Grant support a session…".
@@ -547,6 +550,7 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
   - services (`ServiceRows`, `SERVICE_KEYS`): Vero, Database, Key service and Storage (task 0125), each with status, response time (`responseTimeWords`: "12 ms", "Under 1 ms", "Not measured" when the server sent none) and last checked (`lastCheckedWords`: `fmtWhen`, "Not checked" when none). A service that is down gets a callout; storage that needs attention (`WARNING`) or a service not set up gets a yellow dot and its sentence in the row. Below 900 px the rows stack with their labels (`.ops-rows`)
   - a line pointing to Checks (task 0116: the checks moved to their own tab)
   - Automatic cleanup (`cleanupWords`)
+  - Audit chain (`ChainLockView`, words `auditIntegrityRules.ts` › `chainLockWords`; task 0133, Q-26 (a)): "N sealings in the last hour. Wait for the chain: median …, 95% within …, longest …. Busiest second: N (measured limit about 1,117 a second)."; yellow with "What to do: … Tell support" when the busiest second passes half of it; "No audit row of this entity was sealed on this server in the last hour."; read again with Check now (`GET /api/v1/operations/audit-integrity/chain-lock`)
   - a callout when the database schema doesn't match (`schemaWords`)
   - Technical details (per service: component, status, server time and check time; the whole check's time in the browser)
 - **Calls:**
@@ -696,6 +700,8 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
 - `frontend/sdv-ui/src/r7/viewerRules.ts`
 - `frontend/sdv-ui/src/r7/ItLook.tsx`
 - `frontend/sdv-ui/src/r7/itLookRules.ts`
+- `frontend/sdv-ui/src/r7/AuditIntegrity.tsx`
+- `frontend/sdv-ui/src/r7/auditIntegrityRules.ts`
 - `frontend/sdv-ui/src/r7/ItAccess.tsx`
 - `frontend/sdv-ui/src/r7/ItStatus.tsx`
 - `frontend/sdv-ui/src/r7/itStatusRules.ts`

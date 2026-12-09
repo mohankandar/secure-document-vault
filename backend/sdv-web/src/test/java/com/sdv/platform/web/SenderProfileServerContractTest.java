@@ -147,6 +147,9 @@ class SenderProfileServerContractTest {
         // Task 0080: the log of the other tests on this database (a database has one); they have no key service.
         settings.put("platform.erase-log.location", com.sdv.platform.web.erase.EraseKit.folder(db).toString());
         settings.put("platform.erase-log.keyed", "false");
+        // Task 0133 (Q-25 (a)): CI's database is a new install, which needs the audit anchor folder; one of its own.
+        settings.put("sdv.audit.anchor-folder", com.sdv.platform.web.erase.EraseKit.folder(db).resolveSibling(
+                com.sdv.platform.web.erase.EraseKit.folder(db).getFileName() + "-audit-anchors").toString());
         // Command-line arguments, so they win over application.yml (builder properties are only defaults).
         // The real app, without the test classpath's own @Configuration classes (other tests' stacks).
         vero = new SpringApplicationBuilder(SdvApplication.class).initializers(context -> context.getBeanFactory().registerSingleton("profileCheckLicenceBuild", build),

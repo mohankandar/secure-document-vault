@@ -90,6 +90,7 @@ health and system info (see the operations map).
 | `SDV_DB_URL`, `SDV_DB_USERNAME`, `SDV_DB_PASSWORD`, `SDV_DB_POOL_MAX`, `SDV_DB_POOL_MIN` | the running app (`application.yml`) | the app's own database user, with narrowed grants |
 | `SDV_KEY_SERVICE_ADDRESS`, `SDV_KEY_SERVICE_MOUNT` (`vero-transit`), `SDV_VAULT_LOGIN_FILE` | the running app | written by `Setup-SDV-VaultTransit.ps1` |
 | `SDV_ERASE_LOG_FOLDER`, `SDV_BACKUP_RETENTION_DAYS` (35), `SDV_CUSTOMER_ID`, `SDV_TENANT_FILE` | the running app | named in the install runbook |
+| `SDV_AUDIT_ANCHOR_FOLDER` (`sdv.audit.anchor-folder`) | the running app (`application.yml`, `AuditIntegrityConfiguration`) | task 0133: the audit anchors' folder, apart from the volumes, the erase log and the database backup; required on a new install, a warning when blank (`SDV-AUD-022`), the start refused when misplaced (`SDV-AUD-021`); install guide "Audit anchor folder" |
 
 ## Tests
 

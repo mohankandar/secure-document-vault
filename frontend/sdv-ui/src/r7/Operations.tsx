@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { opsAudit, opsDetail, opsRetention, systemInfo, type OpsAuditEvent, type OpsDetail, type OpsRetention, type OpSummary, type SystemInfo } from './liveApi'
+import { auditChainLock, opsAudit, opsDetail, opsRetention, systemInfo, type OpsAuditEvent, type OpsDetail, type OpsRetention, type OpSummary, type SystemInfo } from './liveApi'
+import { chainLockWords, type ChainLock } from './auditIntegrityRules'
 import { AREA_TABS, useStore } from './store'
 import { AreaFrame } from './Governance'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
@@ -216,6 +217,29 @@ export function ServiceRows({ data, now }: { data: OpSummary; now?: Date }) {
   </section>
 }
 
+/** Q-26 (a): the audit chain's lock waits over the last hour, read again with the services. */
+export function ChainLockView({ lock }: { lock: ChainLock | null | undefined }) {
+  const w = lock ? chainLockWords(lock) : null
+  return <section className={`v-panel ov-cleanup${w?.tone === 'y' ? ' warn' : ''}`} aria-label="Audit chain"><div className="v-panel-body">
+    <h2 className="v-sec">Audit chain</h2>
+    {lock === undefined ? <p className="faint">Checking…</p> : !w ? <p>{PRODUCT_NAME} couldn’t say how long writing waits for the audit chain. Check now again.</p> : <>
+      <p className="ov-sweep"><span className={`v-dot ${w.tone}`} aria-hidden />{w.sentence}</p>
+      {w.whatToDo && <p><strong>What to do:</strong> {w.whatToDo}</p>}
+      <p className="faint">Every audit row is sealed in order, one transaction at a time for each entity; this is how long a write waited for its turn.</p>
+    </>}
+  </div></section>
+}
+
+function ChainLockPanel({ at }: { at: unknown }) {
+  const [lock, setLock] = useState<ChainLock | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    auditChainLock().then((x) => { if (live) setLock(x) }).catch(() => { if (live) setLock(null) })
+    return () => { live = false }
+  }, [at])
+  return <ChainLockView lock={lock} />
+}
+
 function Health() {
   useTick()
   const { data, cleanup, cleanupError, error, checkedAt, tookMs, loading, load } = useOps(true)
@@ -253,6 +277,7 @@ function Health() {
         <p className="faint">It runs by itself. If a run fails, it shows here in red with what to do, and in Problems.</p>
       </>}
     </div></section>}
+    {!schemaOff && <ChainLockPanel at={checkedAt} />}
     {data && <TechDetails hint="component names, response times, raw cleanup fields">
       <dl className="v-kv">
         {SERVICE_KEYS.map((k) => <div key={k}><dt>{SERVICE_WORDS[k].name}</dt><dd><span className="mono">{data[k]?.component} · {data[k]?.status} · {data[k]?.responseTimeMs == null ? 'no time' : `${data[k]?.responseTimeMs} ms`}</span><div className="faint">checked {fmtDateTime(data[k]?.lastCheckedAt)}</div></dd></div>)}

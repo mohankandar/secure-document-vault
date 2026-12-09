@@ -40,7 +40,8 @@ final class SealedAuditPdf {
         List<List<String>> lines = SealedAuditCsv.read(csv);
         int header = -1;
         for (int i = 0; i < lines.size(); i++) {
-            if (String.join(",", lines.get(i)).equals(AuditCsv.HEADER)) { header = i; break; }
+            String joined = String.join(",", lines.get(i));
+            if (joined.equals(AuditCsv.HEADER) || joined.equals(AuditCsv.HEADER_BEFORE_CHAIN)) { header = i; break; }
         }
         if (header < 0) throw new IllegalStateException("The sealed CSV has no event header.");
         try (PDDocument pdf = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

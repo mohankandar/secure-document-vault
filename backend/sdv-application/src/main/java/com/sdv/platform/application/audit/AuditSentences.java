@@ -120,6 +120,12 @@ public final class AuditSentences {
             case "USAGE_EXPORTED" -> w + " exported the usage file" + (d.path("startedAgain").asBoolean(false) ? " and started a new series" : "");
             // Task 0074.
             case "DIAGNOSTIC_BUNDLE_DOWNLOADED" -> w + " downloaded the diagnostic bundle for support";
+            // Task 0133: the sealed audit chain (docs/design/AUDIT-INTEGRITY.md); the screen says the same (auditWords.ts).
+            case "AUDIT_CHAIN_STARTED" -> w + " started sealing the audit (" + d.path("earlierRows").asLong(0) + " earlier records counted)";
+            case "AUDIT_INTEGRITY_CHECKED" -> d.path("findings").asLong(0) == 0 ? w + " checked the audit: no problem found"
+                    : w + " checked the audit: " + d.path("findings").asLong(0) + " problem(s) found";
+            case "AUDIT_INTEGRITY_FAILED" -> w + " found a problem in the audit (" + d.path("kind").asText("") + ", " + d.path("where").asText("") + ")";
+            case "AUDIT_INTEGRITY_ACKNOWLEDGED" -> w + " acknowledged an audit check finding (" + d.path("kind").asText("") + ", " + d.path("where").asText("") + ")";
             case "AUDIT_VIEWED" -> w + " looked at the audit";
             case "AUDIT_EXPORTED" -> number(d, "rowCount") != null ? w + " exported the audit (" + events(number(d, "rowCount")) + ")" : w + " exported the audit";
             case "AUTHORIZATION_DENIED" -> w + " tried to " + refusedWords(d) + " without permission";

@@ -114,6 +114,25 @@ public class VeroMonitoringConfiguration {
         };
     }
 
+    /** Task 0133: the audit integrity check's last result (it runs on its own schedule; this only reads it). */
+    @Bean
+    DependencyCheck veroAuditIntegrityCheck(com.sdv.platform.application.audit.AuditIntegrityService integrity) {
+        return new VeroCheck("audit-integrity", "audit", EVERY, () -> auditIntegrity(integrity.status()));
+    }
+
+    /** Codes and counts only; a finding's place is on the IT Status screen, never a row's contents. */
+    static Verdict auditIntegrity(com.sdv.platform.application.audit.AuditIntegrityService.Status status) {
+        if (!status.findings().isEmpty()) {
+            String kinds = status.findings().stream().map(f -> f.kind().name()).distinct().sorted()
+                    .collect(java.util.stream.Collectors.joining(","));
+            return Verdict.down(VeroCheckCode.AUDIT_INTEGRITY, Map.of("count", status.findings().size(), "kinds", kinds));
+        }
+        if (!status.anchorsOn() || !status.keyed()) {
+            return Verdict.problems(VeroCheckCode.AUDIT_PARTLY_GUARDED, Map.of("anchors", status.anchorsOn() ? "on" : "off", "keyed", status.keyed() ? "on" : "off"));
+        }
+        return Verdict.working();
+    }
+
     @Bean
     DependencyCheck veroEraseLogCheck(EraseGuard guard) {
         return new VeroCheck("erase-log", "erase-log", EVERY, () -> eraseLog(guard.state()));

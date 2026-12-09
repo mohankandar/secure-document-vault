@@ -105,6 +105,36 @@ class SealedAuditReportServiceTest {
         assertEquals(Instant.parse("2026-11-23T00:00:00Z"), report.to());
     }
 
+    /** Task 0133: with the audit check wired, the stamp says which rows are sealed and what the check found for this entity. */
+    @Test
+    void theStampStatesTheAuditChain() {
+        AuditIntegrityService integrity = org.mockito.Mockito.mock(AuditIntegrityService.class);
+        service.setIntegrity(integrity);
+        List<AuditQueryService.AuditEntry> sealed = new ArrayList<>();
+        for (AuditQueryService.AuditEntry e : entries()) sealed.add(new AuditQueryService.AuditEntry(e.auditEventId(), e.actorType(), e.actorId(),
+                e.action(), e.targetType(), e.targetId(), e.occurredAt(), e.correlationId(), e.outcome(), e.safeDetailsJson(), e.actorDisplayName(),
+                e.recordNumber(), e.documentId(), e.sensitivityLevel(), e.documentReceivedAt(), e.documentPageCount(), 40L + sealed.size(), "ab".repeat(32)));
+        when(audits.sealedEntries(eq(TENANT), any())).thenReturn(sealed);
+        when(integrity.check(false)).thenReturn(new AuditIntegrityService.Status(AuditIntegrityService.State.FAILED, NOW, false,
+                List.of(new AuditIntegrityService.Finding(OTHER, AuditIntegrityService.Kind.CHANGED_ROW, "3")), true, true));
+
+        service.generate(PRIYA, days("2026-11-01", "2026-11-22"));
+
+        String csv = new String(register.only().csv(), StandardCharsets.UTF_8);
+        assertTrue(csv.contains("\"Audit chain\",\"2 of 2 rows sealed, chain numbers 40 to 41; audit check at 2026-11-23T09:30:00Z: no problem found\""), csv);
+        assertTrue(csv.contains(",\"40\",\"" + "ab".repeat(32) + "\""), "each row carries its chain number and seal");
+
+        assertEquals("no row of this report is sealed (all are from before the chain); the audit check could not run",
+                serviceWithFailingCheck().chainWords(TENANT, entries()));
+    }
+
+    private SealedAuditReportService serviceWithFailingCheck() {
+        AuditIntegrityService integrity = org.mockito.Mockito.mock(AuditIntegrityService.class);
+        when(integrity.check(false)).thenThrow(new IllegalStateException("down"));
+        service.setIntegrity(integrity);
+        return service;
+    }
+
     @Test
     void theFingerprintIsTheSha256OfTheCsvAndTheGenerationIsAudited() {
         when(audits.sealedEntries(eq(TENANT), any())).thenReturn(entries());

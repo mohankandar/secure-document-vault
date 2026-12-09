@@ -12,7 +12,8 @@
 
   Steps:
     0. Task 0037: a packaged start (no local profile) with sign-in or the key service switched off refuses to start,
-       with SDV-SYS-006 or SDV-KEY-001 and no stack trace, and never opens its port.
+       with SDV-SYS-006 or SDV-KEY-001 and no stack trace, and never opens its port. Task 0133: a new install without
+       SDV_AUDIT_ANCHOR_FOLDER is refused the same way, with SDV-AUD-021.
     1. Start Vero (no local profile, production context) against the empty database: the start stops (task 0074: platform-core's tables are
        missing) with the "older" message in the log.
        Task 0041: the schema step also runs platform-core's five runs: identity, licensing, fields, erase log and notifications (their own Flyway runs).
@@ -167,6 +168,8 @@ $packagedSettings = [ordered]@{
     SDV_KEY_SERVICE_ADDRESS = 'http://127.0.0.1:8299'
     # Task 0080: this check's own erase log.
     SDV_ERASE_LOG_FOLDER = (Join-Path $run 'erase-log')
+    # Task 0133 (Q-25): a new install needs the audit anchor folder.
+    SDV_AUDIT_ANCHOR_FOLDER = (Join-Path $run 'audit-anchors')
     PLATFORM_CRYPTO_VAULT_LOGIN = 'TOKEN_FILE'
     PLATFORM_CRYPTO_VAULT_TOKENFILE = $placeholderToken
 }
@@ -456,6 +459,10 @@ alter default privileges for role $owner in schema public grant select, insert, 
     Write-Step '2e. Packaged start with sign-in switched off: refused' $t 'SDV-SYS-006, exit code not 0, port never answered, no stack trace'
     $t = Assert-StartRefused 'start-0-key-service-off' @{ SDV_CRYPTO_ENABLED = 'false' } 'SDV-KEY-001'
     Write-Step '2f. Packaged start with the key service switched off: refused' $t 'SDV-KEY-001, exit code not 0, port never answered, no stack trace'
+    # Task 0133 (Q-25 (a)): this database is a new install (changeset 060 applied in the schema step's first run), so the
+    # audit anchor folder is required; an upgraded database would start and warn (SDV-AUD-022).
+    $t = Assert-StartRefused 'start-0-no-audit-anchor-folder' @{ SDV_AUDIT_ANCHOR_FOLDER = '' } 'SDV-AUD-021'
+    Write-Step '2g. New install without the audit anchor folder: refused' $t 'SDV-AUD-021, exit code not 0, port never answered, no stack trace'
 
     # ------------------------------------------------------------ 3. start after the update
     # Table reads outside Liquibase's own tables, to show the background jobs really ran as the read/write user

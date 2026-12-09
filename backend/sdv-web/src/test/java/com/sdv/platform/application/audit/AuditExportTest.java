@@ -71,10 +71,10 @@ class AuditExportTest {
         assertEquals(2, export.rowCount());
         List<String> lines = csvLines(export.csv());
         assertEquals(List.of(
-                "When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages",
+                "When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages,Chain no.,Seal",
                 "\"2026-11-18T12:00:00Z\",\"Dana Steward downloaded a document\",\"Dana Steward\",\"300000000076\",\"Done\",\"DOCUMENT_DOWNLOADED\","
-                        + "\"40000000-0000-0000-0000-000000000076\",\"STANDARD\",\"2026-11-14T09:30:00Z\",\"9\"",
-                "\"2026-11-18T12:00:00Z\",\"old-subject tried to download a document without permission\",\"old-subject\",\"300000000076\",\"Refused\",\"AUTHORIZATION_DENIED\",\"\",\"\",\"\",\"\""),
+                        + "\"40000000-0000-0000-0000-000000000076\",\"STANDARD\",\"2026-11-14T09:30:00Z\",\"9\",\"\",\"\"",
+                "\"2026-11-18T12:00:00Z\",\"old-subject tried to download a document without permission\",\"old-subject\",\"300000000076\",\"Refused\",\"AUTHORIZATION_DENIED\",\"\",\"\",\"\",\"\",\"\",\"\""),
                 lines);
 
         // The query is the list's filters plus the activity group and the hidden routine codes, over the whole period.
@@ -101,6 +101,23 @@ class AuditExportTest {
         assertEquals("AUDIT_VIEWED", details.at("/filters/excludeActions/0").asString());
         assertFalse(details.get("filters").has("to"), "filters not used are left out");
         verify(audit, never()).append(argThat(e -> "AUDIT_VIEWED".equals(e.action())));
+    }
+
+    /** Task 0133: a sealed row carries its chain number and its seal, so a reader can check the file against the chain. */
+    @Test
+    void aSealedRowCarriesItsChainNumberAndSeal() {
+        AuditQueryPort.Row plain = row("DOCUMENT_DOWNLOADED", "local-document-steward", "Dana Steward", null, "300000000076", 9, AuditOutcome.SUCCESS);
+        String seal = "ab".repeat(32);
+        AuditQueryPort.Row sealed = new AuditQueryPort.Row(plain.event(), plain.recordNumber(), plain.document(),
+                plain.documentReceivedAt(), plain.documentPageCount(), 42L, seal);
+        when(query.findRows(eq(TENANT), any(), anyInt())).thenReturn(List.of(sealed));
+
+        var export = service.export(TENANT, "local-platform-operations-admin", new AuditQueryService.ExportRequest(
+                search(null, null), List.of("DOCUMENT_DOWNLOADED"), List.of()), "corr-2");
+
+        List<String> lines = csvLines(export.csv());
+        assertTrue(lines.get(0).endsWith(",Chain no.,Seal"));
+        assertTrue(lines.get(1).endsWith(",\"42\",\"" + seal + "\""), lines.get(1));
     }
 
     @Test

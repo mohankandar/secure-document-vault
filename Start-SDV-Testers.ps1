@@ -154,6 +154,8 @@ try {
     $env:SDV_STORAGE_ALLOWED_ROOTS = $storage
     # Task 0080: beside the documents' folder, never in it.
     $env:SDV_ERASE_LOG_FOLDER = "$($storage.TrimEnd('\', '/'))-erase-log"
+    # Task 0133 (Q-25): a new database needs the audit anchor folder.
+    $env:SDV_AUDIT_ANCHOR_FOLDER = "$($storage.TrimEnd('\', '/'))-audit-anchors"
     foreach ($name in $keys.Keys) { Set-Item -LiteralPath "Env:$name" -Value ([string]$keys[$name]) }
     $vero = Start-Process -FilePath (Get-Command java).Source -ArgumentList @('-jar', "`"$($jars[0].FullName)`"") -WorkingDirectory $Run -PassThru
     Save-Pid 'vero' $vero

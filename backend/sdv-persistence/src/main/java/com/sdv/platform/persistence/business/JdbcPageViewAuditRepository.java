@@ -1,5 +1,6 @@
 package com.sdv.platform.persistence.business;
 
+import com.sdv.platform.application.port.AuditSealer;
 import com.sdv.platform.application.port.PageViewAuditPort;
 import com.sdv.platform.domain.audit.AuditEvent;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -14,9 +15,17 @@ import java.util.UUID;
 @Repository
 public class JdbcPageViewAuditRepository implements PageViewAuditPort {
     private final NamedParameterJdbcTemplate jdbc;
+    private final AuditSealer sealer;
 
+    /** Without a chain: tests only. The running app uses the other constructor (task 0133). */
     public JdbcPageViewAuditRepository(NamedParameterJdbcTemplate jdbc) {
+        this(jdbc, AuditSealer.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public JdbcPageViewAuditRepository(NamedParameterJdbcTemplate jdbc, AuditSealer sealer) {
         this.jdbc = jdbc;
+        this.sealer = sealer;
     }
 
     @Override
@@ -107,6 +116,7 @@ public class JdbcPageViewAuditRepository implements PageViewAuditPort {
                 .addValue("safeDetails", event.safeDetailsJson())
                 .addValue("actorDisplayName", event.actorDisplayName())
                 .addValue("notBefore", Timestamp.from(notBefore)));
+        if (written > 0) sealer.written(event.tenantId(), event.auditEventId()); // task 0133: sealed before the commit
         return written > 0;
     }
 
@@ -153,6 +163,7 @@ public class JdbcPageViewAuditRepository implements PageViewAuditPort {
                 .addValue("notBefore", Timestamp.from(notBefore))
                 .addValue("viewingId", viewingId.toString())
                 .addValue("page", page));
+        if (written > 0) sealer.written(event.tenantId(), event.auditEventId()); // task 0133: sealed before the commit
         return written > 0;
     }
 }
