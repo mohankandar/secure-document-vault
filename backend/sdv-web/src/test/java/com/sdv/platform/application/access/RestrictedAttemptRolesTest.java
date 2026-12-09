@@ -75,6 +75,23 @@ class RestrictedAttemptRolesTest {
                 event.getValue().safeDetailsJson());
     }
 
+    /** Task 0132: the refusal writes its roles as every access event does (AuditRoles): sorted, once each, none if none is valid. */
+    @Test
+    void theRefusalsRolesAreWrittenAsEveryAccessEventWritesThem() {
+        Document document = highlyConfidential();
+        assertThrows(CodedRefusal.Forbidden.class, () -> guard.requireOpenable(document,
+                new Clearance(false, false, List.of("DOCUMENT_STEWARD", "BUSINESS_USER", "DOCUMENT_STEWARD", "not a role")),
+                DocumentAccessGuard.Attempt.OPEN, "bea", "corr"));
+        assertThrows(CodedRefusal.Forbidden.class, () -> guard.requireOpenable(document,
+                new Clearance(false, false, List.of("not a role")), DocumentAccessGuard.Attempt.OPEN, "bea", "corr"));
+        ArgumentCaptor<AuditEvent> event = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit, org.mockito.Mockito.times(2)).append(event.capture());
+        assertEquals("{\"level\":\"HIGHLY_CONFIDENTIAL\",\"attempt\":\"OPEN\",\"code\":\"SDV-SEN-008\","
+                + "\"roles\":[\"BUSINESS_USER\",\"DOCUMENT_STEWARD\"]}", event.getAllValues().get(0).safeDetailsJson());
+        assertEquals("{\"level\":\"HIGHLY_CONFIDENTIAL\",\"attempt\":\"OPEN\",\"code\":\"SDV-SEN-008\"}",
+                event.getAllValues().get(1).safeDetailsJson(), "no roles field when no role is valid (it was \"roles\":[])");
+    }
+
     @Test
     void rolesNeverChangeWhatAClearanceOpens() {
         assertEquals(new Clearance(true, false), new Clearance(true, false, List.of("DOCUMENT_STEWARD")));

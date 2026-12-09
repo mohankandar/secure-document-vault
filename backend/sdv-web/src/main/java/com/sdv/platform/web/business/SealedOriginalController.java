@@ -19,7 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Task 0066: the sealed originals of a document redacted on legal hold; Restricted Stewards only, reading only. */
+/**
+ * Task 0066: the sealed originals of a document redacted on legal hold, reading only. VIEW_PDF here; "Restricted
+ * Stewards only" is checked in DocumentAccessGuard.requireSealedOpenable (refused as DOCUMENT_ACCESS_REFUSED).
+ */
 @RestController
 @RequestMapping("/api/v1/business/documents/{documentId}/sealed-originals")
 public class SealedOriginalController {

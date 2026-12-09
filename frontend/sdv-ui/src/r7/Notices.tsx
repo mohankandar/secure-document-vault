@@ -10,7 +10,7 @@ import { PRODUCT_NAME } from './brand'
 /**
  * Task 0030 (item 7): in-app notices for requesters. When a request is approved, declined or expires, the requester
  * sees a short notice the next time they open Vero, and a count on the viewer's Requests tab until they look at it.
- * Email, Teams and Slack come later through the shared notification module.
+ * An e-mail also goes out for approved and declined requests (task 0081); Teams and Slack come later.
  *
  * What the person has already been told is kept on the server, per person (task 0125, backlog 7: before, each browser
  * kept it, so another device announced it again), and compared with the server's own times only (never this

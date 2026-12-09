@@ -25,9 +25,12 @@ import java.util.List;
 
 /**
  * Task 0028 (S6): the Business Admin's approvals (APPROVE_SENSITIVE_ACCESS). Anyone else is refused with
- * SDV-APR-005 (and the refusal is audited as AUTHORIZATION_DENIED). No screen uses these yet (S9a).
+ * SDV-APR-005 (and the refusal is audited as AUTHORIZATION_DENIED). For you (ForYou.tsx, ForYouPanel.tsx, task 0114) and
+ * AdminDecisions.tsx use them; {@code POST /{requestId}/end-grant} has no screen yet.
  * <ul>
  *   <li>{@code GET ?kind=&requester=}: what is waiting, oldest first, grouped by the record's primary identifier;</li>
+ *   <li>{@code GET /decided}: the decisions made recently;</li>
+ *   <li>{@code POST /{requestId}/end-grant}: ends an approved grant before its time;</li>
  *   <li>{@code POST /{requestId}/approve} and {@code /decline}: one decision (whole-record requests only this way);</li>
  *   <li>{@code POST /decisions} with {@code {decision, requestIds}}: many at once; each is checked and audited on its
  *       own, and the answer says which were decided.</li>

@@ -102,7 +102,7 @@ export function RestrictionsView({ o, records, changes, system, onSystem, lowerL
     </section>
 
     <section className="v-panel flush" aria-labelledby="adm-changes">
-      <header className="adm-head"><h2 id="adm-changes">Level changes, last 30 days · {n(o.levelChanges)}</h2><span className="faint">Newest first · the reasons stay in the audit</span></header>
+      <header className="adm-head"><h2 id="adm-changes">Level changes, last 30 days · {n(o.levelChanges)}</h2><span className="faint">Newest first · each reason is kept with its change, not in the audit</span></header>
       {changes.items.length === 0 ? <p className="muted adm-pad">No level was changed in the last 30 days.</p>
         : <table className="v-table" aria-label="Level changes"><thead><tr><th>When</th><th>Record</th><th>What</th><th>From</th><th>To</th><th>Who</th></tr></thead>
           <tbody>{changes.items.map((c, i) => <tr key={i + c.changedAt}>

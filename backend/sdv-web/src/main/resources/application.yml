@@ -19,7 +19,7 @@ spring:
   liquibase:
     # Starting Vero changes nothing in the database, in every profile (task 0041, owner answer 10: local too). The
     # database team applies changesets with the schema step (Update-SDV-Schema.ps1 / update-sdv-schema.sh, always
-    # context "production"), which also runs platform-core's identity and licensing runs; DatabaseSchemaCheck refuses
+    # context "production"), which also runs platform-core's five runs (identity, licensing, fields, erase log, notifications); DatabaseSchemaCheck refuses
     # to serve until the database matches.
     enabled: false
     change-log: classpath:db/changelog/db.changelog-master.yaml
@@ -214,8 +214,8 @@ sdv:
     tenant-grant-hours: ${SDV_APPROVALS_TENANT_GRANT_HOURS:}
     tenant-pending-days: ${SDV_APPROVALS_TENANT_PENDING_DAYS:}
 
-  # Task 0040: unidentified intake attempts (Problems) are one row per key per minute; past this many rows in a minute,
-  # new caller addresses share one "(many addresses)" row. A whole number from 1 to 10000; anything else stops the
+  # Task 0040: unidentified intake attempts (Problems) are one row per key per minute; past this many rows in a minute
+  # (counted over all entities together, task 0132), new caller addresses share one "(many addresses)" row. A whole number from 1 to 10000; anything else stops the
   # start (SDV-SYS-005).
   problems:
     unidentified-attempts:
@@ -225,4 +225,19 @@ sdv:
   # whole number from 1 to 300; anything else stops the start (SDV-SYS-005). The database pool's wait is not changed.
   busy:
     retry-after-seconds: ${SDV_BUSY_RETRY_AFTER_SECONDS:5}
+
+  # Task 0132: background jobs' timings, read by their schedulers; not set here, so the code's defaults (shown) apply.
+  # Set one as sdv.<name> (or SDV_<NAME> in the environment) only when support asks.
+  #   redaction.held-initial-delay-ms: 20000      held-redaction sweep: wait after start (RedactionRecoveryScheduler)
+  #   redaction.held-sweep-delay-ms: 10000        held-redaction sweep: pause between runs
+  #   redaction.recovery-initial-delay-ms: 30000  stale redaction recovery: wait after start
+  #   redaction.recovery-sweep-delay-ms: 60000    stale redaction recovery: pause between runs
+  #   reports.storage.count-initial-delay-ms: 30000   Storage report counts: wait after start (StorageReportScheduler)
+  #   reports.storage.count-delay-ms: 900000          Storage report counts: pause between runs
+  #   reports.activity.days-per-run: 14               Activity report: closed days kept per run (ActivityReportScheduler)
+  #   reports.activity.count-initial-delay-ms: 45000  Activity report: wait after start
+  #   reports.activity.count-delay-ms: 600000         Activity report: pause between runs
+  #   quarantine.prepare-batches-per-run: 20      quarantine job (prepare, release, fill levels): batches per run, at least 1
+  #   quarantine.prepare-initial-delay-ms: 10000  quarantine job: wait after start (QuarantinePreparationScheduler)
+  #   quarantine.prepare-delay-ms: 2000           quarantine job: pause between runs
 

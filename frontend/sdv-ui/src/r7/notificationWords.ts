@@ -116,7 +116,7 @@ export function appAddressNote(c: Pick<Channels, 'appAddress' | 'connected'>): s
 }
 /** Task 0100 (VSEC-203): an entry gets messages only when its person held the role at their last sign-in. */
 export function confirmedWords(r: Pick<Recipient, 'confirmed'>): string | null {
-  return r.confirmed === false ? 'Not confirmed: this person has not signed in with this role in the last 30 days (or ever), so gets no messages. Ask them to sign in.' : null
+  return r.confirmed === false ? 'Not confirmed: this person has not signed in with this role recently (30 days unless IT changed it) or ever, so gets no messages. Ask them to sign in.' : null
 }
 /** Task 0131 (#32): the server's limits (RecipientListService: USER_ID, EMAIL), so the form never takes more. */
 export const RECIPIENT_USER_ID_MAX = 128

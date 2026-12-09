@@ -206,7 +206,7 @@ public class PlatformIdentityConfiguration {
         };
     }
 
-    /** Licensing is not on: nothing is ever counted. */
+    /** For readOnlyLicence only (DemoStep reads the licence and never counts): any append is refused. */
     static final UsageLedger NO_USAGE = new UsageLedger() {
         @Override public UsageRecord append(UsageEntry entry) { throw new UnsupportedOperationException("licensing is not on"); }
         @Override public List<UsageRecord> records() { return List.of(); }

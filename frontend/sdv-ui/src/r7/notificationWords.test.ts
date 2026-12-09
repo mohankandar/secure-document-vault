@@ -62,6 +62,8 @@ describe('channels', () => {
     expect(confirmedWords({ confirmed: true })).toBeNull()
     expect(confirmedWords({})).toBeNull()
     expect(confirmedWords({ confirmed: false })).toMatch(/^Not confirmed/)
+    // Task 0132: the window is a setting (30 days unless IT changed it), so the words don't state it as fixed.
+    expect(confirmedWords({ confirmed: false })).toContain('recently (30 days unless IT changed it) or ever')
   })
   it('the app address comes from the install: the screen only says why nothing is sent', () => {
     expect(appAddressNote({ appAddress: 'https://vero.example.com', connected: true })).toBeNull()

@@ -76,7 +76,7 @@ export const MATCH_CHOICES: { mode: SearchMode; label: string; example: string }
 ]
 /** A sensitive field is matched on its whole value only (task 0079). */
 export const SENSITIVE_MATCH = 'Whole value only, any case'
-/** The server's largest page of search results. */
+/** The server's largest page of search results: BusinessExperienceService.MAX_LIMIT; change both together. */
 export const MAX_PAGE_SIZE = 50
 export const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 /** The order with the field at index moved one place up (-1) or down (+1); null when it can't move that way. */

@@ -150,7 +150,7 @@ public enum SdvErrorCode {
     AUD_014("SDV-AUD-014"),
     /** Task 0050: the fingerprint to verify is not 64 hexadecimal characters (400). */
     AUD_015("SDV-AUD-015"),
-    /** Task 0050: the report could not be recorded in the register or the audit, so it was not handed out (500). */
+    /** Task 0050: the report could not be recorded in the register or the audit, so it was not handed out. Not sent: that case answers SDV-SYS-017 (InternalCheckFailed.auditNotWritten); kept listed. */
     AUD_016("SDV-AUD-016"),
     /** Task 0050: the database refused changing or removing an audit row or a report: they are append-only (500). */
     AUD_017("SDV-AUD-017"),
@@ -366,7 +366,7 @@ public enum SdvErrorCode {
     SYS_008("SDV-SYS-008", true),
     /** Task 0037: the retention schedule setting is not valid; Vero doesn't start. */
     SYS_009("SDV-SYS-009", true),
-    /** Task 0037: the install's default time zone is not valid; Vero doesn't start. */
+    /** Task 0037: the install's default time zone is not valid; Vero doesn't start. Retired in task 0081 (never thrown); kept listed. */
     SYS_010("SDV-SYS-010", true),
     /** Task 0037: start-up work that needs the database failed; Vero doesn't start (or, after a late recovery, stops). */
     SYS_012("SDV-SYS-012"),
@@ -404,7 +404,6 @@ public enum SdvErrorCode {
     STO_008("SDV-STO-008", false, true),
     /** Task 0074: a storage volume is nearly full, full or can't be used (a check, never an answer). */
     STO_009("SDV-STO-009", true),
-    /** Task 0077: a field's settings are not valid, or not for its type (400). */
     /** Task 0080: the erase log doesn't let Vero take work. */
     ERS_001("SDV-ERS-001", true),
     /** Task 0080: the erase log's folder is in a document volume. */
@@ -413,6 +412,7 @@ public enum SdvErrorCode {
     ERS_003("SDV-ERS-003", true),
     /** Task 0080: the check refused an erasure before it was logged. */
     ERS_004("SDV-ERS-004", false, true),
+    /** Task 0077: a field's settings are not valid, or not for its type (400); task 0131: also a sensitivity change that doesn't say yes or no. */
     FLD_001("SDV-FLD-001", false, true),
     /** Task 0077: the field has values, so its type, its identifier flag and its sensitivity are locked (409). */
     FLD_002("SDV-FLD-002", false, true),
@@ -432,7 +432,7 @@ public enum SdvErrorCode {
     NTF_001("SDV-NTF-001", false, true),
     /** Task 0081: a recipient list entry is not valid: role, user ID or e-mail address (400). Nothing was changed. */
     NTF_002("SDV-NTF-002", false, true),
-    /** Task 0081: the person is on that list for that role already (409). */
+    /** Task 0081: the person is on that list for that role already, or the entity's lists hold 500 people, all roles together (409). */
     NTF_003("SDV-NTF-003", false, true),
     /** Task 0081: no such entry on this list (404). */
     NTF_004("SDV-NTF-004", false, true),
@@ -440,7 +440,7 @@ public enum SdvErrorCode {
     NTF_005("SDV-NTF-005", false, true),
     /** Task 0081: the time zone is not an IANA name Java knows (400). Nothing was changed. */
     NTF_006("SDV-NTF-006", false, true),
-    /** Task 0081: notifications are switched off in this install (409). */
+    /** Task 0081: notifications are switched off in this install, or the entity is not set up in identity yet (409). */
     NTF_007("SDV-NTF-007", true),
     /** Task 0082: an approval link opened in another entity than its request's (409). */
     NTF_008("SDV-NTF-008", false, true),

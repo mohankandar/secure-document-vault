@@ -28,10 +28,6 @@ public class JdbcBusinessRecordRepository implements BusinessRecordRepository {
         this.jdbc = jdbc;
     }
 
-    /** Rank of an anywhere match (task 0022): lower is better. Exact on an identifier is 0, exact elsewhere 1. */
-    static final int RANK_STARTS_WITH = 2;
-    static final int RANK_CONTAINS = 3;
-
     @Override
     public List<Submission> findMatchingSubmissions(
             UUID tenantId,
@@ -174,7 +170,7 @@ public class JdbcBusinessRecordRepository implements BusinessRecordRepository {
         List<String> fields = new ArrayList<>();
         for (int i = 0; i < anywhere.fields().size(); i++) {
             AnywhereField field = anywhere.fields().get(i);
-            boolean exact = rank == (field.businessIdentifier() ? 0 : 1);
+            boolean exact = rank == (field.businessIdentifier() ? RANK_EXACT_IDENTIFIER : RANK_EXACT);
             boolean starts = rank == RANK_STARTS_WITH && field.searchMode() != MetadataSearchMode.EXACT;
             boolean contains = rank == RANK_CONTAINS && field.searchMode() == MetadataSearchMode.PARTIAL;
             if (!exact && !starts && !contains) continue;
@@ -295,7 +291,7 @@ public class JdbcBusinessRecordRepository implements BusinessRecordRepository {
                 .stream().findFirst();
     }
 
-    /** Task 0026: one query for a page of records, by the unique (tenant, source, key SHA-256) index. */
+    /** Task 0026: the levels of a page of records in one query, by record_id (changeset 048 dropped the key columns). */
     @Override
     public java.util.Map<UUID, SensitivityLevel> findRecordSensitivityLevels(
             UUID tenantId,

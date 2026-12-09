@@ -583,7 +583,7 @@ public class DocumentViewerService {
     /**
      * Task 0043: each cause has its own code (it was one VIEWER_UNAVAILABLE): storage metadata, the volume, the
      * storage provider, reading storage or the key service is SDV-DOC-003; a size or fingerprint that no longer
-     * matches, a decryption check, or a document too big for the in-memory viewer is SDV-DOC-004.
+     * matches, a decryption check, or a document larger than the viewer's cap (about 2 GiB) is SDV-DOC-004.
      */
     private EncryptedScratch.Buffer verifiedPlaintext(Document document, HeldRedactionRepository.Sealed sealed, EncryptedScratch scratch) {
         UUID documentId = document.documentId();
@@ -603,7 +603,7 @@ public class DocumentViewerService {
             // Owner answer 1 to report 0043: a property of the document, not a fault: stays 422.
             throw new DocumentViewerUnavailableException(SdvErrorCode.DOC_004, CodedFault.UNPROCESSABLE,
                     TOO_LARGE_MESSAGE,
-                    "document=" + documentId + " check=too large for the in-memory viewer bytes=" + expectedSize, null);
+                    "document=" + documentId + " check=too large for the viewer (about 2 GiB cap) bytes=" + expectedSize, null);
         }
 
         FixedPlaintextBuffer plaintext;

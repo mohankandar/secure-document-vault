@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * Task 0075: the usage file for the vendor: numbers only. Each file goes on from the one before; its anchor is Vero's
- * ({@code usage_export_anchor}, rows are only added). The audit (which can't be changed) holds the anchor of every export,
+ * ({@code usage_export_anchor}: rows are added; only an explicit "start again" deletes them first). The audit (which can't be changed) holds the anchor of every export,
  * so a missing or replaced anchor is seen. It is then refused and said; only an explicit "start again" goes on, audited.
  */
 @Service

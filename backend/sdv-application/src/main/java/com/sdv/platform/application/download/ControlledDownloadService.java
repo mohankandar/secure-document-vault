@@ -112,7 +112,7 @@ public class ControlledDownloadService {
      * grant can't both start; but if the download then fails before its first byte (storage, the key service, a
      * check), the grant is given back, audited, and can be used once more. Once part of the file has left, it stays
      * used. Every failure is audited (DOCUMENT_DOWNLOAD_FAILED with its code, the bytes sent and the grant's state)
-     * and thrown with its code: SDV-DOC-007 before the first byte (answered 422), SDV-DOC-009 after it (the answer
+     * and thrown with its code: SDV-DOC-007 before the first byte (answered 500 for a failed check, 503 when storage or the key service can't be reached), SDV-DOC-009 after it (the answer
      * has started, so only the log line and the audit event carry the code; the screen sees a short file).
      */
     public void stream(

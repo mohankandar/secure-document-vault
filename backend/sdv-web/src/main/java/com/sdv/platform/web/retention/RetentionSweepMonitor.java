@@ -16,7 +16,8 @@ import java.util.function.BooleanSupplier;
  *
  * Cleanup runs once a day at a fixed time (RetentionSchedule, {@code sdv.retention.daily-at}, default 02:00 server
  * time). The next run is the schedule's next time after now, from the same setting the scheduler uses. It is null when
- * it can't be said: a run is going on now, or the database doesn't match this version, so the runs are skipped.
+ * it can't be said: a run is going on now, or work is stopped (WorkGate: the database doesn't match this version, or
+ * the erase log stops all work), so the runs are skipped.
  */
 @Component
 public class RetentionSweepMonitor {

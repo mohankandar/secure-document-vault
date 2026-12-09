@@ -27,13 +27,13 @@ import java.util.function.Function;
  * <pre>
  *   status               lists the changesets that would run (changes nothing)
  *   sql --output FILE    writes the SQL that update would run, for teams that review and run it themselves
- *   update               applies the changesets, then platform-core's identity and licensing runs (task 0041)
+ *   update               applies the changesets, then platform-core's five runs (SchemaVersion.PLATFORM_RUNS; task 0041)
  * </pre>
  *
  * The connection comes from SDV_SCHEMA_DB_URL and SDV_SCHEMA_DB_USERNAME (or --url / --username); the password from
  * SDV_SCHEMA_DB_PASSWORD or, when that is not set, a prompt. Vero never stores them. The context is always
- * "production" and cannot be changed. Task 0041: the step also runs platform-core's own Flyway runs (identity, licensing
- * tables), each with its own history table (PlatformSchemaRuns); the local profile uses this step too (owner answer 10).
+ * "production" and cannot be changed. Task 0041: the step also runs platform-core's own Flyway runs (identity, licensing,
+ * fields, erase log and notifications: SchemaVersion.PLATFORM_RUNS), each with its own history table (PlatformSchemaRuns); the local profile uses this step too (owner answer 10).
  * Exit codes: 0 done, 2 wrong usage, 3 database newer than this version, 1 any other failure.
  */
 public final class SchemaStep {
@@ -139,7 +139,7 @@ public final class SchemaStep {
         try (Writer writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW)) {
             writer.write("-- Vero schema step: SQL for " + before.missing().size() + " changesets (context production).\n");
             writer.write("-- Run it as the database owner, without wrapping the whole file in one transaction:\n");
-            writer.write("-- CREATE INDEX CONCURRENTLY (changeset 018) can't run inside a transaction.\n");
+            writer.write("-- CREATE INDEX CONCURRENTLY (changesets 018 and 031) can't run inside a transaction.\n");
             // Vero's own changesets (Liquibase), then (task 0041) platform-core's identity and licensing runs, in the
             // order update runs them. Liquibase must not close the file before the platform part is written.
             liquibase(connection).update(new Contexts(SchemaVersion.PRODUCTION_CONTEXT), new LabelExpression(),
@@ -161,7 +161,7 @@ public final class SchemaStep {
         }
         System.out.println("Applying " + before.missing().size() + " changesets...");
         liquibase(connection).update(new Contexts(SchemaVersion.PRODUCTION_CONTEXT), new LabelExpression());
-        // Task 0041: then platform-core's own runs, each with its own history table (identity, licensing tables).
+        // Task 0041: then platform-core's own runs, each with its own history table (the five of SchemaVersion.PLATFORM_RUNS).
         PlatformSchemaRuns.migrate(connection);
         PlatformSchemaRuns.narrowGrants(connection);
         SchemaVersion.Status after = SchemaVersion.check(connection);

@@ -16,7 +16,7 @@ public enum Capability {
     CONFIGURE_TENANT_AUTH,
     CONFIGURE_STORAGE_KEY_PROVIDER,
     VIEW_TECHNICAL_FAILURES,
-    // Task 0025 (sensitivity). Nothing filters documents on these yet; task 0026 does.
+    // Task 0025 (sensitivity); task 0026 filters documents on these (AuthorizationService.clearance).
     /** See documents whose effective level is CONFIDENTIAL. */
     VIEW_CONFIDENTIAL,
     /** See documents whose effective level is HIGHLY_CONFIDENTIAL. */

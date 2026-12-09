@@ -199,9 +199,7 @@ public class MetadataFieldAdminService {
         requireSource(tenantId, sourceId);
         validateFieldKey(fieldKey);
         if (command == null) throw new IllegalArgumentException("metadata behavior is required.");
-        if (command.displayLabel() == null || command.displayLabel().isBlank()) {
-            throw new IllegalArgumentException("displayLabel is required.");
-        }
+        requireLabel(command.displayLabel());
         if (command.normalization() == null) throw new IllegalArgumentException("normalization is required.");
         if (command.searchMode() == null) throw new IllegalArgumentException("searchMode is required.");
         if (!command.searchable() && command.searchMode() != MetadataSearchMode.EXACT) {
@@ -235,7 +233,7 @@ public class MetadataFieldAdminService {
         requireSource(tenantId, sourceId);
         validateFieldKey(fieldKey);
         if (command == null) throw new IllegalArgumentException("source field contract is required.");
-        if (command.displayLabel() == null || command.displayLabel().isBlank()) throw new IllegalArgumentException("displayLabel is required.");
+        requireLabel(command.displayLabel());
         if (command.fieldType() == null) throw new IllegalArgumentException("fieldType is required.");
         if (command.normalization() == null) throw new IllegalArgumentException("normalization is required.");
 
@@ -263,7 +261,7 @@ public class MetadataFieldAdminService {
     }
 
     private void requireSource(UUID tenantId, UUID sourceId) {
-        var tenant = ActiveTenant.require(tenants, tenantId);
+        ActiveTenant.require(tenants, tenantId);
         sources.findById(tenantId, sourceId)
                 .orElseThrow(() -> new NoSuchElementException("Ingestion source not found."));
     }
@@ -274,9 +272,17 @@ public class MetadataFieldAdminService {
         }
     }
 
+    /** A field's display label: not blank, and (task 0132) at most 200 characters, as the screen allows. */
+    static final int LABEL_MAX = 200;
+
+    static void requireLabel(String label) {
+        if (label == null || label.isBlank()) throw new IllegalArgumentException("displayLabel is required.");
+        if (label.trim().length() > LABEL_MAX) throw new IllegalArgumentException("displayLabel must be " + LABEL_MAX + " characters or fewer.");
+    }
+
     private static void validate(UpsertMetadataFieldCommand command) {
         if (command == null) throw new IllegalArgumentException("metadata field configuration is required.");
-        if (command.displayLabel() == null || command.displayLabel().isBlank()) throw new IllegalArgumentException("displayLabel is required.");
+        requireLabel(command.displayLabel());
         if (command.fieldType() == null) throw new IllegalArgumentException("fieldType is required.");
         if (command.normalization() == null) throw new IllegalArgumentException("normalization is required.");
         if (command.searchMode() == null) throw new IllegalArgumentException("searchMode is required.");

@@ -181,9 +181,9 @@ class AuditExportTest {
         // Task 0112 (Q-9): the first-page picture in place.
         assertEquals("Ari Admin saw the first page of a document in Records", s.apply("DOCUMENT_PREVIEWED", "{\"inPlace\":true}"));
         assertEquals("Ari Admin looked at the page previews of a document", s.apply("DOCUMENT_PREVIEWED", "{\"viewingId\":\"x\"}"));
-        // Task 0112: a live match says it was while typing; a search is unchanged.
-        assertEquals("Ari Admin searched records and found 2", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true}"));
-        assertEquals("Ari Admin searched records and found 2 while typing", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true,\"live\":true}"));
+        // Task 0112: a live match says it was while typing. Task 0132: a search across all fields says so, as the screen does.
+        assertEquals("Ari Admin searched all fields and found 2", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true}"));
+        assertEquals("Ari Admin searched all fields and found 2 while typing", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true,\"live\":true}"));
         assertEquals("Ari Admin searched records while typing", s.apply("BUSINESS_SEARCH", "{\"live\":true}"));
         assertEquals("Ari Admin loaded page 3 of a document", s.apply("DOCUMENT_PAGE_VIEWED", "{\"page\":3}"));
         // Task 0124 (Q-23): a failed download says why by its code, as the screen does; an unknown or missing code does not.

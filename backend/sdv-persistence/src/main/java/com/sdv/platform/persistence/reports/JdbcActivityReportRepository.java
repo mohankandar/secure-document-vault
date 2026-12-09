@@ -203,7 +203,7 @@ public class JdbcActivityReportRepository implements ActivityReportRepository {
         }
     }
 
-    private static final tools.jackson.databind.ObjectMapper JSON = new tools.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper JSON = com.sdv.platform.application.json.VeroJson.mapper();
 
     @Override
     public List<UUID> findActiveTenants() {

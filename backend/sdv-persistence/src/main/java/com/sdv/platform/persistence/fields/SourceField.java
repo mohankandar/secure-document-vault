@@ -17,6 +17,14 @@ import java.util.UUID;
  */
 record SourceField(String label, boolean required, boolean identifier, boolean searchable, MetadataNormalization normalization,
                    MetadataSearchMode mode, int order, int title, int version, long since) {
+    /** Task 0132: every field a sending system sends, by key, in one read (PlatformFieldRepository and PlatformRecordValues). */
+    static Map<String, SourceField> all(org.springframework.jdbc.core.JdbcTemplate db, UUID entity, UUID source) {
+        Map<String, SourceField> out = new java.util.TreeMap<>();
+        db.query("select f.field_key, x.value from fld_field_definition f join fld_field_extension x on x.definition_id = f.definition_id and x.name = ? where f.entity_uuid = ? and f.product_code = ?",
+                rs -> { out.put(rs.getString(1), parse(rs.getString(2))); }, name(source), entity, com.sdv.platform.domain.identity.VeroProduct.CODE);
+        return out;
+    }
+
     static String name(UUID source) {
         return "source." + source;
     }

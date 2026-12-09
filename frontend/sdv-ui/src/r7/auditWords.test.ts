@@ -54,3 +54,30 @@ describe('refused permissions', () => {
     expect(refusedWords({ capability: 'NOT_A_CAPABILITY' })).toBe('do something')
   })
 })
+
+// Task 0132: the screen and the CSV export (AuditSentences.java) word the same actions. A level, outcome or request
+// kind in a helper switch is not an action.
+describe('audit actions: screen and CSV export', () => {
+  const NOT_ACTIONS = new Set(['STANDARD', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL', 'SUCCESS', 'DENIED', 'FAILED', 'PRINT', 'DOWNLOAD',
+    'LOWER_LEVEL', 'LOWER_RECORD_LEVEL', 'REDACT_HELD', 'RELEASE_HOLD'])
+  const javaActions = () => {
+    const out = new Set<string>()
+    for (const m of java.matchAll(/case ((?:"[A-Z_]+"(?:,\s*)?)+)\s*->/g)) {
+      for (const c of m[1].matchAll(/"([A-Z_]+)"/g)) if (!NOT_ACTIONS.has(c[1])) out.add(c[1])
+    }
+    return out
+  }
+  it('every action the export words, the screen words too, and the other way round', () => {
+    const screen = new Set(Object.keys(AUDIT_SENTENCES))
+    expect([...javaActions()].filter((a) => !screen.has(a))).toEqual([])
+    expect([...screen].filter((a) => !javaActions().has(a))).toEqual([])
+  })
+  it('the same words for a refused open, an expired request and a search across all fields', () => {
+    expect(AUDIT_SENTENCES.DOCUMENT_ACCESS_REFUSED('Ari', 'a document', { attempt: 'OPEN', code: 'SDV-SEN-009' }, e))
+      .toBe('Ari tried to open a document, but that needs an approval')
+    expect(AUDIT_SENTENCES.ACCESS_REQUEST_EXPIRED('Ari', 'a document', { kind: 'LOWER_LEVEL' }, e)).toBe('A request to lower a document expired')
+    expect(AUDIT_SENTENCES.ACCESS_REQUEST_CREATED('Ari', 'a document', { kind: 'LOWER_RECORD_LEVEL', requestedLevel: 'STANDARD' }, e))
+      .toBe('Ari asked to lower a record to Standard')
+    expect(java).toContain('" searched all fields"')
+  })
+})

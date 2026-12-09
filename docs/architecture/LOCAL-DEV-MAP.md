@@ -165,20 +165,20 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 | File:line | Kind | One sentence |
 |---|---|---|
 | `Stop-SDV-OwnerTest.ps1:15` | fixed | It looked for the jar `sdv-web-0.1.0-SNAPSHOT-local.jar`, while the owner test starts `sdv-web-1.0.0-rc.1-local.jar`, so Vero was never stopped by it. **Fixed in task 0107 item 11:** it matches `sdv-web-.*-local\.jar`, whatever the version. No other script names `0.1.0-SNAPSHOT`. |
-| `Start-SDV-Local.ps1:250` | unused | It sets `SDV_KEY_PROVIDER` and `SDV_VAULT_BASE_URL` (`:251`), which the backend no longer reads; `-WithVault:$false` skips only the preflight and does not switch encryption off. |
-| `Start-SDV-Local.ps1:18` | doc-code gap | The preflight (also `:203`) checks the older `transit` mount with a token file, while the app uses `vero-transit` with an AppRole login file. |
-| `Start-SDV-OwnerTest.ps1:10` | doc-code gap | It falls back (also `:101`) to an older login container named after another product, against the independence rule. |
-| `Start-SDV-OIDC.ps1:17` | doc-code gap | It names the same older login container from another product. |
+| `Start-SDV-Local.ps1:250` | unused | It sets `SDV_KEY_PROVIDER` and `SDV_VAULT_BASE_URL` (`:251`), which the backend no longer reads; `-WithVault:$false` skips only the preflight and does not switch encryption off. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `Start-SDV-Local.ps1:18` | later | The preflight (also `:203`) checks the older `transit` mount with a token file, while the app uses `vero-transit` with an AppRole login file. **Later (task 0132):** BACKLOG item 9. |
+| `Start-SDV-OwnerTest.ps1:10` | later | It falls back (also `:101`) to an older login container named after another product, against the independence rule. **Later (task 0132):** BACKLOG item 9. |
+| `Start-SDV-OIDC.ps1:17` | fixed | It names the same older login container from another product. **Fixed in task 0132.** |
 | `Start-SDV-OIDC.ps1:48` | fixed | It finds processes with `Win32_Process`, which does not exist on macOS, so it cannot run there. Not ported: outside Windows the script stops before anything starts and names `Start-SDV-OwnerTest.ps1`, which already runs Vero with OIDC sign-in on the Mac (task 0104). Checked: `pwsh ./Start-SDV-OIDC.ps1` on macOS ends with that message. |
-| `Build-SDV-All.ps1:74` | doc-code gap | The banner says "migration 035"; the changesets reach `054`. |
+| `Build-SDV-All.ps1:74` | fixed | The banner says "migration 035"; the changesets reach `054`. **Fixed in task 0132.** |
 | `Validate-SDV-UI-R1D.ps1:1` | defect | A stray `\` line before `param()` stops the script from running; nothing calls it. |
 | `Test-SDV-UI-ADMIN-R2.ps1:13` | defect | It reads `src/App.tsx`, `BusinessWorkspace.tsx` and `PdfViewer.tsx` (to `:15`), which no longer exist. |
-| `Test-SDV-Foundation.ps1:70` | unused | It (and the other old unit checks) uses database `sdv` and fixed local headers; local work now uses `sdv_vero` (`application-local.yml:9`). |
-| `Cleanup-SDV-Legacy-Demo-Records.ps1:3` | unused | It targets an older default source name and database `sdv` (`:17`); it is for a seed that no longer exists. |
-| `Seed-SDV-Demo-Records.ps1:13` | doc-code gap | Its default database is `sdv`; it works only because `Seed-SDV-Canvas-Demo.ps1` passes `-Database`. |
-| `scripts/README.md:3` | doc-code gap | It says the scripts are Windows-first and documents `-WithVault` (`:16`); stale since the move to macOS in task 0104. |
-| `scripts/sdv-vault-preflight.py` | unused | Only named in a comment; no script runs it. |
-| `scripts/sdv-rolling-runner.py` | unused | Used only by `Start-SDV-WSL.sh`, which is not used on macOS. |
-| `scripts/packaging/New-SdvSourceArchive.ps1` | unused | Called only by the two old V1 package scripts, which cannot run. |
-| `Complete-SDV-V1-Release-Readiness-Unit25-FIX3.ps1` | unused | A one-off resume script referenced only by an old work report. |
-| `Test-SDV-V1-Release-Readiness-Unit25.ps1` | unused | It runs the old unit checks only. |
+| `Test-SDV-Foundation.ps1:70` | unused | It (and the other old unit checks) uses database `sdv` and fixed local headers; local work now uses `sdv_vero` (`application-local.yml:9`). Listed in `docs/work/0132-unused.md` (task 0132). |
+| `Cleanup-SDV-Legacy-Demo-Records.ps1:3` | unused | It targets an older default source name and database `sdv` (`:17`); it is for a seed that no longer exists. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `Seed-SDV-Demo-Records.ps1:13` | fixed | Its default database is `sdv`; it works only because `Seed-SDV-Canvas-Demo.ps1` passes `-Database`. **Fixed in task 0132.** |
+| `scripts/README.md:3` | fixed | It says the scripts are Windows-first and documents `-WithVault` (`:16`); stale since the move to macOS in task 0104. **Fixed in task 0132.** |
+| `scripts/sdv-vault-preflight.py` | unused | Only named in a comment; no script runs it. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `scripts/sdv-rolling-runner.py` | unused | Used only by `Start-SDV-WSL.sh`, which is not used on macOS. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `scripts/packaging/New-SdvSourceArchive.ps1` | unused | Called only by the two old V1 package scripts, which cannot run. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `Complete-SDV-V1-Release-Readiness-Unit25-FIX3.ps1` | unused | A one-off resume script referenced only by an old work report. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `Test-SDV-V1-Release-Readiness-Unit25.ps1` | unused | It runs the old unit checks only. Listed in `docs/work/0132-unused.md` (task 0132). |

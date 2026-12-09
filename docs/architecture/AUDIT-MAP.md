@@ -37,8 +37,9 @@ Screens:
 | Check that a print ID is this person's own recent print made with an approval | `JdbcPageViewAuditRepository.isApprovedPrint` (needs `safe_details->>'accessRequestId'`) | none | `audit_events` (read) | reads `DOCUMENT_PRINTED` |
 | List audit events, newest first, 50 per page, with filters (action, result, actor, target, correlation ID, period, record number, level) and a "load older" cursor; each document event shows the record number, document ID, effective level, received date and page count, never a file name | `AuditQueryService.search`; `OperationsController.auditEvents` (Operations map); `JdbcOperationalRepository.findRows` (Operations map); levels via `DocumentAccessGuard.effectiveLevels`; screen `AuditLog.tsx` (`opsAudit`) | `GET /api/v1/operations/audit-events` | `audit_events`, `documents`, `submissions` and the primary identifier join (`PrimaryIdentifierSql`) | `AUDIT_VIEWED` (details: `resultCount`, `filtered`) |
 | Export the filtered list (whole period, not only the loaded pages) as a CSV: When, What happened, Person, Record, Result, Action code, Document ID, Level, Received, Pages | `AuditQueryService.export`, `AuditCsv.write`; `OperationsController.exportAuditEvents`; screen `AuditLog.tsx` › `exportCsv` (`opsAuditExport`, sends the activity group as `actions` and hidden routine events as `excludeActions`) | `GET /api/v1/operations/audit-events/export` | `audit_events` (read) | `AUDIT_EXPORTED` (details: `rowCount`, `format`, `filters`), written before the file is handed back |
-| Say each event as a sentence ("Ari opened a document") | server: `AuditSentences.sentence`, `actorName`, `resultWords` (used by the CSVs); screen: `auditWords.ts` › `auditSentence`, `actorName`, `AuditWords` in `AuditLog.tsx`. Task 0124 (Q-23): a failed download's reason by its code is one table on each side (`AuditSentences.DOWNLOAD_FAILURE_WORDS`, `auditWords.ts` `DOWNLOAD_FAILURE_WORDS`); `auditWords.test.ts` reads both and fails when they differ, and `AuditExportTest` asserts each sentence | none | none | none |
+| Say each event as a sentence ("Ari opened a document") | server: `AuditSentences.sentence`, `actorName`, `resultWords` (used by the CSVs); screen: `auditWords.ts` › `auditSentence`, `actorName`, `AuditWords` in `AuditLog.tsx`. Task 0124 (Q-23): a failed download's reason by its code is one table on each side (`AuditSentences.DOWNLOAD_FAILURE_WORDS`, `auditWords.ts` `DOWNLOAD_FAILURE_WORDS`); `auditWords.test.ts` reads both and fails when they differ, and `AuditExportTest` asserts each sentence. Task 0132: both sides word the same actions, and `auditWords.test.ts` (with `AuditSentencesWordsTest`) fails when one has an action the other lacks | none | none | none |
 | Hide routine events (`AUDIT_VIEWED`, `BUSINESS_RECENT_RECORDS_LISTED`) unless "Include view events" is ticked; group actions into everyday activities ("Opening and reading", "Refused", ...) | `AuditLog.tsx` (`ROUTINE`, look-back of up to 4 pages), `auditWords.ts` › `ACTIVITY_GROUPS` | none | none | none |
+| The period's days (Today, Last 7 and 30 days, Dates…) start at midnight in the browser's time zone, and the Dates… row says so; the sealed audit report uses UTC days (task 0132) | `AuditLog.tsx` › `periodRange` |
 | Show the Overview's "Latest activity" (opens, downloads, prints, redactions, refusals, settings, deliveries only) | `auditWords.ts` › `isMeaningfulActivity`; `Operations.tsx` | `GET /api/v1/operations/audit-events` | `audit_events` | `AUDIT_VIEWED` |
 | Generate a sealed audit report for whole UTC days and the list's filters (action, result, record number, level): a CSV with a stamp, its SHA-256 fingerprint, kept in a register; register row and audit event in one transaction | `SealedAuditReportService.generate`, `SealedAuditCsv.write`, `AuditQueryService.sealedEntries` (oldest first); `AuditReportController.generate`; `JdbcAuditReportRepository.insert`; screen `AuditReports.tsx` › `generate` | `POST /api/v1/audit-reports` (201) | `audit_reports` (write), `audit_events` (read and write) | `AUDIT_REPORT_GENERATED` (details: `reportId`, `from`, `to`, `filters`, `rowCount`, `fingerprint`) |
 | List the register: every report, newest first, at most 200, without the CSV | `SealedAuditReportService.list`; `AuditReportController.list`; `JdbcAuditReportRepository.list` | `GET /api/v1/audit-reports` | `audit_reports` | none |
@@ -54,11 +55,11 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 
 | Action code | Class that writes it | Server sentence | Screen sentence |
 |---|---|---|---|
-| `ACCESS_REQUEST_APPROVED` | `AccessRequestService` (APP/approvals) | yes | no |
-| `ACCESS_REQUEST_CREATED` | `AccessRequestService` | yes | no |
-| `ACCESS_REQUEST_DECISION_REFUSED` | `AccessRequestService` | yes | no |
-| `ACCESS_REQUEST_DECLINED` | `AccessRequestService` | yes | no |
-| `ACCESS_REQUEST_EXPIRED` | `SensitiveAccessGrantStore` (APP/approvals) | yes | no |
+| `ACCESS_REQUEST_APPROVED` | `AccessRequestService` (APP/approvals) | yes | yes |
+| `ACCESS_REQUEST_CREATED` | `AccessRequestService` | yes | yes |
+| `ACCESS_REQUEST_DECISION_REFUSED` | `AccessRequestService` | yes | yes |
+| `ACCESS_REQUEST_DECLINED` | `AccessRequestService` | yes | yes |
+| `ACCESS_REQUEST_EXPIRED` | `SensitiveAccessGrantStore` (APP/approvals) | yes | yes |
 | `ACTIVITY_REPORT_EXPORTED` | `ActivityReportService` (APP/reports) | yes | yes |
 | `APPROVAL_LINK_USED` | `LinkAudit` (WEB/notifications) | no | no |
 | `AUDIT_EXPORTED` | `AuditQueryService` (APP/audit) | yes | yes |
@@ -70,8 +71,8 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `BUSINESS_RECENT_RECORDS_LISTED` | `BusinessExperienceService` (APP/business) | yes | yes |
 | `BUSINESS_RECORD_OPENED` | `BusinessExperienceService` | yes | yes |
 | `BUSINESS_SEARCH` (details: `criteriaCount`, `resultCount`, `anywhere`; task 0112 `live` for a live match, sentence "… while typing") | `BusinessExperienceService` | yes | yes |
-| `DIAGNOSTIC_BUNDLE_DOWNLOADED` | `ChecksController` (WEB/operations) | yes | no |
-| `DOCUMENT_ACCESS_REFUSED` | `DocumentAccessGuard` (APP/access) | yes | no |
+| `DIAGNOSTIC_BUNDLE_DOWNLOADED` | `ChecksController` (WEB/operations) | yes | yes |
+| `DOCUMENT_ACCESS_REFUSED` | `DocumentAccessGuard` (APP/access) | yes | yes |
 | `DOCUMENT_AVAILABLE` | `DocumentFinalizationService` (APP/document) | yes | yes |
 | `DOCUMENT_COMMENT_ADDED` | `DocumentActionService` (APP/document) | yes | yes |
 | `DOCUMENT_DOWNLOADED` | `ControlledDownloadService` (APP/download) | yes | yes |
@@ -89,31 +90,31 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `DOCUMENT_REDACTION_FAILED` | `CorrectiveRedactionService` | yes | yes |
 | `DOCUMENT_RETENTION_DELETED` | `DocumentContent` (WEB/erase) | yes | yes |
 | `DOCUMENT_RETENTION_DELETE_FAILED` | `RetentionDeletionService` (APP/retention) | yes | yes |
-| `DOCUMENT_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | no |
-| `DOCUMENT_SENSITIVITY_RAISED` | `SensitivityLevelService` (APP/sensitivity, a Steward); `DocumentIntakeService` (a duplicate raising the level, actor `SOURCE`) | yes | no |
+| `DOCUMENT_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | yes |
+| `DOCUMENT_SENSITIVITY_RAISED` | `SensitivityLevelService` (APP/sensitivity, a Steward); `DocumentIntakeService` (a duplicate raising the level, actor `SOURCE`) | yes | yes |
 | `DOCUMENT_TAG_ADDED` | `DocumentActionService` | yes | yes |
-| `DOCUMENT_TECHNICAL_VIEWED` | `TechnicalDocumentService` (APP/operations; task 0110b) | yes | no |
+| `DOCUMENT_TECHNICAL_VIEWED` | `TechnicalDocumentService` (APP/operations; task 0110b) | yes | yes |
 | `DOCUMENT_TEXT_SEARCHED` | `DocumentViewerService` | yes | yes |
 | `DOCUMENT_UNCORRECTED_COPY_RECEIVED` | `DocumentIntakeService` | yes | yes |
 | `DOCUMENT_VIEW_OPENED` | `DocumentViewerService` | yes | yes |
 | `ENTITY_ACTIVATED` | `EntityActivationController` (WEB/admin); `FirstStart` (WEB/admin); `DemoStep` (WEB/install) | yes | yes |
 | `ENTITY_SWITCHED` | `SessionEntitiesController` (WEB/security) | yes | yes |
-| `FIELD_LIST_EXPORTED` | `CaseFieldService` (APP/metadata) | yes | no |
-| `FIELD_LIST_IMPORTED` | `CaseFieldService` | yes | no |
-| `FIELD_SENSITIVITY_CHANGED` | `CaseFieldService` | yes | no |
+| `FIELD_LIST_EXPORTED` | `CaseFieldService` (APP/metadata) | yes | yes |
+| `FIELD_LIST_IMPORTED` | `CaseFieldService` | yes | yes |
+| `FIELD_SENSITIVITY_CHANGED` | `CaseFieldService` | yes | yes |
 | `FIRST_START_REFUSED` | `FirstStart` (WEB/admin) | no | no |
 | `INGESTION_SOURCE_CREATED` | `IngestionSourceAdminService` (APP/source) | yes | yes |
 | `INGESTION_SOURCE_UPDATED` | `IngestionSourceAdminService` | yes | yes |
 | `INTAKE_FAILED` | `IntakeRefusals` (WEB/ingestion) | no | no |
 | `INTAKE_REFUSED` | `IntakeRefusals` | yes | yes |
 | `INTAKE_REPORT_EXPORTED` | `IntakeReportService` (APP/reports) | yes | yes |
-| `IT_LOOK_ENDED` | `ItLookService` (APP/itlook; task 0110b; SYSTEM when by time) | yes | no |
-| `IT_LOOK_GRANTED` | `ItLookService` | yes | no |
-| `IT_LOOK_OPENED` | `ItLookService` | yes | no |
-| `IT_LOOK_REFUSED` | `ItLookService` (DENIED) | yes | no |
+| `IT_LOOK_ENDED` | `ItLookService` (APP/itlook; task 0110b; SYSTEM when by time) | yes | yes |
+| `IT_LOOK_GRANTED` | `ItLookService` | yes | yes |
+| `IT_LOOK_OPENED` | `ItLookService` | yes | yes |
+| `IT_LOOK_REFUSED` | `ItLookService` (DENIED) | yes | yes |
 | `LEGAL_HOLD_PLACED` | `LegalHoldService` (APP/legalhold) | yes | yes |
 | `LEGAL_HOLD_RELEASED` | `LegalHoldService` | yes | yes |
-| `LEGAL_HOLD_RELEASE_REFUSED` | `LegalHoldService` | yes | no |
+| `LEGAL_HOLD_RELEASE_REFUSED` | `LegalHoldService` | yes | yes |
 | `METADATA_BEHAVIOR_REVISED` | `MetadataFieldAdminService` (APP/metadata) | yes | yes |
 | `METADATA_DISPLAY_ORDER_UPDATED` | `MetadataFieldAdminService` | yes | yes |
 | `METADATA_FIELD_CREATED` | `MetadataFieldAdminService` | yes | yes |
@@ -131,19 +132,19 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `QUARANTINE_RELEASE_EXPIRED` | `QuarantineService` | yes | yes |
 | `QUARANTINE_RELEASE_REQUESTED` | `QuarantineService` | yes | yes |
 | `RECORD_SENSITIVITY_KEPT` | `SubmissionService` (APP/submission) | no | no |
-| `RECORD_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | no |
-| `RECORD_SENSITIVITY_RAISED` | `SensitivityLevelService` (a Steward); `SubmissionService` (a delivery, actor `SOURCE`) | yes | no |
+| `RECORD_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | yes |
+| `RECORD_SENSITIVITY_RAISED` | `SensitivityLevelService` (a Steward); `SubmissionService` (a delivery, actor `SOURCE`) | yes | yes |
 | `RECORD_SENSITIVITY_SET` | `SubmissionService` | no | no |
 | `RECORD_TITLE_FIELDS_UPDATED` | `MetadataFieldAdminService` | yes | yes |
 | `RECORD_VALUES_ERASED` | `EraseHandlersConfiguration` (WEB/erase), through `DocumentContent.event` | yes | yes |
 | `RETENTION_POLICY_UPDATED` | `RetentionPolicyService` (APP/retention) | yes | yes |
 | `ROLE_CAPABILITIES_UPDATED` | `RoleCapabilityAdminController` (WEB/admin) | yes | yes |
-| `ROLE_CAPABILITIES_UPDATE_REFUSED` | `RoleCapabilityAdminController` | yes | no |
-| `ROLE_CONFLICT_DETECTED` | `RoleConflictService` (APP/roles) | yes | no |
-| `ROLE_CONFLICT_ENDED` | `RoleConflictService` | yes | no |
+| `ROLE_CAPABILITIES_UPDATE_REFUSED` | `RoleCapabilityAdminController` | yes | yes |
+| `ROLE_CONFLICT_DETECTED` | `RoleConflictService` (APP/roles) | yes | yes |
+| `ROLE_CONFLICT_ENDED` | `RoleConflictService` | yes | yes |
 | `SEALED_ORIGINAL_DESTROYED` | `EraseHandlersConfiguration` (WEB/erase), through `DocumentContent.event`; constant in `SealedOriginalService` | yes | yes |
-| `SENSITIVE_ACCESS_GRANT_ENDED` | `SensitiveAccessGrantStore` (task 0110b) | yes | no |
-| `SENSITIVE_ACCESS_GRANT_RETURNED` | `SensitiveAccessGrantStore` | no | yes |
+| `SENSITIVE_ACCESS_GRANT_ENDED` | `SensitiveAccessGrantStore` (task 0110b) | yes | yes |
+| `SENSITIVE_ACCESS_GRANT_RETURNED` | `SensitiveAccessGrantStore` | yes | yes |
 | `SENSITIVE_ACCESS_GRANT_USED` | `SensitiveAccessGrantStore` | yes | yes |
 | `SENSITIVITY_REPORT_EXPORTED` | `SensitivityReportService` (APP/reports) | yes | yes |
 | `SOURCE_FIELD_DEFINED` | `MetadataFieldAdminService` | yes | yes |
@@ -155,11 +156,11 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `STORAGE_VOLUME_CREATED` | `StorageVolumeAdminService` | yes | yes |
 | `STORAGE_VOLUME_UPDATED` | `StorageVolumeAdminService` | yes | yes |
 | `SUBMISSION_CREATED` | `SubmissionService` | yes | yes |
-| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time). Details: `sessionId`, `endReason` (`EXPIRED`, `ENDED_BY_IT`, or task 0118 `ENDED_BY_SUPPORT` when Platform Operations ended its own session), `grantedBy`; for an early end also `endedBy` and `endedByRole` (`IT_ADMIN` or `PLATFORM_OPERATIONS_ADMIN`; task 0118). The audit sentence (`AuditSentences`) reads "… ended the support session" for both early ends | yes | no |
-| `SUPPORT_SESSION_GRANTED` | `SupportSessionService` | yes | no |
-| `SUPPORT_SESSION_USED` | `SupportSessionService` (written from `CapabilityPolicyService.recordSupportSessionUse`, at most once a minute per session, person and capability) | yes | no |
+| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time). Details: `sessionId`, `endReason` (`EXPIRED`, `ENDED_BY_IT`, or task 0118 `ENDED_BY_SUPPORT` when Platform Operations ended its own session), `grantedBy`; for an early end also `endedBy` and `endedByRole` (`IT_ADMIN` or `PLATFORM_OPERATIONS_ADMIN`; task 0118). The audit sentence (`AuditSentences`) reads "… ended the support session" for both early ends | yes | yes |
+| `SUPPORT_SESSION_GRANTED` | `SupportSessionService` | yes | yes |
+| `SUPPORT_SESSION_USED` | `SupportSessionService` (written from `CapabilityPolicyService.recordSupportSessionUse`, at most once a minute per session, person and capability) | yes | yes |
 | `TIME_ZONE_CHANGED` | `NotificationsController` | no | no |
-| `USAGE_EXPORTED` | `UsageExports` (WEB/licensing) | yes | no |
+| `USAGE_EXPORTED` | `UsageExports` (WEB/licensing) | yes | yes |
 
 Actor types written: `USER` (a person), `SOURCE` (a sending system), `SYSTEM` (background work; the screens say "Vero"). Results (`AuditOutcome`): `SUCCESS` ("Done"), `DENIED` ("Refused"), `FAILED` ("Failed").
 
@@ -238,17 +239,17 @@ Related code mapped in other areas: `OperationsController` and `JdbcOperationalR
 
 | File:line | Kind | One sentence |
 |---|---|---|
-| `frontend/sdv-ui/src/r7/auditWords.ts:40` | duplicate | The screen's sentences have no entry for 38 action codes the backend writes (for example `DOCUMENT_ACCESS_REFUSED`, `ACCESS_REQUEST_*`, `DOCUMENT_SENSITIVITY_RAISED`, `ROLE_CONFLICT_DETECTED`, `USAGE_EXPORTED`), so the Audit list shows "who · Humanized code" where the CSV export (`AuditSentences`) shows a sentence, although `AuditSentences.java:11-13` says the two must say the same thing. |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditSentences.java:66` | missing doc | No server sentence for 11 written codes (`APPROVAL_LINK_USED`, `FIRST_START_REFUSED`, `INTAKE_FAILED`, `NOTIFICATION_CHANNELS_CONNECTED`, `NOTIFICATION_RECIPIENT_ADDED`, `NOTIFICATION_RECIPIENT_REMOVED`, `NOTIFICATION_SETTING_CHANGED`, `RECORD_SENSITIVITY_KEPT`, `RECORD_SENSITIVITY_SET`, `SENSITIVE_ACCESS_GRANT_RETURNED`, `TIME_ZONE_CHANGED`); exports and sealed reports fall back to the humanized code. |
-| `frontend/sdv-ui/src/r7/auditWords.ts:45` | duplicate | The screen says why a download failed and (line 84) "searched all fields", while `AuditSentences.java:77` and `:90` do not, so screen and export sentences differ for `DOCUMENT_DOWNLOAD_FAILED` and `BUSINESS_SEARCH`. |
-| `frontend/sdv-ui/src/r7/auditWords.ts:23` | duplicate | The screen's capability words lack `GENERATE_AUDIT_REPORT` and `VIEW_RESTRICTIONS`, which the server copy has (`AuditSentences.java:35-36`), so a refused sealed-report attempt reads "tried to do something" on screen. |
+| `frontend/sdv-ui/src/r7/auditWords.ts:40` | fixed | The screen's sentences have no entry for 38 action codes the backend writes (for example `DOCUMENT_ACCESS_REFUSED`, `ACCESS_REQUEST_*`, `DOCUMENT_SENSITIVITY_RAISED`, `ROLE_CONFLICT_DETECTED`, `USAGE_EXPORTED`), so the Audit list shows "who · Humanized code" where the CSV export (`AuditSentences`) shows a sentence, although `AuditSentences.java:11-13` says the two must say the same thing. **Fixed in task 0132.** |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditSentences.java:66` | later | No server sentence for 11 written codes (`APPROVAL_LINK_USED`, `FIRST_START_REFUSED`, `INTAKE_FAILED`, `NOTIFICATION_CHANNELS_CONNECTED`, `NOTIFICATION_RECIPIENT_ADDED`, `NOTIFICATION_RECIPIENT_REMOVED`, `NOTIFICATION_SETTING_CHANGED`, `RECORD_SENSITIVITY_KEPT`, `RECORD_SENSITIVITY_SET`, `SENSITIVE_ACCESS_GRANT_RETURNED`, `TIME_ZONE_CHANGED`); exports and sealed reports fall back to the humanized code. **Partly fixed in task 0132:** `SENSITIVE_ACCESS_GRANT_RETURNED` is worded on both sides; the 10 actions with no words on either side are BACKLOG item 9. |
+| `frontend/sdv-ui/src/r7/auditWords.ts:45` | fixed | The screen says why a download failed and (line 84) "searched all fields", while `AuditSentences.java:77` and `:90` do not, so screen and export sentences differ for `DOCUMENT_DOWNLOAD_FAILED` and `BUSINESS_SEARCH`. **Fixed in task 0132.** |
+| `frontend/sdv-ui/src/r7/auditWords.ts:23` | fixed | The screen's capability words lack `GENERATE_AUDIT_REPORT` and `VIEW_RESTRICTIONS`, which the server copy has (`AuditSentences.java:35-36`), so a refused sealed-report attempt reads "tried to do something" on screen. **Gone by task 0132:** already true in today's code. |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditSentences.java:22` | fixed | The capability words use `DOWNLOAD_PDF`, but the capability is `DOWNLOAD_CURRENT_PDF` (`Capability.java`), so a refused download reads "tried to do something without permission" in the export; the screen copy has the same key (`auditWords.ts:24`). **Fixed in task 0131:** the key is `DOWNLOAD_CURRENT_PDF` in both lists; `CapabilityWordsTest` checks every key in both is a real capability (`AuditExportTest`'s data corrected to the real name). |
 | `frontend/sdv-ui/src/r7/auditReportWords.ts:48` | fixed | The screen writes the level filter in words ("Level: Confidential") and says it matches the report's stamp, but the stamp in the CSV and PDF writes the code ("Level: CONFIDENTIAL", `SealedAuditCsv.java:58`). **Fixed in task 0131:** the stamp writes the level in words too (`SealedAuditCsv.levelName`, so the CSV and the PDF; `SealedAuditStampWordsTest`). |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:146` | doc-code gap | A failed register or audit write answers `SDV-SYS-017` (`InternalCheckFailed.auditNotWritten`), while `docs/api/error-codes.md:558` documents `SDV-AUD-016` for it; `SdvErrorCode.AUD_016` is never used in main code. |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:300` | unused | `text(byte[])` has no caller in main or test code. |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditQueryService.java:244` | missing doc | The Javadoc for `levelFilter` (SDV-SEN-019) sits above `sealedEntries`, directly before that method's own Javadoc, so it documents nothing. |
-| `backend/sdv-audit/src/main/java/com/sdv/platform/audit/AuditModule.java:7` | unused | The `sdv-audit` module holds only this empty placeholder class (no callers); the audit code lives in `sdv-application`, `sdv-persistence` and `sdv-web`. |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:61` | missing doc | The register lists only the newest 200 reports and has no paging (`AuditReportController.java:51`), so older reports can't be found on screen; no guide says so. |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:146` | fixed | A failed register or audit write answers `SDV-SYS-017` (`InternalCheckFailed.auditNotWritten`), while `docs/api/error-codes.md:558` documents `SDV-AUD-016` for it; `SdvErrorCode.AUD_016` is never used in main code. **Fixed in task 0132.** |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:300` | unused | `text(byte[])` has no caller in main or test code. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditQueryService.java:244` | fixed | The Javadoc for `levelFilter` (SDV-SEN-019) sits above `sealedEntries`, directly before that method's own Javadoc, so it documents nothing. **Fixed in task 0132.** |
+| `backend/sdv-audit/src/main/java/com/sdv/platform/audit/AuditModule.java:7` | unused | The `sdv-audit` module holds only this empty placeholder class (no callers); the audit code lives in `sdv-application`, `sdv-persistence` and `sdv-web`. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:61` | fixed | The register lists only the newest 200 reports and has no paging (`AuditReportController.java:51`), so older reports can't be found on screen; no guide says so. **Fixed in task 0132.** |
 | `frontend/sdv-ui/src/r7/AuditReports.tsx:38` | fixed | The register is requested before the `can('GENERATE_AUDIT_REPORT')` check at line 44, so a person without the capability who reaches the tab sends a refused request that is audited as `AUTHORIZATION_DENIED`. **Fixed in task 0131:** the register is asked for only when the person may generate reports (`loadIfAllowed`, `auditReportsLoad.test.ts`). |
-| `docs/guides/business-admin-guide.md:174` | doc-code gap | The guide sends Business Admins to "the audit" (and `Reports.tsx:376` says "Who and when is in the audit trail"), but the audit list needs `VIEW_TECHNICAL_FAILURES`, which a Business Admin doesn't have (`OperationsController.java:120`, `RoleCapabilities.java:29`). |
-| `frontend/sdv-ui/src/r7/AuditLog.tsx:16` | missing doc | The list's periods (Today, Last 7/30 days, custom days) are worked out in the browser's own time zone, while the sealed report uses UTC days and the reports use the entity's zone; nothing on screen says which. |
+| `docs/guides/business-admin-guide.md:174` | fixed | The guide sends Business Admins to "the audit" (and `Reports.tsx:376` says "Who and when is in the audit trail"), but the audit list needs `VIEW_TECHNICAL_FAILURES`, which a Business Admin doesn't have (`OperationsController.java:120`, `RoleCapabilities.java:29`). **Fixed in task 0132.** |
+| `frontend/sdv-ui/src/r7/AuditLog.tsx:16` | fixed | The list's periods (Today, Last 7/30 days, custom days) are worked out in the browser's own time zone, while the sealed report uses UTC days and the reports use the entity's zone; nothing on screen says which. **Fixed in task 0132.** |

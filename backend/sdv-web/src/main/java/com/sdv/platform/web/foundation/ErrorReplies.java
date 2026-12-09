@@ -76,8 +76,9 @@ public final class ErrorReplies {
     public static final String SYS_019_MESSAGE = "This request is larger than Vero takes. Send less at once.";
     static final String STO_001_MESSAGE =
             "Vero has no storage space for new documents right now. Nothing was stored; send it again later.";
-    /** Task 0040 part 2 (owner answer 2): the upload's volume names a storage provider this install doesn't have. */
+    /** The key service can't be used now (SDV-KEY-002). */
     static final String KEY_002_MESSAGE = "The key service can't be used now, so this can't be done and nothing was stored. Try again in a few minutes.";
+    /** Task 0040 part 2 (owner answer 2): the upload's volume names a storage provider this install doesn't have. */
     static final String STO_004_MESSAGE = "Storage for this tenant isn't available, so nothing was stored. The "
             + "installer must fix it.";
     /** Task 0040 part 2: too busy (database pool full); the answer carries Retry-After. */

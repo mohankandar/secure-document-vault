@@ -10,6 +10,7 @@ public record TenantGuardrails(
         int storageStopWritePercent,
         Integer defaultRetentionDays) {
 
+    /** The column defaults of 001-foundation-core.sql (lines 9 to 15), for tests; change both together. */
     public static TenantGuardrails defaults() {
         return new TenantGuardrails(
                 250L * 1024L * 1024L,

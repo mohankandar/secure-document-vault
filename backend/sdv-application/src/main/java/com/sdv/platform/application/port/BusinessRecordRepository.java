@@ -10,6 +10,15 @@ import java.util.UUID;
 
 public interface BusinessRecordRepository {
     /**
+     * Rank of an anywhere match (task 0022), lower is better: exact on an identifier, exact elsewhere, starts with,
+     * contains. The search SQL and the service's in-memory ranking both use these (task 0132: one copy).
+     */
+    int RANK_EXACT_IDENTIFIER = 0;
+    int RANK_EXACT = 1;
+    int RANK_STARTS_WITH = 2;
+    int RANK_CONTAINS = 3;
+
+    /**
      * incompleteOnly: only submissions that are not COMPLETE (records with missing documents).
      * anywhere (task 0022): when not null, a submission must also match at least one of its fields, and the best
      * match comes first (exact identifier, exact other field, starts with, contains; then newest first).

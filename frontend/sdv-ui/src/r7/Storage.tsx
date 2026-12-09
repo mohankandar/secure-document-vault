@@ -23,7 +23,7 @@ const byPriority = (a: LiveStorageVolume, b: LiveStorageVolume) => a.volume.prio
 export function onPurposeWord(state: string): string | null {
   if (state === 'OFFLINE') return 'Offline (set by IT)'
   if (state === 'READ_ONLY') return 'Read only (set by IT)'
-  if (state === 'DRAINING') return 'Being emptied (set by IT)'
+  if (state === 'DRAINING') return 'Draining (set by IT)'
   return null
 }
 
@@ -33,7 +33,7 @@ export function storageRoles(items: LiveStorageVolume[]) {
   const role = (v: LiveStorageVolume): string => {
     if (v.volume.state === 'READ_ONLY') return 'Read only, keeps its documents but takes no new ones'
     if (v.volume.state === 'OFFLINE') return 'Offline'
-    if (v.volume.state === 'DRAINING') return 'Being emptied, takes no new documents'
+    if (v.volume.state === 'DRAINING') return 'Draining, takes no new documents; its documents stay here'
     if (v === inUse) return 'In use, new documents go here'
     if (usable(v)) return `Standby, used when ${inUse?.volume.displayName ?? 'the volume in use'} fills up`
     return 'Full or unreachable, takes no new documents'

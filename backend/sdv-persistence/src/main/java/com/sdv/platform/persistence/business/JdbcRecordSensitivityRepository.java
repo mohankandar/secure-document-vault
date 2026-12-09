@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Task 0024, part 2: record_sensitivity_levels. Rows are found by the record key's SHA-256 (the unique key). */
+/** Task 0024, part 2: record_sensitivity_levels. Rows are found by (tenant_id, source_id, record_id), the unique key since changeset 048. */
 @Repository
 public class JdbcRecordSensitivityRepository implements RecordSensitivityRepository {
     private final NamedParameterJdbcTemplate jdbc;

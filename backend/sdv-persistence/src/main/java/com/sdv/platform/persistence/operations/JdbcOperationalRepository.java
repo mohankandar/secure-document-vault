@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** Operations reads (OperationalRepository: problems and summary counts) and the audit search and export SQL (AuditQueryPort). */
 @Repository
 public class JdbcOperationalRepository implements AuditQueryPort, OperationalRepository {
     private final NamedParameterJdbcTemplate jdbc;
@@ -226,10 +227,11 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                 rs.getTimestamp("ingested_at").toInstant(), rs.getObject("page_count", Integer.class), level(rs)));
     }
 
-    @Override
-    public long countAttentionSubmissions(UUID tenantId, Instant now) {
-        Long value = jdbc.queryForObject("""
-                select count(*)
+    /**
+     * Task 0132: the submissions that need attention, shared by the count and the list: given up on (INCOMPLETE), or
+     * open past their attention hours (the shorter of the tenant's and the sending system's) with documents missing.
+     */
+    private static final String ATTENTION_FROM_WHERE = """
                   from submissions s
                   join ingestion_sources src on src.tenant_id=s.tenant_id and src.source_id=s.source_id
                   join tenants t on t.tenant_id=s.tenant_id
@@ -249,7 +251,11 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                              where x.tenant_id=s.tenant_id and x.submission_id=s.submission_id) < s.expected_document_count
                      )
                    )
-                """, attentionParams(tenantId, now), Long.class);
+                """;
+
+    @Override
+    public long countAttentionSubmissions(UUID tenantId, Instant now) {
+        Long value = jdbc.queryForObject("select count(*)\n" + ATTENTION_FROM_WHERE, attentionParams(tenantId, now), Long.class);
         return value == null ? 0L : value;
     }
 
@@ -264,25 +270,7 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                          where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id)
                        + (select count(*) from document_duplicate_receipts x
                          where x.tenant_id=s.tenant_id and x.submission_id=s.submission_id) as received_count
-                  from submissions s
-                  join ingestion_sources src on src.tenant_id=s.tenant_id and src.source_id=s.source_id
-                  join tenants t on t.tenant_id=s.tenant_id
-                 where s.tenant_id=:tenantId
-                   and (
-                     s.status='INCOMPLETE'
-                     or (
-                       s.status in ('OPEN','RECEIVING')
-                       and s.last_activity_at
-                             + (least(t.incomplete_attention_hours,
-                                      coalesce(src.incomplete_attention_hours, t.incomplete_attention_hours))
-                                * interval '1 hour')
-                           <= cast(:now as timestamptz)
-                       and (select count(*) from documents d
-                             where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id)
-                         + (select count(*) from document_duplicate_receipts x
-                             where x.tenant_id=s.tenant_id and x.submission_id=s.submission_id) < s.expected_document_count
-                     )
-                   )
+                """ + ATTENTION_FROM_WHERE + """
                  order by s.last_activity_at, s.submission_id
                  limit :limit
                 """, attentionParams(tenantId, now).addValue("limit", limit),

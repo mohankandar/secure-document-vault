@@ -38,6 +38,27 @@ export function refusedWords(d: Record<string, unknown>): string {
   return anyOf.map((c) => CAPABILITY_WORDS[String(c)] ?? 'do something').join(' or ')
 }
 
+/** Task 0132: as AuditSentences.java (ATTEMPT_WORDS, levelWords, requestWords), so the screen and the export say the same. */
+const ATTEMPT_WORDS: Record<string, string> = {
+  OPEN: 'open', PAGE: 'load a page of', PREVIEWS: 'see the pages of', TEXT_SEARCH: 'search in', TAGS: 'see the tags of', ADD_TAG: 'tag',
+  COMMENTS: 'see the comments on', ADD_COMMENT: 'comment on', ACTIVITY: 'see the activity of', PRINT: 'print', DOWNLOAD: 'download',
+  REDACT: 'redact', CHANGE_LEVEL: 'change the level of', REQUEST_ACCESS: 'ask to print or download', LEVEL_HISTORY: 'see the level history of',
+}
+const auditLevelWords = (level: unknown) =>
+  level === 'STANDARD' ? 'Standard' : level === 'CONFIDENTIAL' ? 'Confidential' : level === 'HIGHLY_CONFIDENTIAL' ? 'Highly Confidential' : 'another level'
+function requestWords(kind: unknown, requestedLevel: unknown, document: string): string {
+  const to = requestedLevel == null ? '' : ` to ${auditLevelWords(requestedLevel)}`
+  switch (kind) {
+    case 'PRINT': return `to print ${document}`
+    case 'DOWNLOAD': return `to download ${document}`
+    case 'LOWER_LEVEL': return `to lower ${document}${to}`
+    case 'REDACT_HELD': return `to redact ${document} on legal hold`
+    case 'RELEASE_HOLD': return `to release the legal hold on ${document}`
+    case 'LOWER_RECORD_LEVEL': return `to lower a record${to}`
+    default: return 'for approval'
+  }
+}
+
 type Sentence = (who: string, file: string, d: Record<string, unknown>, e: OpsAuditEvent) => string
 /** Task 0043: why a download failed, by its code (docs/api/error-codes.md). Task 0124 (Q-23): AuditSentences.java
  *  (the CSV export) has the same table; auditWords.test.ts fails when the two differ. */
@@ -131,6 +152,36 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   STORAGE_FOLDER_CHECKED: (w, _f, d) => (d.writable === false ? `${w} checked a folder for a new volume; ${PRODUCT_NAME} couldn't write there` : `${w} checked a folder for a new volume`),
   ENTITY_ACTIVATED: (w) => `${w} activated this entity`,
   ENTITY_SWITCHED: (w) => `${w} switched to this entity`,
+  // Task 0132: every action the export (AuditSentences.java) words, word for word; auditWords.test.ts checks both lists.
+  FIELD_SENSITIVITY_CHANGED: (w, _f, d) => (d.sensitive === true ? `${w} made a search field sensitive` : `${w} made a search field not sensitive`),
+  FIELD_LIST_EXPORTED: (w) => `${w} exported the field list`,
+  FIELD_LIST_IMPORTED: (w, _f, d) => `${w} imported a field list${n(d.created) != null ? ` (${n(d.created)} new)` : ''}`,
+  USAGE_EXPORTED: (w, _f, d) => `${w} exported the usage file${d.startedAgain === true ? ' and started a new series' : ''}`,
+  DIAGNOSTIC_BUNDLE_DOWNLOADED: (w) => `${w} downloaded the diagnostic bundle for support`,
+  ROLE_CAPABILITIES_UPDATE_REFUSED: (w) => `${w} tried to change what a role may do; ${PRODUCT_NAME} refused it`,
+  ROLE_CONFLICT_DETECTED: (w) => `${w} signed in with roles that can't be held together; ${PRODUCT_NAME} gave neither`,
+  ROLE_CONFLICT_ENDED: (w) => `${w} signed in with roles that no longer conflict`,
+  DOCUMENT_ACCESS_REFUSED: (w, f, d) => `${w} tried to ${ATTEMPT_WORDS[String(d.attempt)] ?? 'use'} ${f}${d.code === 'SDV-SEN-009' ? ', but that needs an approval'
+    : d.code === 'SDV-QUA-001' ? ', but it is temporarily unavailable (quarantined)' : ', but its level is restricted'}`,
+  LEGAL_HOLD_RELEASE_REFUSED: (w) => `${w} tried to release a legal hold that was already released`,
+  DOCUMENT_SENSITIVITY_RAISED: (w, f, d) => `${w} raised ${f} to ${auditLevelWords(d.to)}`,
+  DOCUMENT_SENSITIVITY_LOWERED: (w, f, d) => `${w} approved lowering ${f} to ${auditLevelWords(d.to)}`,
+  RECORD_SENSITIVITY_RAISED: (w, _f, d) => `${w} raised a record to ${auditLevelWords(d.to)}`,
+  RECORD_SENSITIVITY_LOWERED: (w, _f, d) => `${w} approved lowering a record to ${auditLevelWords(d.to)}`,
+  ACCESS_REQUEST_CREATED: (w, f, d) => `${w} asked ${requestWords(d.kind, d.requestedLevel, f)}`,
+  ACCESS_REQUEST_APPROVED: (w, f, d) => `${w} approved a request ${requestWords(d.kind, d.requestedLevel, f)}`,
+  ACCESS_REQUEST_DECLINED: (w, f, d) => `${w} declined a request ${requestWords(d.kind, d.requestedLevel, f)}`,
+  ACCESS_REQUEST_DECISION_REFUSED: (w) => `${w} tried to decide a request; ${PRODUCT_NAME} refused it`,
+  ACCESS_REQUEST_EXPIRED: (_w, f, d) => `A request ${requestWords(d.kind, null, f)} expired`,
+  SENSITIVE_ACCESS_GRANT_ENDED: (w, f, d) => `${w} ended an approval to ${d.kind === 'DOWNLOAD' ? 'download' : 'print'} ${f} before it was used`,
+  IT_LOOK_GRANTED: (w, f, d) => `${w} let an IT Admin look at ${f}${n(d.minutes) != null ? ` for ${n(d.minutes)} minutes` : ''}`,
+  IT_LOOK_OPENED: (w, f) => `${w} opened ${f} through "Let IT look" (read-only)`,
+  IT_LOOK_ENDED: (w, f, d) => (d.endReason === 'EXPIRED' ? `An IT Admin's look at ${f} ended by itself` : `${w} ended an IT Admin's look at ${f}`),
+  IT_LOOK_REFUSED: (w, f) => `${w} tried to use "Let IT look" on ${f}; ${PRODUCT_NAME} refused it`,
+  SUPPORT_SESSION_GRANTED: (w, _f, d) => `${w} opened a support session${n(d.minutes) != null ? ` for ${n(d.minutes)} minutes` : ''}`,
+  SUPPORT_SESSION_ENDED: (w, _f, d) => (d.endReason === 'EXPIRED' ? 'A support session ended by itself' : `${w} ended the support session`),
+  SUPPORT_SESSION_USED: (w) => `${w} used the support session`,
+  DOCUMENT_TECHNICAL_VIEWED: (w, f) => `${w} looked at the technical details of ${f}`,
 }
 
 export function auditSentence(e: OpsAuditEvent): string {
@@ -148,7 +199,7 @@ export const ACTIVITY_GROUPS: { id: string; label: string; actions?: string[]; o
   { id: 'reading', label: 'Opening and reading', actions: ['DOCUMENT_VIEW_OPENED', 'DOCUMENT_PAGE_VIEWED', 'DOCUMENT_PREVIEWED', 'DOCUMENT_TEXT_SEARCHED', 'BUSINESS_RECORD_OPENED', 'BUSINESS_SEARCH', 'BUSINESS_RECENT_RECORDS_LISTED', 'AUDIT_VIEWED'] },
   { id: 'downloads', label: 'Downloads, prints and exports', actions: ['DOCUMENT_DOWNLOADED', 'DOCUMENT_DOWNLOAD_FAILED', 'DOCUMENT_PRINTED', 'SENSITIVE_ACCESS_GRANT_USED', 'SENSITIVE_ACCESS_GRANT_RETURNED','AUDIT_EXPORTED', 'INTAKE_REPORT_EXPORTED', 'SENSITIVITY_REPORT_EXPORTED', 'STORAGE_REPORT_EXPORTED', 'ACTIVITY_REPORT_EXPORTED'] },
   { id: 'changes', label: 'Changes to documents', actions: ['DOCUMENT_TAG_ADDED', 'DOCUMENT_COMMENT_ADDED', 'DOCUMENT_PERMANENTLY_REDACTED', 'SEALED_ORIGINAL_DESTROYED', 'DOCUMENT_REDACTION_FAILED', 'DOCUMENT_RETENTION_DELETED', 'DOCUMENT_RETENTION_DELETE_FAILED', 'DOCUMENT_ERASED_AFTER_RESTORE', 'RECORD_VALUES_ERASED', 'LEGAL_HOLD_PLACED', 'LEGAL_HOLD_RELEASED', 'DOCUMENT_QUARANTINED', 'DOCUMENT_QUARANTINE_RELEASED'] },
-  { id: 'settings', label: 'Settings changes', actions: ['ROLE_CAPABILITIES_UPDATED', 'RETENTION_POLICY_UPDATED', 'METADATA_BEHAVIOR_REVISED', 'METADATA_DISPLAY_ORDER_UPDATED', 'RECORD_TITLE_FIELDS_UPDATED', 'METADATA_FIELD_CREATED', 'METADATA_FIELD_REVISED', 'SOURCE_FIELD_DEFINED', 'SOURCE_FIELD_REVISED', 'INGESTION_SOURCE_CREATED', 'INGESTION_SOURCE_UPDATED', 'STORAGE_VOLUME_CREATED', 'STORAGE_VOLUME_UPDATED', 'STORAGE_FOLDER_CHECKED', 'ENTITY_ACTIVATED'] },
+  { id: 'settings', label: 'Settings changes', actions: ['ROLE_CAPABILITIES_UPDATED', 'RETENTION_POLICY_UPDATED', 'METADATA_BEHAVIOR_REVISED', 'METADATA_DISPLAY_ORDER_UPDATED', 'RECORD_TITLE_FIELDS_UPDATED', 'METADATA_FIELD_CREATED', 'METADATA_FIELD_REVISED', 'SOURCE_FIELD_DEFINED', 'SOURCE_FIELD_REVISED', 'FIELD_SENSITIVITY_CHANGED', 'FIELD_LIST_IMPORTED', 'INGESTION_SOURCE_CREATED', 'INGESTION_SOURCE_UPDATED', 'STORAGE_VOLUME_CREATED', 'STORAGE_VOLUME_UPDATED', 'STORAGE_FOLDER_CHECKED', 'ENTITY_ACTIVATED'] },
   { id: 'deliveries', label: 'Deliveries', actions: ['SUBMISSION_CREATED', 'DOCUMENT_RECEIVED', 'DOCUMENT_DUPLICATE_RECEIVED', 'DOCUMENT_UNCORRECTED_COPY_RECEIVED', 'INTAKE_REFUSED', 'STEWARD_NOTICE_READ', 'DOCUMENT_AVAILABLE', 'DOCUMENT_PROCESSING_FAILED'] },
   { id: 'refused', label: 'Refused', outcome: 'DENIED' },
 ]

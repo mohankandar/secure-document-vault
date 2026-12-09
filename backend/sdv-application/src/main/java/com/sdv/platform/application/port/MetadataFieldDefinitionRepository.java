@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Source fields and their order. The name is historical (metadata_field_definitions, dropped in changeset 048);
+ * PlatformFieldRepository implements it on platform-core's fld_ tables.
+ */
 public interface MetadataFieldDefinitionRepository {
     List<MetadataFieldDefinition> findCurrent(UUID tenantId, UUID sourceId);
     List<MetadataFieldDefinition> findHistory(UUID tenantId, UUID sourceId, String fieldKey);

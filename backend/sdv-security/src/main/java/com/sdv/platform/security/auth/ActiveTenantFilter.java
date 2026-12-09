@@ -18,7 +18,7 @@ import java.util.UUID;
  * Task 0039 (owner answer to report 0038, 3): after the sign-in is checked, every request of a signed-in person or
  * sending system checks that its tenant exists and is active ({@link ActiveTenantCache}, kept up to 60 s). A suspended
  * or unknown tenant gets 403 SDV-AUT-009 everywhere, with the same sentence for both and a WARN line saying which.
- * Requests without a sign-in (health, system information) are not checked here.
+ * Requests without a sign-in (health, the sign-in itself) are not checked here.
  * <p>
  * It also leaves the verified principal on the request ({@link #PRINCIPAL_ATTRIBUTE}), so Vero's error page can still
  * tell which sending system an intake request came from after the security context is gone.
