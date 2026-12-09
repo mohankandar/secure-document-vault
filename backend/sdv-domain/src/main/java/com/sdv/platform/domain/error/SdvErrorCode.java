@@ -396,8 +396,10 @@ public enum SdvErrorCode {
      * (503, no Retry-After; the installer must fix it). It used to be 409 CONFLICT.
      */
     STO_004("SDV-STO-004", true),
-    /** Task 0037: the storage placement preview's size is negative (400). Other volume settings follow in their task. */
+    /** Task 0037: the storage placement preview's size is negative (400). Task 0131 (#13): every volume setting that is missing or out of range (400). */
     STO_005("SDV-STO-005"),
+    /** Task 0131 (#13): the volume ID names no volume of this entity (404). */
+    STO_006("SDV-STO-006"),
     /** Task 0062: the folder may not be used for documents (400), whatever the reason. */
     STO_008("SDV-STO-008", false, true),
     /** Task 0074: a storage volume is nearly full, full or can't be used (a check, never an answer). */

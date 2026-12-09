@@ -90,6 +90,27 @@ class StorageFolderCheckTest {
     }
 
     @Test
+    void storageRefusalsCarryTheirCodes() {
+        // Task 0131 (#13, #61): settings out of range are SDV-STO-005 and an unknown volume SDV-STO-006 (were plain 400 / 404).
+        signIn(SdvRole.IT_ADMIN);
+        Path inside = temp.resolve("v");
+        var bad = assertThrows(com.sdv.platform.domain.error.CodedRefusal.BadRequest.class, () -> controller.create(
+                new StorageAdminController.CreateStorageVolumeRequest("v", inside.toString(), com.sdv.platform.domain.storage.StorageVolumeState.ACTIVE, -1, 80, 95)));
+        assertEquals("SDV-STO-005", bad.errorCode().code());
+        assertEquals("priority cannot be negative.", bad.getMessage());
+        var levels = assertThrows(com.sdv.platform.domain.error.CodedRefusal.BadRequest.class, () -> controller.create(
+                new StorageAdminController.CreateStorageVolumeRequest("v", inside.toString(), com.sdv.platform.domain.storage.StorageVolumeState.ACTIVE, 1, 90, 80)));
+        assertEquals("SDV-STO-005", levels.errorCode().code());
+        var noBody = assertThrows(com.sdv.platform.domain.error.CodedRefusal.BadRequest.class, () -> controller.checkFolder(null));
+        assertEquals("SDV-STO-005", noBody.errorCode().code());
+        when(volumes.findById(any(), any())).thenReturn(Optional.empty());
+        var missing = assertThrows(com.sdv.platform.domain.error.CodedRefusal.NotFound.class,
+                () -> new StorageVolumeAdminService(tenants, volumes, probe, mock(StoragePlacementService.class), audit).get(TENANT, UUID.randomUUID()));
+        assertEquals("SDV-STO-006", missing.errorCode().code());
+        verify(volumes, never()).insert(any());
+    }
+
+    @Test
     void aLinkInsideAnAllowedFolderIsRefused() throws Exception {
         signIn(SdvRole.IT_ADMIN);
         Path inside = Files.createDirectory(temp.resolve("inside"));

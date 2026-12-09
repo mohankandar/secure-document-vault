@@ -1,5 +1,7 @@
 package com.sdv.platform.web.fields;
 
+import com.sdv.platform.domain.error.SdvErrorCode;
+import com.sdv.platform.domain.error.CodedRefusal;
 import com.sdv.platform.application.metadata.CaseFieldService;
 import com.sdv.platform.application.port.CaseFieldsPort;
 import com.sdv.platform.security.Capability;
@@ -45,7 +47,7 @@ public class CaseFieldController {
     @PutMapping("/{fieldKey}/sensitive")
     public CaseFieldsPort.FieldState sensitive(@PathVariable String fieldKey, @RequestBody Sensitive request) {
         SdvPrincipal p = require();
-        if (request == null || request.sensitive() == null) throw new IllegalArgumentException("sensitive is required.");
+        if (request == null || request.sensitive() == null) throw new CodedRefusal.BadRequest(SdvErrorCode.FLD_001, "Say whether the field is sensitive."); // task 0131 (#61)
         return fields.setSensitive(p.tenantId(), fieldKey, request.sensitive(), p.subject(), MDC.get("correlationId"));
     }
 

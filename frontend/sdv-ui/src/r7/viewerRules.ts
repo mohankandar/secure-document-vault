@@ -154,3 +154,8 @@ export function filterDocs<D extends Pick<Doc, 'filename' | 'pages' | 'ingestedA
 
 /** A key the viewer reacts to only when no field has the typing focus (Reading view's F). */
 export const typingIn = (el: Element | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el as HTMLElement).isContentEditable === true)
+
+/** Task 0131 (#12): the server lists comments newest first, so a comment just added goes at the top, where a reload shows it. */
+export function withNewComment<T>(comments: T[], added: T): T[] {
+  return [added, ...comments]
+}
