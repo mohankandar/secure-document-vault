@@ -42,6 +42,9 @@ How to install: `docs/operations/SDV_V1_GA_CLEAN_INSTALL_RUNBOOK.md` and `docs/i
 - Changing the sign-in and going back to the previous one with the setup command.
 - Security fixes from the second independent review.
 - Install tested from the package on Linux, as a service, from start to finish.
+- **A sealed audit trail.** Each entity's audit is sealed in a chain as it is written, checked every few minutes and fully
+  each night, and the chain's head is kept in an anchor folder outside the database (`SDV_AUDIT_ANCHOR_FOLDER`, needed on a
+  new install). IT sees the result and acknowledges findings on IT status.
 
 ## Known limits
 
@@ -52,9 +55,15 @@ How to install: `docs/operations/SDV_V1_GA_CLEAN_INSTALL_RUNBOOK.md` and `docs/i
   "Not confirmed" and gets no messages or approval links.
 - **E-mail goes to the mail server directly**, not through the outbound settings (proxy, allowed addresses) that Teams and
   Slack use. That comes with platform-core 1.4.0.
-- **The sealed audit report proves less than its name suggests** (finding VSEC-14). It shows the report matches the database,
-  but someone with the database's owner account could change the audit trail. Keep the database's owner account to a few
-  named people, and take its backups off the server. A signed, chained audit trail is planned.
+- **The audit trail is guarded against the database, not against the server.** Each entity's audit rows are sealed in a
+  chain with a key from the key service, and the chain's head is copied to the anchor folder (finding VSEC-14, fixed in
+  task 0133). A change, a gap or a restored backup is found by the check and shown to IT. Someone who has the database's
+  owner account and also the server's key-service login and the anchor folder could still rewrite the audit unseen: keep
+  the three in different hands where you can, and keep the anchor folder off the database's disk.
+- **Sealing costs a little time.** Measured in CI: one audit event costs 0.2 to 0.5 ms more (median), a hundred in one
+  action 2.7 to 7 ms more, and one entity takes 1,117 to 2,332 sealed transactions a second at 8 threads (unsealed:
+  2,689 to 8,198). The budget is an action at most 1 ms slower and at least 1,000 sealed transactions a second for one
+  entity. Operations › Health shows how long writes wait for an entity's chain.
 
 ## Upgrading
 

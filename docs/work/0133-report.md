@@ -92,4 +92,25 @@ The restated budget is met:
 
 ## Part 3
 
-Not done yet. It covers `docs/RELEASE-CHECKLIST.md` (VSEC-14 closed), the release notes and the security docs.
+Documents only; no code changed.
+
+- `docs/RELEASE-CHECKLIST.md`: 1a "Its fixes" is Done; 1b (VSEC-14) is Done, with PRs #125 and #126.
+- `docs/releases/vero-1.0.0.md`:
+  - New since the owner's test: the sealed audit trail and the anchor folder setting (`SDV_AUDIT_ANCHOR_FOLDER`, needed on
+    a new install).
+  - Known limits: the old VSEC-14 text and its mitigation are removed. What stays is the server-access limit: someone with
+    the database's owner account and also the key-service login and the anchor folder could rewrite the audit unseen.
+  - The measured figures from CI and the restated budget (Q-26 (a)), and that Operations › Health shows the chain lock's
+    waits.
+- `docs/work/security-findings.md`: VSEC-14 is Fixed (task 0133, PRs #125, #126), with what is left.
+- Earlier reports (0096, 0103, 0129, security-findings-2) still say VSEC-14 is open; they are records of their day and
+  are not changed.
+
+### Checks run (part 3)
+
+| Command | Result |
+|---|---|
+| `pwsh ./scripts/Test-SDV-MapCoverage.ps1` | 506 of 506 files mapped |
+| CI on PR #127 (part 3) | Green before merge (the run is in the PR) |
+
+0133 done

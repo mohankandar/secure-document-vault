@@ -32,7 +32,7 @@ above one's level.
 | VSEC-11 | Token lifetime and type rules | Fixed, PR #43 |
 | VSEC-12 | Connection to the key service | Fixed, task 0076: AppRole login renewed by itself, no redirects, time-outs, https unless on this computer is the installer's choice (runbook) |
 | VSEC-13 | Binding of ciphertext | Fixed, task 0076 |
-| VSEC-14 | Strength of the sealed report and audit trail | Open |
+| VSEC-14 | Strength of the sealed report and audit trail | Fixed, task 0133, PRs #125, #126: each entity's audit is sealed in a chain in the same transaction, the head is kept in an anchor folder, and a check reports changes. Left: someone with the database, the key-service login and the anchor folder together (release notes) |
 | VSEC-15 | Print approval | Fixed, PR #44. Screenshots can't be stopped (guides) |
 | VSEC-16 | Role separation | Fixed, PR #34 |
 | VSEC-17 | Quarantine release approval | Fixed, PR #44 |
