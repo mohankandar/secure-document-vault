@@ -105,8 +105,12 @@ public final class AuditSentences {
             case "DOCUMENT_RETENTION_DELETE_FAILED" -> "Vero couldn't delete " + f + " when its time was up";
             case "BUSINESS_RECORD_OPENED" -> w + " opened a record";
             // Task 0112: a live match (while typing) says so.
-            case "BUSINESS_SEARCH" -> (number(d, "resultCount") != null ? w + " searched records and found " + number(d, "resultCount") : w + " searched records")
-                    + (d.path("live").asBoolean(false) ? " while typing" : "");
+            // Task 0132: a search across all fields says so, as the screen does.
+            case "BUSINESS_SEARCH" -> {
+                String what = d.path("anywhere").asBoolean(false) ? " searched all fields" : " searched records";
+                yield (number(d, "resultCount") != null ? w + what + " and found " + number(d, "resultCount") : w + what)
+                        + (d.path("live").asBoolean(false) ? " while typing" : "");
+            }
             case "BUSINESS_RECENT_RECORDS_LISTED" -> w + " looked at Recently viewed";
             // Task 0077.
             case "FIELD_SENSITIVITY_CHANGED" -> w + (d.path("sensitive").asBoolean(false) ? " made a search field sensitive" : " made a search field not sensitive");
@@ -183,6 +187,9 @@ public final class AuditSentences {
             case "ACCESS_REQUEST_DECISION_REFUSED" -> w + " tried to decide a request; Vero refused it";
             case "ACCESS_REQUEST_EXPIRED" -> "A request " + requestWords(text(d, "kind"), null, f) + " expired";
             case "SENSITIVE_ACCESS_GRANT_USED" -> w + " used an approval to " + ("DOWNLOAD".equals(text(d, "kind")) ? "download " : "print ") + f;
+            // Task 0132: as the screen says it (auditWords.ts).
+            case "SENSITIVE_ACCESS_GRANT_RETURNED" -> w + "’s approval to " + ("PRINT".equals(text(d, "kind")) ? "print " : "download ") + f
+                    + " was given back, because nothing left Vero";
             // Task 0110b: grants ended early, "Let IT look", support sessions, IT's technical view. Reasons stay in the details.
             case "SENSITIVE_ACCESS_GRANT_ENDED" -> w + " ended an approval to " + ("DOWNLOAD".equals(text(d, "kind")) ? "download " : "print ") + f + " before it was used";
             case "IT_LOOK_GRANTED" -> w + " let an IT Admin look at " + f + (number(d, "minutes") != null ? " for " + number(d, "minutes") + " minutes" : "");

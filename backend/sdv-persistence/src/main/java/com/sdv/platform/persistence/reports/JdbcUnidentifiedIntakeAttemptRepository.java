@@ -23,8 +23,8 @@ import java.util.UUID;
  * <p>
  * Task 0039 part 2 (changeset 034): one row per tenant, caller address, method, address, status and code per UTC
  * minute. A request is added to its minute's row (attempt_count + 1, last_seen_at); only a request with a new key
- * writes a row, and only then are rows older than 30 days removed. Past the limit of rows in a minute (a setting),
- * new keys get the caller address {@link #MANY_CALLERS}. The unique index uq_unidentified_intake_attempts_minute
+ * writes a row, and only then are rows older than 30 days removed. Past the limit of rows in a minute (a setting,
+ * counted over all entities together, so a flood against one entity makes every entity's new callers share the row), new keys get the caller address {@link #MANY_CALLERS}. The unique index uq_unidentified_intake_attempts_minute
  * keeps it one row when two requests race ("insert ... on conflict ... do update").
  */
 @Repository

@@ -242,10 +242,6 @@ public class AuditQueryService {
     private record Cursor(Instant occurredAt, UUID auditEventId) { }
 
     /**
-     * sensitivityLevel (task 0030, item 6): only events that recorded this level for their document when they
-     * happened. Exactly STANDARD, CONFIDENTIAL or HIGHLY_CONFIDENTIAL; anything else is refused with SDV-SEN-019.
-     */
-    /**
      * Task 0050: the events of a sealed audit report: the list's own filters over the whole period, oldest first, as
      * the audit list names them (never a file name or title). At most {@link #EXPORT_MAX_ROWS}; a bigger report is
      * refused with {@link ExportTooLargeException}. Not audited here: the report service records the report itself.
@@ -284,7 +280,11 @@ public class AuditQueryService {
         }
     }
 
-    /** Null for no level filter; a level for exactly its name; a coded refusal otherwise (fail closed). */
+    /**
+     * sensitivityLevel (task 0030, item 6): only events that recorded this level for their document when they
+     * happened. Exactly STANDARD, CONFIDENTIAL or HIGHLY_CONFIDENTIAL; anything else is refused with SDV-SEN-019.
+     * Null for no level filter; a level for exactly its name; a coded refusal otherwise (fail closed).
+     */
     static SensitivityLevel levelFilter(String value) {
         if (value == null || value.isEmpty()) return null;
         for (SensitivityLevel level : SensitivityLevel.values()) {
