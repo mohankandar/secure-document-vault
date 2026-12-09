@@ -254,7 +254,9 @@ public class AuditIntegrityService {
     /**
      * IT acknowledges an open finding with a reason (design section 9): written as a sealed AUDIT_INTEGRITY_ACKNOWLEDGED
      * event; the check then leaves that finding out and anchors the entity's current head again. SDV-AUD-020 when there
-     * is no such open finding or no reason.
+     * is no such open finding or no reason. A restore of the database shows as two findings, the chain shorter than the
+     * anchor and the head gone back; acknowledging either is acknowledging the restore, so both go (the anchors before
+     * an acknowledgement no longer count, and the head gone back is forgotten).
      */
     public void acknowledge(UUID tenantId, String findingKey, String reason, String actorId, String actorName, String correlationId) {
         String why = reason == null ? "" : reason.strip();
@@ -272,7 +274,7 @@ public class AuditIntegrityService {
         details.put("reason", why);
         audit.append(new AuditEvent(UUID.randomUUID(), tenantId, "USER", actorId, ACKNOWLEDGED, "TENANT", tenantId.toString(),
                 clock.instant(), correlationId, AuditOutcome.SUCCESS, json(details), actorName));
-        if (f.kind() == Kind.HEAD_WENT_BACK) wentBack.remove(tenantId);
+        if (f.kind() == Kind.HEAD_WENT_BACK || f.kind() == Kind.CHAIN_SHORTER_THAN_ANCHOR) wentBack.remove(tenantId);
         check(true);
     }
 

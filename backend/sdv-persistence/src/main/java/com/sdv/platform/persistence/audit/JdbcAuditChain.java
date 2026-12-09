@@ -132,7 +132,10 @@ public class JdbcAuditChain implements AuditSealer {
                 if (head == null) head = startChain(tenant, ids);
             }
             Long seen = lastSeen.get(tenant);
-            if (seen != null && head.lastSeq < seen) headWentBack.accept(tenant, new long[]{head.lastSeq, seen});
+            if (seen != null && head.lastSeq < seen) {
+                headWentBack.accept(tenant, new long[]{head.lastSeq, seen});
+                lastSeen.put(tenant, head.lastSeq);   // told once; the finding stays open until IT acknowledges it
+            }
             Head end = sealRows(tenant, head, ids, stored);
             lastSeen.merge(tenant, end.lastSeq, Math::max);
         }

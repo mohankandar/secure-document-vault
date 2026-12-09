@@ -295,7 +295,7 @@ class AuditIntegrityPostgresTest {
     @Test
     void aNewInstallIsTheSchemaStepsFirstRun() {
         tx.executeWithoutResult(status -> {
-            sql("update databasechangelog set deployment_id = 'upgrade-run' where id = '060-audit-integrity'");
+            sql("update databasechangelog set deployment_id = 'upgrade' where id = '060-audit-integrity'");
             assertEquals(false, com.sdv.platform.web.audit.AuditIntegrityConfiguration.newInstall(jdbc), "060 in a later run: an upgrade");
             sql("update databasechangelog set deployment_id = (select deployment_id from databasechangelog order by orderexecuted limit 1) "
                     + "where id = '060-audit-integrity'");
