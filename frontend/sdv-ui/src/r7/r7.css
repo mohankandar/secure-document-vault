@@ -468,13 +468,19 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .rc-pop { position: absolute; z-index: 46; top: calc(100% + 6px); left: 0; width: min(320px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-2); white-space: normal; }
 .rc-pop.wide { width: min(440px, calc(100vw - 32px)); }
 /* Task 0120 item 4 (SPEC §10): below 900 px the filter chips stay on one line that scrolls sideways (they wrapped to
-   three rows at 820 px); Clear stays visible at the end over the chips that scroll under it. A chip's small panel
-   can't hang from a row that scrolls (it would be cut off), so there it opens as a bottom sheet. */
+   three rows at 820 px). Task 0122: the chips scroll in their own area (.rc-fb-scroll) and Clear sits beside it at the
+   end of the row, so no chip is ever under Clear; a soft fade under Clear's left edge shows that more chips follow,
+   and the scroll area's end padding lets the last chip clear the fade. From 900 px the scroll area takes no box
+   (display: contents) and the chips wrap as before. A chip's small panel can't hang from a row that scrolls (it would
+   be cut off), so there it opens as a bottom sheet. */
+.rc-fb-scroll { display: contents; }
 @media (max-width: 899px) {
-  .v-fb-row.rc-fb-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 0 3px 2px; margin: -3px 0 -3px -2px; }
-  .rc-fb-row::-webkit-scrollbar { display: none; }
-  .rc-fb-row > * { flex: none; }
-  .rc-fb-row .rc-fb-clearall { position: sticky; right: 0; z-index: 1; box-shadow: -12px 0 10px -2px var(--bg); }
+  .v-fb-row.rc-fb-row { flex-wrap: nowrap; }
+  .rc-fb-row .rc-fb-scroll { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 24px 3px 2px; margin: -3px 0 -3px -2px; }
+  .rc-fb-scroll::-webkit-scrollbar { display: none; }
+  .rc-fb-scroll > * { flex: none; }
+  .rc-fb-row .rc-fb-clearall { flex: none; position: relative; }
+  .rc-fb-row .rc-fb-clearall::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 32px; background: linear-gradient(to right, transparent, var(--bg) 75%); pointer-events: none; }
   .rc-fb-row .rc-pop, .rc-fb-row .rc-pop.wide { position: fixed; z-index: 62; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 80dvh; overflow-y: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 12px 12px 0 0; }
 }
 .rc-pop-note { margin-top: 10px; font-size: var(--fs-meta); }

@@ -129,14 +129,32 @@ describe('item 4: Records at iPad portrait', () => {
     expect(cancel).toContain('margin: auto 4px')
     expect(cancel).toContain('align-self: center')
   })
-  it('below 900 px the chips stay on one line that scrolls sideways, Clear stays in view at the end, chip panels open as a sheet', () => {
+  it('below 900 px the chips stay on one line that scrolls sideways, chip panels open as a sheet', () => {
     // The class pair outweighs .v-fb-row's own wrap, which comes later in the sheet (a lone .rc-fb-row lost to it).
-    expect(css).toMatch(/\.v-fb-row\.rc-fb-row \{ flex-wrap: nowrap; overflow-x: auto;/)
-    expect(css).toMatch(/\.rc-fb-row \.rc-fb-clearall \{ position: sticky; right: 0;/)
+    expect(css).toMatch(/\.v-fb-row\.rc-fb-row \{ flex-wrap: nowrap; \}/)
+    expect(css).toMatch(/\.rc-fb-row \.rc-fb-scroll \{ display: flex; flex: 1 1 auto; min-width: 0;[^}]*overflow-x: auto;/)
     expect(css).toMatch(/\.rc-fb-row \.rc-pop, \.rc-fb-row \.rc-pop\.wide \{ position: fixed;/)
+  })
+  it('task 0122: Clear sits beside the scroll area, never over a chip, with a fade under its left edge', () => {
     const html = renderToStaticMarkup(<RecordsFilterRow sources={[source]} source={source} applied={null} onSource={noop} onApply={noop} onOpenAll={noop} onClear={noop} canClear />)
-    expect(html).toMatch(/^<div class="v-fb-row rc-fb-row" role="group" aria-label="Filters">/)
-    expect(html).toMatch(/<button type="button" class="v-fb rc-fb-plain rc-fb-clearall"><span class="v-fb-main"[^>]*>Clear<\/span><\/button><\/div>$/)
+    expect(html).toMatch(/^<div class="v-fb-row rc-fb-row" role="group" aria-label="Filters"><div class="rc-fb-scroll">/)
+    // The chips (All filters last) close the scroll area; Clear comes after it, outside it.
+    expect(html).toMatch(/All filters<\/span><\/button><\/div><button type="button" class="v-fb rc-fb-plain rc-fb-clearall"><span class="v-fb-main"[^>]*>Clear<\/span><\/button><\/div>$/)
+    // From 900 px the scroll area takes no box, so the chips wrap as before.
+    expect(css).toMatch(/^\.rc-fb-scroll \{ display: contents; \}/m)
+    // Clear is not sticky (sticky put it over the chips), and the scroll area ends with room for the fade.
+    expect(css).not.toMatch(/rc-fb-clearall \{[^}]*sticky/)
+    expect(rule('.rc-fb-row .rc-fb-clearall')).toContain('flex: none')
+    expect(rule('.rc-fb-row .rc-fb-scroll')).toContain('padding: 3px 24px 3px 2px')
+    const fade = rule('.rc-fb-row .rc-fb-clearall::before')
+    expect(fade).toContain('right: 100%')
+    expect(fade).toContain('pointer-events: none')
+    expect(fade).toMatch(/linear-gradient\(to right, transparent, var\(--bg\)/)
+  })
+  it('task 0122: without Clear the scroll area is the whole row', () => {
+    const html = renderToStaticMarkup(<RecordsFilterRow sources={[source]} source={source} applied={null} onSource={noop} onApply={noop} onOpenAll={noop} onClear={noop} canClear={false} />)
+    expect(html).not.toContain('rc-fb-clearall')
+    expect(html).toMatch(/<\/div><\/div>$/)
   })
   it('"Hide all documents" sits with Sort at the end of the results line', () => {
     const html = renderToStaticMarkup(<ResultsHead count={1} hasMore={false} sourceName="Loan Origination" matched={[]} sort="best" onSort={noop} anywhere onExpandAll={noop} allOpen />)

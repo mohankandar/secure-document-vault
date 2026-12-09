@@ -3562,4 +3562,40 @@ test.describe('SDV role-based screen capture', () => {
     test.setTimeout(300_000)
     await v2States(page, testInfo, DARK_SHOTS)
   })
+
+  test('Records filter row: Clear never covers a chip at 820, 900 and 1180 px (task 0122)', async ({ page }, testInfo) => {
+    await selectRole(page, 'Business User')
+    await expectLanding(page, 'Records')
+    await waitForBusinessSearchReady(page)
+    await searchFor(page, demoRecord)
+    if (!(await expectRows(page, testInfo, `record ${demoRecord}`))) return
+    const folder = path.resolve(process.cwd(), '..', '..', '.runtime', 'ui-checks', TOUR_SHOTS)
+    fs.mkdirSync(folder, { recursive: true })
+    for (const width of [820, 900, 1180]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(200)
+      const clear = page.locator('.rc-fb-row .rc-fb-clearall')
+      await expect(clear).toBeVisible()
+      // The part of each chip that can be seen (cut to the scroll area below 900 px) must not reach Clear's box.
+      const overlaps = await page.evaluate(() => {
+        const box = document.querySelector('.rc-fb-row .rc-fb-clearall')!.getBoundingClientRect()
+        const scroll = document.querySelector('.rc-fb-row .rc-fb-scroll')!
+        const area = getComputedStyle(scroll).display === 'contents' ? null : scroll.getBoundingClientRect()
+        const hits: string[] = []
+        for (const chip of Array.from(scroll.children)) {
+          const r = chip.getBoundingClientRect()
+          const left = area ? Math.max(r.left, area.left) : r.left
+          const right = area ? Math.min(r.right, area.right) : r.right
+          if (right <= left) continue // scrolled out of sight
+          const across = right > box.left + 0.5 && left < box.right - 0.5
+          const down = r.bottom > box.top + 0.5 && r.top < box.bottom - 0.5
+          if (across && down) hits.push((chip.textContent ?? '').trim().slice(0, 30))
+        }
+        return hits
+      })
+      expect(overlaps, `chips under Clear at ${width} px`).toEqual([])
+      const body = await page.screenshot({ path: path.join(folder, `records-chiprow-${width}.png`), animations: 'disabled' })
+      await testInfo.attach(`records-chiprow-${width}`, { body, contentType: 'image/png' })
+    }
+  })
 })
