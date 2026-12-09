@@ -162,6 +162,8 @@ public enum SdvErrorCode {
     AUD_020("SDV-AUD-020"),
     /** Task 0133: the audit anchor folder (SDV_AUDIT_ANCHOR_FOLDER) is inside a document volume or the erase log folder, or can't be written; start refused. */
     AUD_021("SDV-AUD-021", true),
+    /** Task 0133: the audit is sealed, but only partly guarded: no anchor folder or no key service (a warning on IT, Status). */
+    AUD_022("SDV-AUD-022"),
     /** Task 0027: finding, placing, releasing or listing legal holds needs MANAGE_LEGAL_HOLD (Business Admin) (403). */
     HLD_001("SDV-HLD-001"),
     /** Task 0027: a legal hold's reason is missing, shorter than 3 or longer than 500 characters (400). */

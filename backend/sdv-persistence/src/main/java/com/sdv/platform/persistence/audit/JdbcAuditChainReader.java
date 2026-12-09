@@ -73,7 +73,7 @@ public class JdbcAuditChainReader implements AuditChainReader {
     public List<Acknowledged> acknowledged(UUID tenantId) {
         return jdbc.query("""
                 select tenant_id, safe_details->>'finding', occurred_at from audit_events
-                 where tenant_id = :t and action = 'AUDIT_INTEGRITY_ACKNOWLEDGED' and safe_details ? 'finding'
+                 where tenant_id = :t and action = 'AUDIT_INTEGRITY_ACKNOWLEDGED' and safe_details->>'finding' is not null
                  order by occurred_at
                 """, new MapSqlParameterSource("t", tenantId), (rs, n) -> new Acknowledged(rs.getObject(1, UUID.class), rs.getString(2), rs.getTimestamp(3).toInstant()));
     }
@@ -82,7 +82,7 @@ public class JdbcAuditChainReader implements AuditChainReader {
     public java.util.Set<String> reported(UUID tenantId) {
         return new java.util.HashSet<>(jdbc.queryForList("""
                 select distinct safe_details->>'finding' from audit_events
-                 where tenant_id = :t and action = 'AUDIT_INTEGRITY_FAILED' and safe_details ? 'finding'
+                 where tenant_id = :t and action = 'AUDIT_INTEGRITY_FAILED' and safe_details->>'finding' is not null
                 """, new MapSqlParameterSource("t", tenantId), String.class));
     }
 }

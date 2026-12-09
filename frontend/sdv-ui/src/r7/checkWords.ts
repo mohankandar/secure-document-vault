@@ -4,6 +4,7 @@ import { PRODUCT_NAME } from './brand'
 const NAMES: Record<string, string> = {
   database: 'Database', 'vero-schema': 'Database version', busy: 'Free database connections', storage: 'Storage', 'intake-attempts': 'Unidentified intake attempts',
   'key-service': 'Key service', 'sign-in-keys': 'Sign-in keys', 'login-system': 'Login system', licence: 'Licence',
+  'audit-integrity': 'Audit integrity',
 }
 export const checkName = (name: string) => NAMES[name] ?? name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
 export const CHECK_STATE: Record<string, { word: string; dot: string }> = {
@@ -24,6 +25,8 @@ export const CHECK_WORDS: Record<string, { cause: string; fix: string }> = {
   'SDV-SYS-020': { cause: `Intake requests in the last hour that no sending system could be found for: {count}.`, fix: `See Problems, Unidentified intake attempts: check the sending system’s sign-in, or who is calling.` },
   'SDV-ERS-001': { cause: `The erase log stops all work ({code}).`, fix: `Runbook, Restore and Erase log. After a restore: run the erase replay.` },
   'SDV-ERS-003': { cause: `Entry {seq} of the erase log can’t be finished ({code}): {kind}, {record}. Nothing after it is erased.`, fix: `Fix what the code says (a folder or share, or its rights). The next erasure or cleanup goes on by itself.` },
+  'SDV-AUD-018': { cause: `The audit check found {count} problem(s): {kinds}.`, fix: `Change nothing in the database. If a database backup was restored, acknowledge the finding below with the reason; otherwise treat it as a security incident.` },
+  'SDV-AUD-022': { cause: `The audit is only partly guarded: anchors {anchors}, key service {keyed}.`, fix: `Set SDV_AUDIT_ANCHOR_FOLDER (install guide) and run with the key service, then start ${PRODUCT_NAME} again.` },
   'SDV-KEY-001': { cause: `The key service does not work or isn’t set up ({state}).`, fix: `Check the key service: reachable, unsealed, and ${PRODUCT_NAME}’s login accepted.` },
   MON_WORKING: { cause: `The check got the answer it expects.`, fix: `Nothing to do.` },
   MON_CHECK_FAILED: { cause: `The check {check} could not run: {error}.`, fix: `Look up the check in the monitoring install guide; the log line with the same time has more.` },

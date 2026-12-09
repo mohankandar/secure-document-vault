@@ -20,7 +20,7 @@ public enum VeroCheckCode implements PlatformCode {
     /** Task 0133: findings of the audit integrity check (docs/design/AUDIT-INTEGRITY.md). */
     AUDIT_INTEGRITY(SdvErrorCode.AUD_018, "The audit check found {count} problem(s): {kinds}.", "Change nothing in the database. If a database backup was restored, IT acknowledges it on IT, Status; otherwise treat it as a security incident (error-codes.md, SDV-AUD-018)."),
     /** Task 0133: the audit is sealed, but part of the protection is off: anchors (no folder) or the key (no key service). */
-    AUDIT_PARTLY_GUARDED(SdvErrorCode.AUD_018, "The audit is only partly guarded: anchors {anchors}, key service {keyed}.", "Set SDV_AUDIT_ANCHOR_FOLDER (install guide) and run with the key service, then start Vero again.");
+    AUDIT_PARTLY_GUARDED(SdvErrorCode.AUD_022, "The audit is only partly guarded: anchors {anchors}, key service {keyed}.", "Set SDV_AUDIT_ANCHOR_FOLDER (install guide) and run with the key service, then start Vero again.");
 
     private final SdvErrorCode code;
     private final String cause;

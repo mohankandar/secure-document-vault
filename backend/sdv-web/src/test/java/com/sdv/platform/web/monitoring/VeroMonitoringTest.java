@@ -58,12 +58,27 @@ class VeroMonitoringTest {
         is(VeroMonitoringConfiguration.storage(List.of()), CheckState.WORKING, null);
     }
 
+    /** Task 0133: a finding is not working (AUD-018); anchors or the key off is a warning (AUD-022); else working. */
+    @Test
+    void theAuditCheckSaysFindingsAndPartialGuarding() {
+        var finding = new com.sdv.platform.application.audit.AuditIntegrityService.Finding(java.util.UUID.randomUUID(),
+                com.sdv.platform.application.audit.AuditIntegrityService.Kind.CHANGED_ROW, "7");
+        var ok = com.sdv.platform.application.audit.AuditIntegrityService.State.OK;
+        is(VeroMonitoringConfiguration.auditIntegrity(new com.sdv.platform.application.audit.AuditIntegrityService.Status(ok, Instant.now(), true, List.of(), true, true)), CheckState.WORKING, null);
+        is(VeroMonitoringConfiguration.auditIntegrity(new com.sdv.platform.application.audit.AuditIntegrityService.Status(ok, Instant.now(), true, List.of(), true, false)), CheckState.HAVING_PROBLEMS, "SDV-AUD-022");
+        is(VeroMonitoringConfiguration.auditIntegrity(new com.sdv.platform.application.audit.AuditIntegrityService.Status(ok, Instant.now(), true, List.of(), false, true)), CheckState.HAVING_PROBLEMS, "SDV-AUD-022");
+        is(VeroMonitoringConfiguration.auditIntegrity(new com.sdv.platform.application.audit.AuditIntegrityService.Status(
+                com.sdv.platform.application.audit.AuditIntegrityService.State.FAILED, Instant.now(), true, List.of(finding), false, false)), CheckState.DOWN, "SDV-AUD-018");
+    }
+
     @Test
     void everyCodeHasItsTextsAndFillsItsDetails() {
         for (PlatformCode code : VeroCheckCode.values()) {
             for (String text : new String[]{code.cause(), code.fix(), code.userMessage(), code.supportNote(), code.family()}) assertFalse(text.isBlank());
             String filled = PlatformError.fill(code, new java.util.HashMap<String, Object>(Map.of("count", 3, "host", "idp.test", "reason", "HTTP 503", "warning", 1, "stopped", 2, "active", 3, "state", "DOWN",
-                    "seq", 4L, "code", "X")) {{ put("kind", "document"); put("record", "40000000-0000-0000-0000-000000000001"); }});
+                    "seq", 4L, "code", "X")) {{ put("kind", "document"); put("record", "40000000-0000-0000-0000-000000000001");
+                // Task 0133: the audit check's values.
+                put("kinds", "CHANGED_ROW"); put("anchors", "off"); put("keyed", "on"); }});
             assertFalse(filled.contains("{"), filled);
         }
     }

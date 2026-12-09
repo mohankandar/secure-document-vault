@@ -67,7 +67,7 @@ public class AuditIntegrityConfiguration {
                 ? volumes.findConfiguredRoots("LOCAL_FILESYSTEM").stream().map(StorageVolumeRepository.ConfiguredRoot::rootPath).toList()
                 : List.of();
         FileAuditAnchors anchors = new FileAuditAnchors(folder, roots, eraseLog);
-        if (!anchors.enabled()) log.warn("code={} Audit anchors are off: set SDV_AUDIT_ANCHOR_FOLDER so cutting off the newest audit rows shows.", SdvErrorCode.AUD_018.code());
+        if (!anchors.enabled()) log.warn("code={} Audit anchors are off: set SDV_AUDIT_ANCHOR_FOLDER so cutting off the newest audit rows shows.", SdvErrorCode.AUD_022.code());
         return anchors;
     }
 

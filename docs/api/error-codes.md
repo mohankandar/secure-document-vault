@@ -585,7 +585,7 @@ Task 0050. The sealed audit report: a Business Admin or IT Admin generates it fo
 
 ### SDV-AUD-018: the audit check found the audit changed
 
-- **HTTP status:** none: a problem on IT › Status and Operations (check `audit-integrity`), in the log, and a sealed `AUDIT_INTEGRITY_FAILED` event in the audit. Also sent, as a warning, when the audit is only partly guarded: anchors off (no `SDV_AUDIT_ANCHOR_FOLDER`) or no key service.
+- **HTTP status:** none: a problem on IT › Status and Operations (check `audit-integrity`), in the log, and a sealed `AUDIT_INTEGRITY_FAILED` event in the audit.
 - **Meaning:** since changeset 060 (task 0133, `docs/design/AUDIT-INTEGRITY.md`) every audit row is sealed and chained per entity. The check found a row changed, a number missing, a row gone, a row added, rows re-ordered, the newest rows cut off (the chain ends before the newest anchor), an anchor line damaged, or the rows from before the chain changed. Findings name chain numbers, IDs and times, never a row's contents. Vero goes on working: the audit of what people do next is still sealed.
 - **What the user should do:** IT: change nothing in the database and do not "repair" rows. Download the diagnostic bundle. If a database backup was restored, acknowledge the finding on IT › Status with the reason. Otherwise hand it to the customer's security team.
 - **What support should tell the customer:** a restore of the database alone is the usual innocent cause (the chain ends before the newest anchor); acknowledging it with the reason makes the current end the base, and the finding stays in the audit. Any other finding means someone changed the audit outside Vero: treat it as a security incident. The audit exports and sealed reports made before the finding are the evidence.
@@ -610,6 +610,13 @@ Task 0050. The sealed audit report: a Business Admin or IT Admin generates it fo
 - **Meaning:** `SDV_AUDIT_ANCHOR_FOLDER` (`sdv.audit.anchor-folder`) is inside a document volume or the erase log folder, one of them is inside it, or Vero can't make the folder. The anchors must be kept apart from the documents and from the database's backup, or a restore would bring old anchors back with them.
 - **What the user should do:** IT sets the folder to one of its own (shared by every Vero of the installation), moves `vero-audit-anchors.log` there if there is one, and starts Vero again.
 - **What support should tell the customer:** see the install guide, "Audit anchor folder".
+
+### SDV-AUD-022: the audit is only partly guarded
+
+- **HTTP status:** none: a warning on IT › Status and Operations (check `audit-integrity`, Having problems).
+- **Meaning:** the audit rows are sealed and chained, but part of the protection is off: no anchor folder (`SDV_AUDIT_ANCHOR_FOLDER` not set), so cutting off the newest rows or restoring an old database is not found; or no key service, so the seals are plain digests that someone with database access could recompute.
+- **What the user should do:** IT sets `SDV_AUDIT_ANCHOR_FOLDER` (install guide, "Audit anchor folder") and runs Vero with the key service, then starts Vero again.
+- **What support should tell the customer:** an upgrade from before changeset 060 starts with anchors off until the folder is set; a new install needs it.
 
 ## Approvals (APR)
 
