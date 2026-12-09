@@ -26,7 +26,7 @@ import { PRODUCT_NAME } from './brand'
 
 const LEDE: Record<string, string> = {
   overview: `How ${PRODUCT_NAME} is doing right now.`,
-  problems: 'Documents that could not be stored or are stuck, and deliveries still missing documents.',
+  problems: `Documents that could not be stored or are stuck, deliveries still missing documents, and requests to the intake addresses ${PRODUCT_NAME} couldn't link to a sending system.`,
   storage: 'How full each storage volume is. IT adds and changes volumes.',
   health: `The services ${PRODUCT_NAME} depends on, and its automatic cleanup.`,
   checks: `What ${PRODUCT_NAME} depends on, each with its state and what to do, and the diagnostic bundle for support.`,
@@ -220,7 +220,8 @@ function Health() {
   useTick()
   const { data, cleanup, cleanupError, error, checkedAt, tookMs, loading, load } = useOps(true)
   const sweep = cleanupWords(cleanup)
-  // Vero checks the database against its own version once, at start-up. While they don't match, every other
+  // Vero checks the database against its own version at start-up and keeps checking while the database can't be
+  // reached (task 0037). While they don't match, every other
   // request is refused, so the sentence from system information replaces the generic "couldn't check" notice.
   const [schema, setSchema] = useState<SystemInfo['databaseSchema'] | null>(null)
   useEffect(() => {

@@ -75,7 +75,7 @@ Both screens are mounted in `frontend/sdv-ui/src/r7/Governance.tsx`.
 | Erasing is one at a time (a fair lock), and always outside the caller's transaction | `LoggedErasures.inTurn`, `LoggedErasures.erase` (`PROPAGATION_NOT_SUPPORTED`) |
 | While the erase log stops work, every request except health gets 503 `SDV-ERS-001`; a position the database can't give is 503 `SDV-SYS-014` | `EraseGateFilter` |
 | The erase log folder must not be inside a document volume, nor a volume inside it: start refused with `SDV-ERS-002` | `EraseLogFolder` |
-| Keeping rule: name at most 200, description at most 1000 characters, days positive or empty (forever); refusals are plain `BAD_REQUEST`, no `SDV-` code | `RetentionPolicyService.update` |
+| Keeping rule: name at most 200, description at most 1000 characters, days 1 to 36,500 or empty (forever), and the version being changed; each refusal is `SDV-RET-001` (task 0107) | `RetentionPolicyService.update` |
 | Days must be positive in the database too | changeset `001-foundation-core.sql` (`default_retention_days`), `013-admin-governance-history.sql` (`retention_days`) |
 | Only `CONFIGURE_RETENTION` may read or change the keeping rule | `RetentionPolicyController.requireRetentionAdmin` |
 | The "Set by" name is kept only when 1 to 300 characters | `RetentionPolicyService.displayName` |

@@ -71,7 +71,7 @@ function Get-QuickPlan {
     return [pscustomobject]@{ Modules = @($modules.Keys | Sort-Object); Frontend = $frontendChanged }
 }
 
-Write-Host "Vero build - identity on platform-core (task 0041) / migration 035"
+Write-Host "Vero build - identity on platform-core (task 0041)"
 
 # java -version writes its version text to STDERR. Windows PowerShell 5.1
 # can promote native STDERR to NativeCommandError when ErrorActionPreference=Stop,

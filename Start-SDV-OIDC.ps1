@@ -14,7 +14,7 @@ param(
     [string]$VaultTokenFile = ''
 )
 
-# Local OIDC check (task 0041): Vero with OIDC sign-in against the local development login server (lexa-keycloak).
+# Local OIDC check (task 0041): Vero with OIDC sign-in against the local development login server (the local Keycloak).
 # Who may sign in, with which role in which entity, and which client may send for which entity, come from
 # platform-core's idn_ tables: run .\Seed-SDV-Canvas-Demo.ps1 (or .\setup.ps1 with the dev\setup files) first. No
 # group list, entity ID or tenant ID is set here any more.

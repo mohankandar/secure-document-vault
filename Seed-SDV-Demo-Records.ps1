@@ -9,8 +9,9 @@ param(
     [ValidateRange(1,100)][int]$Count = 1,
     # Task 0011: one record whose document could not be stored and one whose document is stuck (local only).
     [switch]$ProblemDemo,
-    # Task 0023: the local database to read (sdv, or a scratch database such as sdv_seed_test in sdv-postgres).
-    [ValidatePattern('^sdv(_[a-z0-9_]+)?$')][string]$Database = 'sdv'
+    # Task 0023: the local database to read (sdv_vero, the one Start-SDV-OwnerTest.ps1 makes, or a scratch database
+    # such as sdv_seed_test in sdv-postgres). Task 0132: the default was 'sdv', a database the local start no longer uses.
+    [ValidatePattern('^sdv(_[a-z0-9_]+)?$')][string]$Database = 'sdv_vero'
 )
 
 $ErrorActionPreference = 'Stop'

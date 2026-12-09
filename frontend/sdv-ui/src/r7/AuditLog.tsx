@@ -13,6 +13,7 @@ type Period = 'today' | '7' | '30' | 'custom'
 type Advanced = { action: string; outcome: string; actorType: string; actorId: string; targetType: string; targetId: string; correlationId: string }
 const NO_ADVANCED: Advanced = { action: '', outcome: '', actorType: '', actorId: '', targetType: '', targetId: '', correlationId: '' }
 
+/** Days start at midnight in this computer's time zone; the sealed audit report uses UTC days (task 0132). */
 function periodRange(p: Period, from: string, to: string): { from?: string; to?: string } {
   const start = new Date(); start.setHours(0, 0, 0, 0)
   if (p === 'today') return { from: start.toISOString() }
@@ -123,6 +124,7 @@ export function AuditLog() {
     {period === 'custom' && <div className="row" style={{ gap: 8 }}>
       <label className="v-field"><span>From</span><input className="v-input" type="date" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} /></label>
       <label className="v-field"><span>To</span><input className="v-input" type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} /></label>
+      <span className="faint">Days are in this computer's time zone; the sealed audit report uses UTC days.</span>
     </div>}
     {moreOpen && <section className="v-panel au-advanced" aria-label="More filters">
       <label className="row" style={{ gap: 8, gridColumn: '1 / -1' }}><input type="checkbox" checked={includeRoutine} onChange={(e) => setIncludeRoutine(e.target.checked)} />Include view events</label>

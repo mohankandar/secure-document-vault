@@ -164,7 +164,7 @@ health and system info (see the operations map).
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/DatabaseSchemaCheck.java:29` | doc-code gap | The class comment says a local start migrates the database; no start migrates any more. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/DatabaseSchemaCheck.java:240` | unused | `localMode()` is used only by a test. |
 | `backend/licence-build/README.md:8` | doc-code gap | The README describes `release/META-INF/platform/` as an empty folder every build uses, but the folder is not in the repository at all (only `.gitignore` allows it), so a release build has no licence-key file until the owner adds one. |
-| `docs/operations/SDV_V1_RELEASE_READINESS_RUNBOOK.md:8` | doc-code gap | It says the latest migration is `010`; the changesets reach `054`. |
+| `docs/operations/SDV_V1_RELEASE_READINESS_RUNBOOK.md:8` | doc-code gap | It says the latest migration is `010`; the changesets reach `059`. |
 | `New-SDV-V1-ReleasePackage.ps1:26` | defect | It requires `docs/development/V1_ACCEPTANCE_RELEASE_BASELINE_UNIT25.md`, which does not exist, so it cannot run (replaced by `New-SDV-Package.ps1`). |
 | `New-SDV-V1-GAPackage.ps1:34` | defect | It requires `docs/release/SDV_V1_GA_BASELINE.json` (also `:35`, `:45`), which does not exist, so it cannot run. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/install/DemoStep.java` | missing doc | The audit event of the setup command itself is written by platform-core; which events it writes is not found in Vero code or docs. |

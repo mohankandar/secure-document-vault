@@ -1,6 +1,7 @@
 # SDV scripts
 
-The repository remains Windows-first for local development and acceptance.
+The scripts run on Windows (PowerShell) and on macOS (`pwsh`). Since 2026-12-06 the work runs on the Mac; its set-up
+and commands are in `docs/development/MAC-SETUP.md` and the repository's `CLAUDE.md`.
 
 ## Day-to-day commands
 
@@ -15,6 +16,8 @@ Start backend/frontend with Vault support:
 ```powershell
 .\Start-SDV-Local.ps1 -WithVault
 ```
+
+On the Mac: `pwsh ./Start-SDV-Local.ps1 '-WithVault:$false'` (see `docs/development/MAC-SETUP.md`).
 
 Stop:
 

@@ -65,6 +65,7 @@ Screens:
 | An unknown request kind or outcome, or an unknown activity kind, stops the report rather than being shown as something else | `SensitivityReportService.build`, `kindWords`; `ActivityReportService.report` |
 | An Activity day is kept only 10 minutes after it ends (in the entity's zone), so late events still count; a day kept in another zone is counted again | `ActivityReportService.SETTLE`, `closed`, `keep` |
 | The busiest list holds 20 people | `ActivityReportService.BUSIEST` |
+| Opening the report first counts every closed day of the period not counted yet (up to 92), in the request, so the first look at an older period can be slow; later looks read the kept days (task 0132: also in the Business admin guide) | `ActivityReportService.report` › `keep` |
 | A Storage report with no kept counts counts once while the screen waits; counts are kept per entity and only replaced by newer ones | `StorageReportService.report`; `JdbcStorageReportRepository.keep` (`where counted_at <= excluded.counted_at`) |
 | Storage "held back" uses the cleanup's statuses `RECEIVED`, `PROCESSING`, `AVAILABLE`, `PROCESSING_FAILED`, `RETENTION_DELETING` | `JdbcStorageReportRepository.DUE_STATUSES` |
 | Every export is audited before the file is handed back; if the audit can't be written, nothing is exported (`SDV-SYS-017`) | `*ReportService.export`, `json` |

@@ -221,7 +221,7 @@ function Decisions({ updates }: { updates: React.ReactNode }) {
     } finally {
       const ok = results.filter((r) => r.outcome === 'APPROVED' || r.outcome === 'DECLINED')
       const refused = results.filter((r) => r.outcome === 'REFUSED' || r.outcome === 'FAILED')
-      if (ok.length) toast({ tone: 'ok', title: `${plural(ok.length, 'request')} ${approve ? 'approved' : 'declined'}`, detail: `Each requester sees it under Requests the next time they open ${PRODUCT_NAME}.` })
+      if (ok.length) toast({ tone: 'ok', title: `${plural(ok.length, 'request')} ${approve ? 'approved' : 'declined'}`, detail: `Each requester sees it the next time they open ${PRODUCT_NAME}, and by e-mail when they are on a notification list.` })
       if (refused.length) setProblem({ key: null, title: `${plural(refused.length, 'request')} ${refused.length === 1 ? 'was' : 'were'} not ${approve ? 'approved' : 'declined'}`, lines: refused.map((r) => bulkProblemLine(r, byId.get(r.requestId), itemWords)) })
       const decidedKeys = new Set(ok.map((r) => requestKey(r.requestId)))
       setSelected((s) => new Set([...s].filter((k) => !decidedKeys.has(k))))

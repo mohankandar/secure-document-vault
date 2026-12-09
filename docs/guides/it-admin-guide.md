@@ -38,7 +38,8 @@ to the previous connection when nobody can sign in, the installer runs `setup id
   - a person's own removed group therefore ends with their token; keep the token's life short if that matters to you.
 - **In the browser:** people go to your login system and come back. Vero keeps nothing of it in the browser's storage, so a
   reload or a new tab passes through the login system again, usually without a question. How long people stay signed in is
-  your login system's setting (its session and token lifetimes); Vero accepts tokens of at most 2 hours.
+  your login system's setting (its session and token lifetimes); Vero accepts tokens of at most 2 hours by default
+  (`SDV_AUTH_JWT_MAX_TOKEN_LIFETIME_SECONDS`, 1 to 86400).
 - Signing out ends Vero in all tabs and goes to the login system's sign-out, when it has one.
 - What to set up there, and the headers of the web server: the runbook, "Sign-in in the browser".
 - `SDV-AUT-014`: not set up. `SDV-AUT-015`: can't be reached (after the login page: the web origin is missing there).

@@ -11,7 +11,8 @@ import { PRODUCT_NAME } from './brand'
 /**
  * Task 0032, board Reports-Intake: the Business admin's Reports tab, Daily intake. Task 0116 (SPEC §9): Admin › Oversight ›
  * Reports, the four reports as filled pills (board AdminOversight), loading as grey rows. Task 0033, board
- * Reports-Sensitivity: the Sensitivity sub-tab (counts only; who and when stays in the audit trail).
+ * Reports-Sensitivity: the Sensitivity sub-tab (counts only; who and when is in the sealed audit report, or IT's audit list).
+ * Task 0132: the audit list needs IT's capability, so the card points a Business admin to the audit report.
  *
  * Counts only: a line shows at most a delivery's request ID (as its sending system sent it), its time, its record's
  * primary identifier and counts. Never a title, file name, name or content. Days are the tenant's (its time zone,
@@ -376,7 +377,7 @@ function SensitivityReportView({ tabs }: { tabs: ReactNode }) {
               {report.attempts.map((a) => <tr key={a.roles.join(',') || '-'}><td title={a.roles.length ? undefined : `Attempts recorded before ${PRODUCT_NAME} wrote the role in the audit (task 0033)`}>{attemptRoleWords(a.roles)}</td><td className="r">{n(a.attempts)}</td><td className="r">{n(a.people)}</td></tr>)}
             </tbody>
           </table>
-          <div className="faint rpt-small rpt-cardnote">Who and when is in the audit trail (filter by level).</div>
+          <div className="faint rpt-small rpt-cardnote">Who and when: ask for an audit report (Oversight), or IT can filter the audit by level.</div>
         </section>
       </div>
     </>}

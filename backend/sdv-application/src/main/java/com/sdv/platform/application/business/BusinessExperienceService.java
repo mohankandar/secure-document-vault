@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
 @Service
 public class BusinessExperienceService {
     private static final int DEFAULT_LIMIT = 25;
+    /** The screen's MAX_PAGE_SIZE (adminRules.ts) holds the same number; change both together. */
     private static final int MAX_LIMIT = 50;
     private static final int MAX_PAGE = 10_000;
     private static final int MAX_CRITERIA = 10;

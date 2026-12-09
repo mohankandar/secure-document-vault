@@ -57,7 +57,7 @@ The rule under **Keeping documents** says how long Vero keeps documents: forever
 
 - A new rule applies only to documents received after it starts. Documents already stored keep the rule they came with.
 - A daily cleanup deletes documents whose time is over, for good, and records each in the audit. Legal holds and
-  quarantine stop it.
+  quarantine stop it. Each daily run deletes at most 100 documents, so a larger backlog is worked off over several days.
 
 - When the last document of a record is erased, its search field values are erased with it. A legal hold or quarantine keeps both.
 - Erased stays erased: after a restored backup Vero erases again, before anyone works, what had been erased since.
@@ -89,7 +89,7 @@ pages on screen when someone zooms in far. Vero can't stop a screenshot or a pho
 print is in the audit.
 
 Nobody decides their own request. A request nobody decides expires (7 days unless your installer changed it), and the
-requester is told. **Decided recently** lists the last 30 days.
+requester sees it as expired in Vero (no e-mail or message is sent for an expiry). **Decided recently** lists the last 30 days.
 
 ## Notifications
 
@@ -112,7 +112,7 @@ the channel reads them. No message says a title, a name, a file name, a reason o
 one that a Highly Confidential document exists.
 
 **Who gets e-mail:** the people on this entity's lists, one list per role. Add a person by the user ID Vero shows for them
-(for example in Approvals) and their address. A requester is told the outcome of a request when they are on one of the
+(for example in For you) and their address. A requester is told the outcome of a request when they are on one of the
 lists. Each person gets their own e-mail; nobody sees another's address. Every change of a list is in the audit, never the
 address.
 
@@ -152,8 +152,8 @@ Business Admin approves it, and never the one who placed the hold. Holds are rel
 needs at least two Business Admins for it.
 
 **Redacting a held document needs your approval.** The redacted version then becomes the one people see. The original is
-kept sealed: only a Restricted Steward can read it, it can't be printed or downloaded, and you never see it. When you
-release the hold, the sealed original is destroyed for good and the audit says so. Releasing a hold also lets the cleanup
+kept sealed: only a Restricted Steward can read it, it can't be printed or downloaded, and you never see it. When the
+hold is released, and the document is not also quarantined, the sealed original is destroyed for good and the audit says so. Releasing a hold also lets the cleanup
 delete the document if its time is over.
 
 ## Quarantine
@@ -166,7 +166,9 @@ incident, when a Steward asks for it, and see its name, counts, levels and dates
 
 ## Reports
 
-Counts only: never contents, titles, names or record numbers. Each has a CSV; its export is audited.
+Mostly counts: never contents or titles. Daily intake shows each delivery's request ID and its record's primary
+identifier; Activity lists its 20 busiest people. Each has a CSV; its export is audited. The first look at an older
+Activity period can take a while: Vero counts the days it has not counted yet (up to 92) before it answers.
 
 | Report | What it counts | Longest period |
 |---|---|---|
@@ -175,13 +177,14 @@ Counts only: never contents, titles, names or record numbers. Each has a CSV; it
 | Storage and retention | Space, documents by level, what the cleanup will delete | now |
 | Activity | Openings, prints, downloads by role and level, busiest people, approvals | 92 days |
 
-Redactions of held documents are not in the Sensitivity report; find them in Approvals and the audit.
+Redactions of held documents are not in the Sensitivity report; find them in For you › Decided recently and in the
+sealed audit report.
 
 ## The sealed audit report
 
 **Audit report** makes a sealed copy of the audit for a period (whole days in UTC, at most 10,000 events) to hand to an
 auditor: a CSV for machines and a PDF for people. It has document IDs and record numbers only. Nobody can change or remove
-a generated report in Vero.
+a generated report in Vero. The page lists the newest 200 reports; older ones are kept but not listed.
 
 **To verify one:** on the same page, choose the CSV file you were given, or enter the fingerprint printed on the PDF. The
 fingerprint is worked out on your computer; the file is not sent. Any change to the file makes it fail. "Sealed" means

@@ -240,7 +240,7 @@ export function RequestPopover({ kind, doc, onClose, onSent }: { kind: 'PRINT' |
         <button type="button" className="v-btn quiet sm" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
       <div className="v-lvl-field"><label htmlFor={id + '-why'}>Why do you need it?</label>
         <textarea ref={area} id={id + '-why'} className="v-pop-ta" value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setFailure('') }} /></div>
-      <div className="v-pop-info">A Business admin approves it. Once approved, you can {word} this document once, within 24 hours. Every step is recorded.</div>
+      <div className="v-pop-info">A Business admin approves it. Once approved, you can {word} this document once, within the time your entity allows (24 hours unless IT changed it). Every step is recorded.</div>
       {failure && <p className="v-lvl-error" role="alert">{failure}</p>}
       <div className="row" style={{ gap: 10, justifyContent: 'flex-end' }}>
         <button type="button" className="v-btn sm" onClick={onClose}>Cancel</button>

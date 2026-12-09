@@ -307,7 +307,7 @@ only; codes `SDV-SYS-001` to `-012`, `SDV-ERS-002`, `SDV-KEY-001`, with sentence
 | `SDV-ERS-002` | The erase log's folder is in a document volume. | needs a person |  |
 | `SDV-ERS-003` | A logged erasure can't be finished. | needs a person |  |
 | `SDV-ERS-004` | The check refused an erasure before it was logged. | INFO line |  |
-| `SDV-FLD-001` |  | INFO line | No comment in the code; screen words: "A setting of this field isn't valid for it." |
+| `SDV-FLD-001` |  | INFO line | A field's settings are not valid, or not for its type (400); also a sensitivity change that doesn't say yes or no (task 0131). Screen words: "A setting of this field isn't valid for it." |
 | `SDV-FLD-002` | The field has values, so its type, its identifier flag and its sensitivity are locked (409). | INFO line |  |
 | `SDV-FLD-003` | The key is taken by another field, differs from one only in capitals, or somebody changed the field meanwhile (409). | INFO line |  |
 | `SDV-FLD-004` | The field list file can't be read (400). Nothing was changed. | INFO line |  |

@@ -5,7 +5,7 @@
 The V1 release gate is complete.
 
 - Units 0–25: **VERIFIED / FROZEN**
-- latest migration: **010**
+- latest migration at the V1 freeze: **010** (history; today's latest is in `docs/architecture/DATA-MAP.md`)
 - coordinated Unit 25 acceptance: **PASS**
 - final independent freeze review: **PASS**
 - SDV V1: **RELEASE BASELINE / FROZEN**

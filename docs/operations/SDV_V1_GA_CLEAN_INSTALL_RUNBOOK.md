@@ -288,7 +288,7 @@ are checked every 10 seconds.
 
 | Setting | Default | |
 |---|---|---|
-| `platform.monitoring.every` | `60s` | how often a check runs |
+| `platform.monitoring.every` | `60s` | how often the shared platform checks run; Vero's own checks (database schema, database busy, storage, intake attempts, key service, erase log, login system) run every 60 seconds whatever it says |
 | `platform.monitoring.startup-checks` | `true` | stop at the start while the database can't be used |
 | `platform.monitoring.folders.<name>.path` | none | a folder to check too (an export or log folder) |
 

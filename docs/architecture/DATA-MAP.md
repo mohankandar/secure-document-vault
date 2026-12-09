@@ -55,7 +55,7 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 024 | `024-record-sensitivity-levels.sql` | Creates `record_sensitivity_levels`, keyed by record key at first. |
 | 025 | `025-role-separation.sql` | Creates `role_conflict_problems`, `role_group_mappings_seen` and `role_mapping_notices`. The last two are dropped in 035. |
 | 026 | `026-legal-holds.sql` | Creates `legal_holds`. |
-| 027 | `027-access-requests.sql` | Adds the hold display-name columns. Creates `access_requests`. |
+| 027 | `027-access-requests.sql` | Adds the hold display-name columns. Creates `access_requests`. Its comments still name `record_key` / `record_key_sha256`; changeset 048 replaced them with `record_id`. |
 | 028 | `028-sensitivity-level-changes.sql` | Creates `sensitivity_level_changes`. |
 | 029 | `029-document-duplicate-receipts.sql` | Creates `document_duplicate_receipts`. |
 | 030 | `030-tenant-time-zone.sql` | Adds `tenants.time_zone` (dropped in 049). |
