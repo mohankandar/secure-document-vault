@@ -7,6 +7,7 @@ import {
   type ItField, type ItSource, type ItSourceSummary,
 } from './liveApi'
 import { PRODUCT_NAME } from './brand'
+import { failedDocumentWords } from './itStatusRules'
 
 // Task 0010 Part A and A2 (finding 14): sending systems in words, and a three-step editor.
 
@@ -147,7 +148,7 @@ export function Integrations() {
             <p className="muted int-facts">
               Sends documents to {PRODUCT_NAME} through the API.
               {summary && <> {summary.submissionCount.toLocaleString()} {summary.submissionCount === 1 ? 'delivery' : 'deliveries'}, {summary.documentCount.toLocaleString()} {summary.documentCount === 1 ? 'document' : 'documents'}.
-                {summary.lastProcessingFailureAt ? ` Last problem: ${fmtDate(summary.lastProcessingFailureAt)}.` : ' No problems so far.'}</>}
+                {' '}{failedDocumentWords(summary.lastProcessingFailureAt, fmtDate)}</>}
             </p>
           </div>
           <div className="row" style={{ gap: 8, flex: 'none' }}>

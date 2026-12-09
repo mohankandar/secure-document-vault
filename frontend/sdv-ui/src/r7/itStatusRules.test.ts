@@ -1,7 +1,7 @@
 // Task 0116 item 3: IT › Status tiles in plain words.
 import { describe, expect, it } from 'vitest'
 import type { ItSource, LiveStorageVolume } from './liveApi'
-import { problemsTile, signInTile, sourcesTile, storageTile } from './itStatusRules'
+import { failedDocumentWords, problemsTile, signInTile, sourcesTile, storageTile } from './itStatusRules'
 
 const NOW = new Date('2026-12-08T12:00:00Z').getTime()
 const vol = (name: string, pct: number, o: Partial<LiveStorageVolume> = {}): LiveStorageVolume => ({
@@ -55,5 +55,14 @@ describe('Problems tile', () => {
     expect(problemsTile({ problems: 0, attempts: 3 })).toMatchObject({ tone: 'warn', text: '3 unidentified intake attempts in 7 days' })
     expect(problemsTile({ problems: 2, attempts: 1 })).toMatchObject({ tone: 'bad', text: '2 to look at · 1 unidentified intake attempt in 7 days' })
     expect(problemsTile(null).tone).toBe('neutral')
+  })
+})
+
+describe('failedDocumentWords (task 0131, #4)', () => {
+  it('names the arrival of the latest failed document, not a failure time', () => {
+    expect(failedDocumentWords('2026-12-01T10:00:00Z', () => '1 Dec 2026')).toBe('The latest failed document arrived 1 Dec 2026.')
+  })
+  it('says there are none', () => {
+    expect(failedDocumentWords(null, () => 'x')).toBe('No failed documents.')
   })
 })
