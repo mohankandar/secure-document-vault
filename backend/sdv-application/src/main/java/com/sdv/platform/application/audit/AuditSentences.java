@@ -36,6 +36,16 @@ public final class AuditSentences {
             Map.entry("VIEW_RESTRICTIONS", "see the Restrictions page"),
             Map.entry("VIEW_TECHNICAL_FAILURES", "see problems and the audit"));
 
+    /**
+     * Task 0124 (Q-23): why a download failed, by its code, word for word as {@code DOWNLOAD_FAILURE_WORDS} in
+     * {@code auditWords.ts} (docs/api/error-codes.md). {@code auditWords.test.ts} reads both tables and fails when they
+     * differ. A code not listed reads "but it failed".
+     */
+    static final Map<String, String> DOWNLOAD_FAILURE_WORDS = Map.of(
+            "SDV-DOC-007", "Vero couldn’t verify it, so nothing was sent",
+            "SDV-DOC-008", "it had just been changed",
+            "SDV-DOC-009", "it stopped part-way");
+
     /** Task 0026: what a refused DOCUMENT_ACCESS_REFUSED tried, in words. */
     private static final Map<String, String> ATTEMPT_WORDS = Map.ofEntries(
             Map.entry("OPEN", "open"), Map.entry("PAGE", "load a page of"), Map.entry("PREVIEWS", "see the pages of"),
@@ -75,7 +85,12 @@ public final class AuditSentences {
             case "DOCUMENT_PREVIEWED" -> d.path("inPlace").asBoolean(false) ? w + " saw the first page of " + f + " in Records" : w + " looked at the page previews of " + f;
             case "DOCUMENT_TEXT_SEARCHED" -> w + " searched the text of " + f;
             case "DOCUMENT_DOWNLOADED" -> w + " downloaded " + f;
-            case "DOCUMENT_DOWNLOAD_FAILED" -> w + " tried to download " + f + ", but it failed";
+            case "DOCUMENT_DOWNLOAD_FAILED" -> {
+                // Task 0124 (Q-23): the failure's code says why, as on the screen.
+                String code = d.path("code").isString() ? d.path("code").asString() : null;
+                String why = code == null ? null : DOWNLOAD_FAILURE_WORDS.get(code);
+                yield why != null ? w + " tried to download " + f + ", but " + why + " (" + code + ")" : w + " tried to download " + f + ", but it failed";
+            }
             case "DOCUMENT_PRINTED" -> w + " printed " + f;
             case "DOCUMENT_TAG_ADDED" -> w + " tagged " + f;
             case "DOCUMENT_COMMENT_ADDED" -> w + " commented on " + f;

@@ -131,6 +131,20 @@ describe('item 3: quiet level chips, and Admin\'s group switch as a segmented co
   })
 })
 
+describe('task 0124: the viewer at 1180', () => {
+  it('the details tabs sit closer, scroll sideways and fade out at the end, with room for the last tab', () => {
+    const tabs = rule('.vw-info-head .v-tabs')
+    expect(tabs).toContain('gap: 0')
+    expect(tabs).toContain('overflow-x: auto')
+    expect(tabs).toContain('padding: 0 24px 0 4px')
+    expect(tabs).toMatch(/mask-image: linear-gradient\(to right, var\(--ink\) calc\(100% - 24px\), transparent\)/)
+    expect(rule('.vw-info-head .v-tab')).toContain('padding: 0 6px')
+  })
+  it('from 1024 px the header keeps a 24 px gutter on the right', () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{[^@]*\.vw-bar \{ gap: 14px; padding: 0 24px 0 16px; \}/)
+  })
+})
+
 describe('item 4: Records at iPad portrait', () => {
   const field = (key: string, label: string) => ({ key, label, type: 'STRING' as const, identifier: false, searchable: true, mode: 'EXACT' as never, normalization: 'NONE' as const })
   const source: Source = { id: 'los', key: 'los', name: 'Loan Origination', status: 'ACTIVE', hasRecords: true, lastDeliveredAt: null, fields: [field('contract', 'Contract number'), field('borrower', 'Borrower')] }

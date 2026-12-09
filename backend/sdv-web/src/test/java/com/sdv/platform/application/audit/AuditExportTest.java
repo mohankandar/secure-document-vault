@@ -186,6 +186,13 @@ class AuditExportTest {
         assertEquals("Ari Admin searched records and found 2 while typing", s.apply("BUSINESS_SEARCH", "{\"criteriaCount\":0,\"resultCount\":2,\"anywhere\":true,\"live\":true}"));
         assertEquals("Ari Admin searched records while typing", s.apply("BUSINESS_SEARCH", "{\"live\":true}"));
         assertEquals("Ari Admin loaded page 3 of a document", s.apply("DOCUMENT_PAGE_VIEWED", "{\"page\":3}"));
+        // Task 0124 (Q-23): a failed download says why by its code, as the screen does; an unknown or missing code does not.
+        assertEquals("Ari Admin tried to download a document, but Vero couldn’t verify it, so nothing was sent (SDV-DOC-007)", s.apply("DOCUMENT_DOWNLOAD_FAILED", "{\"code\":\"SDV-DOC-007\"}"));
+        assertEquals("Ari Admin tried to download a document, but it had just been changed (SDV-DOC-008)", s.apply("DOCUMENT_DOWNLOAD_FAILED", "{\"code\":\"SDV-DOC-008\"}"));
+        assertEquals("Ari Admin tried to download a document, but it stopped part-way (SDV-DOC-009)", s.apply("DOCUMENT_DOWNLOAD_FAILED", "{\"code\":\"SDV-DOC-009\"}"));
+        assertEquals("Ari Admin tried to download a document, but it failed", s.apply("DOCUMENT_DOWNLOAD_FAILED", "{\"code\":\"SDV-DOC-999\"}"));
+        assertEquals("Ari Admin tried to download a document, but it failed", s.apply("DOCUMENT_DOWNLOAD_FAILED", null));
+        assertEquals("Ari Admin tried to download a document, but it failed", s.apply("DOCUMENT_DOWNLOAD_FAILED", "{\"code\":7}"));
         assertEquals("Ari Admin sent a document again; Vero kept the copy it already had", s.apply("DOCUMENT_DUPLICATE_RECEIVED", null));
         // Task 0032.
         assertEquals("Ari Admin sent an uncorrected copy of a corrected document; nothing was stored", s.apply("DOCUMENT_UNCORRECTED_COPY_RECEIVED", null));
