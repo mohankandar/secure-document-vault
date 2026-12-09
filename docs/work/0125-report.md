@@ -85,6 +85,9 @@ The local `sdv_vero` database was one changeset behind. `Start-SDV-Local.ps1` re
   - "Approvals, legal holds, requester notices and the audit level filter (task 0030)": passed.
   - "Platform Operations Administrator screens": failed twice on the old count of 3 services, which is expected, since Storage was added on purpose. It passed after the check was updated.
 
+## CI
+The first CI run of PR #114 failed in `backend`: `RequestReadStatePostgresTest` reused tenant ID `…0000e1`, which `LegalHoldPostgresTest` and `DuplicateIntakePostgresTest` also use. CI runs every Postgres test against one database, whereas the upgrade check gives each its own fresh one. The test now uses its own ID range (`…0125e1` and up). No product code changed.
+
 ## Maps
 - `NOTIFICATIONS-MAP.md`: the read state is now kept on the server.
 - `APPROVALS-MAP.md`: the read-state process and rule, and the three new source files.

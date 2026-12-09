@@ -29,22 +29,22 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @EnabledIfEnvironmentVariable(named = "SDV_IT_JDBC_URL", matches = "jdbc:postgresql://localhost:5433/sdv_schema_test(_[1-9])?")
 class RequestReadStatePostgresTest {
-    private static final UUID T1 = UUID.fromString("10000000-0000-0000-0000-0000000000e1");
-    private static final UUID T2 = UUID.fromString("10000000-0000-0000-0000-0000000000e2");
-    private static final UUID S1 = UUID.fromString("20000000-0000-0000-0000-0000000000e1");
-    private static final UUID S2 = UUID.fromString("20000000-0000-0000-0000-0000000000e2");
-    private static final UUID SUB1 = UUID.fromString("30000000-0000-0000-0000-0000000000e1");
-    private static final UUID SUB2 = UUID.fromString("30000000-0000-0000-0000-0000000000e2");
-    private static final UUID D1 = UUID.fromString("41000000-0000-0000-0000-0000000000e1");
-    private static final UUID D2 = UUID.fromString("41000000-0000-0000-0000-0000000000e2");
+    private static final UUID T1 = UUID.fromString("10000000-0000-0000-0000-0000000125e1");
+    private static final UUID T2 = UUID.fromString("10000000-0000-0000-0000-0000000125e2");
+    private static final UUID S1 = UUID.fromString("20000000-0000-0000-0000-0000000125e1");
+    private static final UUID S2 = UUID.fromString("20000000-0000-0000-0000-0000000125e2");
+    private static final UUID SUB1 = UUID.fromString("30000000-0000-0000-0000-0000000125e1");
+    private static final UUID SUB2 = UUID.fromString("30000000-0000-0000-0000-0000000125e2");
+    private static final UUID D1 = UUID.fromString("41000000-0000-0000-0000-0000000125e1");
+    private static final UUID D2 = UUID.fromString("41000000-0000-0000-0000-0000000125e2");
     /** Alice's in T1: approved, declined, waiting, expired with nobody deciding. */
-    private static final UUID A_APPROVED = UUID.fromString("50000000-0000-0000-0000-0000000000e1");
-    private static final UUID A_DECLINED = UUID.fromString("50000000-0000-0000-0000-0000000000e2");
-    private static final UUID A_WAITING = UUID.fromString("50000000-0000-0000-0000-0000000000e3");
-    private static final UUID A_EXPIRED = UUID.fromString("50000000-0000-0000-0000-0000000000e4");
+    private static final UUID A_APPROVED = UUID.fromString("50000000-0000-0000-0000-0000000125e1");
+    private static final UUID A_DECLINED = UUID.fromString("50000000-0000-0000-0000-0000000125e2");
+    private static final UUID A_WAITING = UUID.fromString("50000000-0000-0000-0000-0000000125e3");
+    private static final UUID A_EXPIRED = UUID.fromString("50000000-0000-0000-0000-0000000125e4");
     /** Bob's in T1; Alice's (same subject) in T2. */
-    private static final UUID B_APPROVED = UUID.fromString("50000000-0000-0000-0000-0000000000e5");
-    private static final UUID A_OTHER_ENTITY = UUID.fromString("50000000-0000-0000-0000-0000000000e6");
+    private static final UUID B_APPROVED = UUID.fromString("50000000-0000-0000-0000-0000000125e5");
+    private static final UUID A_OTHER_ENTITY = UUID.fromString("50000000-0000-0000-0000-0000000125e6");
     private static final String ALICE = "alice-0125";
     private static final String BOB = "bob-0125";
 
