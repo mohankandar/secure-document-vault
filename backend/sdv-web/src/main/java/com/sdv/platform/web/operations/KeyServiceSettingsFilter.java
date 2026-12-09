@@ -17,7 +17,8 @@ import java.util.zip.ZipOutputStream;
  * takes out of the bundle's {@value #CONFIGURATION} every setting of the key service ({@code platform.crypto.*},
  * {@code spring.cloud.vault.*}) and every setting named like a role ID or a secret ID, before the bundle leaves Vero.
  * Every other entry is copied as it is; the manifest's checksum of the changed entry is written again, so the bundle
- * still checks. A bundle that can't be read is refused (fail closed); nothing is sent then.
+ * still checks. A bundle that can't be read is refused (fail closed); nothing is sent then. So is one whose manifest
+ * doesn't list the changed entry's checksum where it is expected (task 0131).
  */
 public final class KeyServiceSettingsFilter {
     static final String CONFIGURATION = "configuration.properties";
@@ -39,6 +40,11 @@ public final class KeyServiceSettingsFilter {
         ByteArrayOutputStream out = new ByteArrayOutputStream(bundle.length);
         int entries = 0;
         String newSum = null;
+        // Task 0131 (#44): a changed settings entry whose checksum line isn't rewritten would leave a bundle that
+        // fails its own check, so the bundle is refused instead (fail closed).
+        boolean changed = false;
+        boolean manifestSeen = false;
+        boolean sumWritten = false;
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(bundle));
              ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             for (ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
@@ -46,11 +52,18 @@ public final class KeyServiceSettingsFilter {
                 if (CONFIGURATION.equals(e.getName())) {
                     String oldSum = sha256(content);
                     content = settings(content);
-                    newSum = oldSum + " " + sha256(content);
-                } else if (MANIFEST.equals(e.getName()) && newSum != null) {
-                    String[] sums = newSum.split(" ");
-                    content = new String(content, StandardCharsets.UTF_8).replace("sha256 " + sums[0] + "  " + CONFIGURATION,
-                            "sha256 " + sums[1] + "  " + CONFIGURATION).getBytes(StandardCharsets.UTF_8);
+                    String filteredSum = sha256(content);
+                    newSum = oldSum + " " + filteredSum;
+                    changed = !oldSum.equals(filteredSum);
+                } else if (MANIFEST.equals(e.getName())) {
+                    manifestSeen = true;
+                    if (newSum != null) {
+                        String[] sums = newSum.split(" ");
+                        String manifest = new String(content, StandardCharsets.UTF_8);
+                        String line = "sha256 " + sums[0] + "  " + CONFIGURATION;
+                        sumWritten = manifest.contains(line);
+                        content = manifest.replace(line, "sha256 " + sums[1] + "  " + CONFIGURATION).getBytes(StandardCharsets.UTF_8);
+                    }
                 }
                 ZipEntry copy = new ZipEntry(e.getName());
                 if (e.getLastModifiedTime() != null) copy.setLastModifiedTime(e.getLastModifiedTime());
@@ -61,6 +74,7 @@ public final class KeyServiceSettingsFilter {
             }
         }
         if (entries == 0) throw new IOException("The diagnostic bundle could not be read.");
+        if (changed && manifestSeen && !sumWritten) throw new IOException("The diagnostic bundle's checksum list could not be brought up to date.");
         return out.toByteArray();
     }
 
