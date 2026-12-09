@@ -1621,9 +1621,16 @@ const IPAD_SHOTS: Shot[] = [
 const DARK_SHOTS: Shot[] = [{ width: 1440, height: 1000, theme: 'dark' }]
 const IPAD_START = { width: 1180, height: 820 }
 
-async function v2Shots(page: Page, testInfo: TestInfo, name: string, shots: Shot[]) {
+// Task 0121 (machine safety, after the 2026-12-08 14:09 log-out): one theme per run. SDV_TOUR_THEME=light|dark keeps only
+// that theme's shots; unset keeps both. SDV_TOUR_SHOTS names the folder under .runtime/ui-checks (default 0117).
+const TOUR_THEME = process.env.SDV_TOUR_THEME === 'light' || process.env.SDV_TOUR_THEME === 'dark' ? process.env.SDV_TOUR_THEME : null
+const TOUR_SHOTS = /^[A-Za-z0-9_-]+$/.test(process.env.SDV_TOUR_SHOTS ?? '') ? process.env.SDV_TOUR_SHOTS! : '0117'
+
+async function v2Shots(page: Page, testInfo: TestInfo, name: string, allShots: Shot[]) {
+  const shots = TOUR_THEME ? allShots.filter((s) => s.theme === TOUR_THEME) : allShots
+  if (shots.length === 0) return
   const back = page.viewportSize() ?? { width: 1440, height: 1000 }
-  const folder = path.resolve(process.cwd(), '..', '..', '.runtime', 'ui-checks', '0117')
+  const folder = path.resolve(process.cwd(), '..', '..', '.runtime', 'ui-checks', TOUR_SHOTS)
   fs.mkdirSync(folder, { recursive: true })
   const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   for (const shot of shots) {

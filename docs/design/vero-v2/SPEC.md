@@ -9,9 +9,9 @@ Written by the SDV design chat. The owner approved every board in `boards/` and 
 ## 1. Owner standards
 - Hero screens: professional, calm, powerful; never amateur, never "dumb".
 - Tabs only, never left menus. Every page also works on iPad (portrait 820×1180, touch targets ≥ 44 px).
-- LexaVault family look: IBM Plex Sans / Mono, ink + white, yellow only for "needs you", 6 px corners, one filled (primary) button per screen area.
+- Family look: IBM Plex Sans / Mono, ink + white, yellow only for "needs you", 6 px corners, one filled (primary) button per screen area.
 - Full-width frame: every page starts at the same left edge (24 px gutter), nothing centred. Tables use the full width; forms and long text keep a reading width, left-aligned.
-- Panels open **on top of the list from the right** (LexaVault case panel pattern), never as a column that squeezes the list. × closes; Esc closes.
+- Panels open **on top of the list from the right** (case panel pattern), never as a column that squeezes the list. × closes; Esc closes.
 - Light and dark themes (account menu: Light / Dark / System), every colour from tokens.
 - Name "Vero" comes from `brand.ts` (`PRODUCT_NAME`); never hard-code it.
 
@@ -32,7 +32,7 @@ Written by the SDV design chat. The owner approved every board in `boards/` and 
 | ok bg / text | #e3f1ea / #155c3a | #12352a / #7fd1a8 |
 | bad bg / text | #f8e5e3 / #8f2a20 | #3d1714 / #f19a8f |
 | document page | #fdfdfc, text #1b1d20 (stays light in dark theme) | same |
-Kind colours (tile bottom edges, dots): blue #3d63c7, green #1f8a70, grey #626872, red #c43d30, orange #c76a1f.
+Kind colours (dots and small marks only, never tile edges): blue #3d63c7, green #1f8a70, grey #626872, red #c43d30, orange #c76a1f. Tiles are neutral; only a tile with something waiting for this person gets the yellow needs-you mark (owner-approved polish, 0120).
 Motion: buttons press `scale(.97)` 160 ms `cubic-bezier(.23,1,.32,1)`; panels slide in 200–250 ms ease-out, out faster; hover effects only under `(hover:hover) and (pointer:fine)`; under reduced motion nothing moves, opacity only. No animation on keyboard-triggered actions.
 
 ## 3. App frame (every page) — boards: all; SharedScreens
@@ -43,7 +43,7 @@ Motion: buttons press `scale(.97)` 160 ms `cubic-bezier(.23,1,.32,1)`; panels sl
 - Error card: title, one plain sentence, **Try again** (primary) and **Details for support** (reference, copy).
 - Messages after an action (toasts): bottom-left, ink background, one at a time, 6 s, errors stay until closed.
 - Signed out / sign-in ended / sign-in errors / choose an entity / activate the first entity: centred card (SharedScreens), today's exact sentences.
-- Company sign-in page (Keycloak theme for the platform realm): mark, IBM Plex, ink button, light and dark; a customer's own IdP page (Okta, Entra) is theirs and unchanged.
+- Company sign-in page (the platform's own sign-in page): mark, IBM Plex, ink button, light and dark; a customer's own sign-in system's page is theirs and unchanged.
 
 ## 4. Records (search + results + documents) — boards: RecordsC (+Dark), RecordsResults (record panel), IpadV2
 One page. Before a search: greeting, search box, filter row, then **Recently viewed** (each row has "Open documents →") and **Needs attention** side by side. After a search the box stays in place and the results replace those two cards.
@@ -70,8 +70,8 @@ One page. Before a search: greeting, search box, filter row, then **Recently vie
 - iPad: rail and side tabs as sheets; floating page/zoom bar; swipe pages, pinch zoom.
 
 ## 6. For you — boards: ForYouV2 (+Dark; tweak `view`), IpadV2
-LexaVault Cases pattern.
-- Tiles by kind with counts and coloured bottom edge (Downloads, Prints, Lower level, Legal holds, Quarantine releases); a tile filters the list.
+Cases pattern of the product family.
+- Neutral tiles by kind with counts (Downloads, Prints, Lower level, Legal holds, Quarantine releases); a tile filters the list.
 - One yellow line: "Needs you: N" + "oldest … · N expires today · requests nobody decides expire after 7 days and the requester is told". When nothing waits: green "All clear".
 - Requested by, Group by contract, Oldest/Newest first.
 - Folding groups: **Needs you** (open; light contract headers), **Updates** (corrected document … Mark as read), **Decided recently** (last 30 days).
@@ -100,4 +100,4 @@ Built in **0110** together with the roles change: Business admin Records is read
 Every page above has a state there: Records start/results/record sheet/filters sheet, Viewer (+ Restricted steward), For you (+ decision sheet), Quarantine, Business admin (rules, oversight, records), IT, Operations, Let IT look both sides, sign-in ended. Top tabs scroll sideways; panels become bottom sheets; tables become rows; ≥ 44 px targets.
 
 ## 11. Review comments behind this design
-Owner comments 1–11 of 2026-12-07 (project doc `claude/Vero-Redesign-Review-Comments-2026-12-07.md`), summarised in §1–§10. Roles: `docs/product/ROLES-AND-ACCESS.md` as changed by 0110 (no Auditor role).
+Owner comments 1–11 of 2026-12-07 (owner's review notes), summarised in §1–§10. Roles: `docs/product/ROLES-AND-ACCESS.md` as changed by 0110 (no Auditor role).

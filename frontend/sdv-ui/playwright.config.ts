@@ -30,6 +30,9 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 1000 },
+        // Task 0121 (machine safety, after the 2026-12-08 14:09 log-out under the tour's load): screenshots don't need
+        // the GPU. One worker (above) means one browser for the whole run, with a new context per test.
+        launchOptions: { args: ['--disable-gpu', '--disable-gpu-compositing'] },
       },
     },
     {
