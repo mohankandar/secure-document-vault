@@ -1,6 +1,6 @@
 import type { LicenceView } from './licenceWords'
 import type { BusinessNotifications, EventChange, EventRow, ItNotifications, Recipient, ZoneSource } from './notificationWords'
-import { ApiRequestError, roleApi, contentBinary, contentDownload, contentExport, type RegisteredExport, type SessionInfo, type SearchSchema, type SearchResponse, type BusinessRecord, type RecordSummary, type SearchSource, type SensitivityLevel } from '../api'
+import { ApiRequestError, roleApi, contentBinary, contentDownload, contentExport, contentNamedBinary, type RegisteredExport, type SessionInfo, type SearchSchema, type SearchResponse, type BusinessRecord, type RecordSummary, type SearchSource, type SensitivityLevel } from '../api'
 import type { Field, Source, RecordItem, Doc } from './model'
 import type { SignInTestAnswer } from './signInTestWords'
 import type { ItLook } from './itLookRules'
@@ -264,7 +264,8 @@ export const serviceChecks=(role:'platform'|'tenantIt')=>roleApi<{checks:Service
 export const diagnosticBundle=(role:'platform'|'tenantIt')=>contentBinary('/api/v1/operations/diagnostic-bundle',role)
 /** Task 0075: the licence and this entity's use of it. */
 export const licenceView=(role:'businessAdmin'|'tenantIt')=>roleApi<LicenceView>('/api/v1/admin/licence',role)
-export const usageExport=(startAgain:boolean)=>contentBinary('/api/v1/admin/licence/usage-export?startAgain='+startAgain,'tenantIt','POST')
+/** Task 0131 (#41): with the server's file name (vero-usage-<from>-to-<to>.json). */
+export const usageExport=(startAgain:boolean)=>contentNamedBinary('/api/v1/admin/licence/usage-export?startAgain='+startAgain,'tenantIt','POST')
 export const opsRetention=()=>roleApi<OpsRetention>('/api/v1/operations/retention-status','platform')
 
 /** Thresholds left out use the tenant's standard warning and stop levels. */

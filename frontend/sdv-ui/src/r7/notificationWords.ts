@@ -118,7 +118,10 @@ export function appAddressNote(c: Pick<Channels, 'appAddress' | 'connected'>): s
 export function confirmedWords(r: Pick<Recipient, 'confirmed'>): string | null {
   return r.confirmed === false ? 'Not confirmed: this person has not signed in with this role in the last 30 days (or ever), so gets no messages. Ask them to sign in.' : null
 }
-export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
+/** Task 0131 (#32): the server's limits (RecipientListService: USER_ID, EMAIL), so the form never takes more. */
+export const RECIPIENT_USER_ID_MAX = 128
+export const RECIPIENT_EMAIL_MAX = 254
+export const validEmail = (v: string) => v.trim().length <= RECIPIENT_EMAIL_MAX && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 
 /** What a row may be changed to: a critical row stays on, and keeps to the frequencies allowed for it. */
 export function draftProblem(d: EventRow): string | null {
