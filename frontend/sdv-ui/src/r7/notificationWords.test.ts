@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DESTINATION_FAILURE_WORDS, destinationFailureWords,
-  allowedFrequencies, byRole, changeOf, channelWords, chatDestinations, draftProblem, entityZoneWords, frequencyWords, hasChange, roleListWords, stateTone,
+  allowedFrequencies, byRole, changeOf, channelWords, chatDestinations, draftProblem, entityZoneWords, frequencyName, hasChange, roleListWords, stateTone,
   RECIPIENT_EMAIL_MAX, RECIPIENT_USER_ID_MAX, appAddressNote, confirmedWords, validDailyAt, validEmail, validZone, zoneSourceWords, type Destination, type EventRow, type Recipient,
 } from './notificationWords'
 
@@ -9,11 +9,11 @@ const dest = (id: string, channel: Destination['channel']): Destination => ({ id
 const person = (recipientId: string, role: string): Recipient => ({ recipientId, role, userId: 'u-' + recipientId, email: recipientId + '@example.com', addedBy: 'admin', addedAt: '2026-11-01T10:00:00Z' })
 
 describe('how often, in words (task 0081)', () => {
-  it('names each frequency, with the time for once a day', () => {
-    expect(frequencyWords('IMMEDIATELY', null)).toBe('Immediately')
-    expect(frequencyWords('EVERY_HOUR', null)).toBe('Every hour')
-    expect(frequencyWords('EVERY_4_HOURS', null)).toBe('Every 4 hours')
-    expect(frequencyWords('ONCE_A_DAY', '08:30')).toBe('Once a day at 08:30')
+  it('names each frequency (task 0136: the words with the time went, nothing used them)', () => {
+    expect(frequencyName('IMMEDIATELY')).toBe('Immediately')
+    expect(frequencyName('EVERY_HOUR')).toBe('Every hour')
+    expect(frequencyName('EVERY_4_HOURS')).toBe('Every 4 hours')
+    expect(frequencyName('ONCE_A_DAY')).toBe('Once a day')
   })
   it('a critical event goes at once or every hour only', () => {
     expect(allowedFrequencies(true)).toEqual(['IMMEDIATELY', 'EVERY_HOUR'])

@@ -27,11 +27,9 @@ type Props = {
   commandShortcut?: string
   /** Right-hand side, normally the AccountMenu. */
   account: ReactNode
-  /** Development-only content placed before the account button. */
-  extra?: ReactNode
 }
 
-export function TopBar({ productName, mark, tabs, currentTabId, onSelectTab, onOpenCommand, commandLabel = 'Go to…', commandShortcut = 'Ctrl K', account, extra }: Props) {
+export function TopBar({ productName, mark, tabs, currentTabId, onSelectTab, onOpenCommand, commandLabel = 'Go to…', commandShortcut = 'Ctrl K', account }: Props) {
   return (
     <header className="tb">
       <a className="tb-brand" href="#/" aria-label={`${productName} home`} onClick={(e) => { e.preventDefault(); if (tabs[0]) onSelectTab(tabs[0].id) }}>{mark}<span>{productName}</span></a>
@@ -51,7 +49,6 @@ export function TopBar({ productName, mark, tabs, currentTabId, onSelectTab, onO
           <Search size={16} aria-hidden /><span>{commandLabel}</span><kbd>{commandShortcut}</kbd>
         </button>
       )}
-      {extra}
       {account}
     </header>
   )

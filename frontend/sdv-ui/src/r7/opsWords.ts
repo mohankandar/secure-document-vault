@@ -164,8 +164,6 @@ export function asLiveVolume(v: OpsDetail['storageVolumes'][number]): LiveStorag
   }
 }
 
-/** A volume IT set offline, read only or to be emptied is on purpose: never counted as needing attention. */
-export const setOnPurpose = (state: string) => state === 'OFFLINE' || state === 'READ_ONLY' || state === 'DRAINING'
 /** Only unexpected states count: a volume in use or standby that is nearly full, full, or can't be reached. */
 export const volumeNeedsAttention = (v: LiveStorageVolume) => v.volume.state === 'ACTIVE'
   && (!!v.observationError || v.stopWriteThresholdReached || v.warningThresholdReached || !v.capacity?.writable)

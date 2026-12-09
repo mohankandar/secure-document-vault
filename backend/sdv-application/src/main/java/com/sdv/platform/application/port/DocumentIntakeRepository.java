@@ -23,7 +23,6 @@ public interface DocumentIntakeRepository {
     Optional<Document> findByProducerIdempotencyKey(UUID tenantId, UUID sourceId, UUID submissionId, String producerIdempotencyKey);
     List<Document> findDocuments(UUID tenantId, UUID sourceId, UUID submissionId);
 
-    long countDocuments(UUID tenantId, UUID submissionId);
     long sumContentBytes(UUID tenantId, UUID submissionId);
 
     // ------------------------------------------------------------------ task 0031: exact duplicates

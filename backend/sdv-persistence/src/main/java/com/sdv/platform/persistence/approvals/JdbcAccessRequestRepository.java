@@ -4,7 +4,6 @@ import com.sdv.platform.persistence.business.PrimaryIdentifierSql;
 import com.sdv.platform.domain.error.InternalCheckFailed;
 import com.sdv.platform.application.approvals.AccessRequestKind;
 import com.sdv.platform.application.approvals.AccessRequestStatus;
-import com.sdv.platform.application.business.RecordKey;
 import com.sdv.platform.application.port.AccessRequestRepository;
 import com.sdv.platform.domain.document.SensitivityLevel;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;

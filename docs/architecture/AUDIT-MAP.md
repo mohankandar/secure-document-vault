@@ -126,7 +126,7 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `IT_LOOK_REFUSED` | `ItLookService` (DENIED) | yes | yes |
 | `LEGAL_HOLD_PLACED` | `LegalHoldService` (APP/legalhold) | yes | yes |
 | `LEGAL_HOLD_RELEASED` | `LegalHoldService` | yes | yes |
-| `LEGAL_HOLD_RELEASE_REFUSED` | `LegalHoldService` | yes | yes |
+| `LEGAL_HOLD_RELEASE_REFUSED` | none since task 0136 (the direct release was deleted); the words stay for rows written before | yes | yes |
 | `METADATA_BEHAVIOR_REVISED` | `MetadataFieldAdminService` (APP/metadata) | yes | yes |
 | `METADATA_DISPLAY_ORDER_UPDATED` | `MetadataFieldAdminService` | yes | yes |
 | `METADATA_FIELD_CREATED` | `MetadataFieldAdminService` | yes | yes |
@@ -247,7 +247,6 @@ Frontend: `frontend/sdv-ui/src/r7/auditReportWords.test.ts`, `auditIntegrity.tes
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditSealKeys.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditSealer.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/PageViewAuditPort.java`
-`backend/sdv-audit/src/main/java/com/sdv/platform/audit/AuditModule.java`
 `backend/sdv-domain/src/main/java/com/sdv/platform/domain/audit/AuditEvent.java`
 `backend/sdv-domain/src/main/java/com/sdv/platform/domain/audit/AuditOutcome.java`
 `backend/sdv-domain/src/main/java/com/sdv/platform/domain/audit/AuditSeal.java`
@@ -284,9 +283,7 @@ Related code mapped in other areas: `OperationsController` and `JdbcOperationalR
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditSentences.java:22` | fixed | The capability words use `DOWNLOAD_PDF`, but the capability is `DOWNLOAD_CURRENT_PDF` (`Capability.java`), so a refused download reads "tried to do something without permission" in the export; the screen copy has the same key (`auditWords.ts:24`). **Fixed in task 0131:** the key is `DOWNLOAD_CURRENT_PDF` in both lists; `CapabilityWordsTest` checks every key in both is a real capability (`AuditExportTest`'s data corrected to the real name). |
 | `frontend/sdv-ui/src/r7/auditReportWords.ts:48` | fixed | The screen writes the level filter in words ("Level: Confidential") and says it matches the report's stamp, but the stamp in the CSV and PDF writes the code ("Level: CONFIDENTIAL", `SealedAuditCsv.java:58`). **Fixed in task 0131:** the stamp writes the level in words too (`SealedAuditCsv.levelName`, so the CSV and the PDF; `SealedAuditStampWordsTest`). |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:146` | fixed | A failed register or audit write answers `SDV-SYS-017` (`InternalCheckFailed.auditNotWritten`), while `docs/api/error-codes.md:558` documents `SDV-AUD-016` for it; `SdvErrorCode.AUD_016` is never used in main code. **Fixed in task 0132.** |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:300` | unused | `text(byte[])` has no caller in main or test code. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditQueryService.java:244` | fixed | The Javadoc for `levelFilter` (SDV-SEN-019) sits above `sealedEntries`, directly before that method's own Javadoc, so it documents nothing. **Fixed in task 0132.** |
-| `backend/sdv-audit/src/main/java/com/sdv/platform/audit/AuditModule.java:7` | unused | The `sdv-audit` module holds only this empty placeholder class (no callers); the audit code lives in `sdv-application`, `sdv-persistence` and `sdv-web`. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java:61` | fixed | The register lists only the newest 200 reports and has no paging (`AuditReportController.java:51`), so older reports can't be found on screen; no guide says so. **Fixed in task 0132.** |
 | `frontend/sdv-ui/src/r7/AuditReports.tsx:38` | fixed | The register is requested before the `can('GENERATE_AUDIT_REPORT')` check at line 44, so a person without the capability who reaches the tab sends a refused request that is audited as `AUTHORIZATION_DENIED`. **Fixed in task 0131:** the register is asked for only when the person may generate reports (`loadIfAllowed`, `auditReportsLoad.test.ts`). |
 | `docs/guides/business-admin-guide.md:174` | fixed | The guide sends Business Admins to "the audit" (and `Reports.tsx:376` says "Who and when is in the audit trail"), but the audit list needs `VIEW_TECHNICAL_FAILURES`, which a Business Admin doesn't have (`OperationsController.java:120`, `RoleCapabilities.java:29`). **Fixed in task 0132.** |

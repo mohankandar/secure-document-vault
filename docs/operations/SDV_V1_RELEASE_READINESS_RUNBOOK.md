@@ -10,27 +10,13 @@ The V1 release gate is complete.
 - final independent freeze review: **PASS**
 - SDV V1: **RELEASE BASELINE / FROZEN**
 
-The historical Unit 25 orchestrator remains in the repository as release evidence/regression tooling.
-
-## GA cut
-
-Generate the final 1.0.0 source distribution from the exact Unit-25-passing workspace:
-
-```powershell
-.\New-SDV-V1-GAPackage.ps1 -OutputDirectory .\release
-```
-
-The GA cut produces:
-
-- `release\sdv-v1-1.0.0-source.zip`
-- `release\sdv-v1-1.0.0-source.zip.sha256`
-- `release\sdv-v1-ga-manifest.json`
-
-The packager is pinned to `1.0.0`, verifies the frozen migration ceiling and Unit 21 auth isolation guard, requires the validated frontend lock, applies the frozen security exclusion policy, verifies the completed archive/checksum/manifest, and extracts the archive as an integrity check.
+The Unit 25 orchestrator and the V1 source packagers (`New-SDV-V1-GAPackage.ps1`, `New-SDV-V1-ReleasePackage.ps1`) were
+deleted in task 0136: they needed files that no longer exist. Today's customer package is made by `New-SDV-Package.ps1`
+(`docs/architecture/SETUP-INSTALL-MAP.md`).
 
 ## Required clean-install proof
 
-A GA source cut is not pilot-ready until that **exact archive/hash** passes the clean-install acceptance on a fresh Windows machine or VM.
+A package is not pilot-ready until that **exact archive/hash** passes the clean-install acceptance on a fresh Windows machine or VM.
 
 Follow:
 

@@ -77,37 +77,6 @@ public class OperationsService {
         this.unidentified = unidentified;
     }
 
-    public CapacityBanner capacityBanner(UUID tenantId) {
-        requireActiveTenant(tenantId);
-        List<StorageVolumeView> views;
-        try {
-            views = storage.list(tenantId);
-        } catch (RuntimeException ex) {
-            return new CapacityBanner("ATTENTION", true,
-                    "Storage capacity cannot be verified right now. Technical administrators should review storage health.",
-                    0, 1, clock.instant());
-        }
-
-        int warning = 0;
-        int critical = 0;
-        for (StorageVolumeView view : views) {
-            if (view.volume().state() == StorageVolumeState.OFFLINE) continue;
-            if (view.observationError() != null || view.stopWriteThresholdReached()) critical++;
-            else if (view.warningThresholdReached()) warning++;
-        }
-        if (critical > 0) {
-            return new CapacityBanner("CRITICAL", true,
-                    "Document storage requires immediate technical attention. New document custody may be restricted.",
-                    warning, critical, clock.instant());
-        }
-        if (warning > 0) {
-            return new CapacityBanner("WARNING", true,
-                    "Document storage has reached its configured capacity warning threshold.",
-                    warning, 0, clock.instant());
-        }
-        return new CapacityBanner("NORMAL", false, null, 0, 0, clock.instant());
-    }
-
     /**
      * Task 0027 (0.4, separation rule 4): Problems never show a file name, at any level (none is read). Each document
      * problem carries its effective level instead, with its received date and page count; the record's primary
@@ -323,14 +292,6 @@ public class OperationsService {
 
     @FunctionalInterface private interface LongSupplier { long get(); }
     @FunctionalInterface private interface ListSupplier<T> { List<T> get(); }
-
-    public record CapacityBanner(
-            String severity,
-            boolean visible,
-            String message,
-            int warningVolumeCount,
-            int criticalVolumeCount,
-            Instant observedAt) { }
 
     /**
      * One service's health. Task 0125 (Q-16): {@code responseTimeMs} is how long the server's own check of this

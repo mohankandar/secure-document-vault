@@ -1,7 +1,6 @@
 package com.sdv.platform.persistence.business;
 
 import com.sdv.platform.domain.error.InternalCheckFailed;
-import com.sdv.platform.application.business.RecordKey;
 import com.sdv.platform.application.port.RecordSensitivityRepository;
 import com.sdv.platform.domain.document.SensitivityLevel;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;

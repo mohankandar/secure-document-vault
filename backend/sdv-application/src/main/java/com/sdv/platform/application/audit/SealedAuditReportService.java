@@ -305,10 +305,6 @@ public class SealedAuditReportService {
         }
     }
 
-    static String text(byte[] csv) {
-        return new String(csv, StandardCharsets.UTF_8);
-    }
-
     /**
      * Task 0133 (design section 7): how many of the report's rows are sealed, their chain numbers, and what the audit
      * check found for this entity when the report was made (an incremental check runs first). Numbers only.

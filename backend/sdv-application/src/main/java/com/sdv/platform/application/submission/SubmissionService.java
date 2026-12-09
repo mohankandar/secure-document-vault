@@ -86,17 +86,6 @@ public class SubmissionService {
                       DocumentIntakeRepository documents,
                       RecordSensitivityRepository recordLevels,
                       AuditEventPort audit,
-                      Clock clock) {
-        this(tenants, sources, definitions, submissions, documents, recordLevels, audit, RecordValuesPort.NONE, null, clock);
-    }
-
-    SubmissionService(TenantRepository tenants,
-                      IngestionSourceRepository sources,
-                      MetadataFieldDefinitionRepository definitions,
-                      SubmissionRepository submissions,
-                      DocumentIntakeRepository documents,
-                      RecordSensitivityRepository recordLevels,
-                      AuditEventPort audit,
                       RecordValuesPort recordValues,
                       BusinessRecordRepository records,
                       Clock clock) {
@@ -112,18 +101,6 @@ public class SubmissionService {
         this.clock = clock;
     }
 
-
-    // Test-support constructor retained so frozen Checkpoint A unit tests do not need to be rewritten
-    // simply because Unit 10 now reads document progress.
-    SubmissionService(TenantRepository tenants,
-                      IngestionSourceRepository sources,
-                      MetadataFieldDefinitionRepository definitions,
-                      SubmissionRepository submissions,
-                      AuditEventPort audit,
-                      Clock clock) {
-        this(tenants, sources, definitions, submissions, new EmptyDocumentIntakeRepository(),
-                new NoRecordLevelRepository(), audit, clock);
-    }
 
     @Transactional
     public SubmissionDetails create(UUID tenantId,
@@ -476,65 +453,6 @@ public class SubmissionService {
         return trimmed;
     }
 
-
-    private static final class EmptyDocumentIntakeRepository implements DocumentIntakeRepository {
-        @Override public Submission lockSubmission(UUID tenantId, UUID sourceId, UUID submissionId) {
-            throw new UnsupportedOperationException();
-        }
-        @Override public java.util.Optional<Document> findDocumentById(UUID tenantId, UUID sourceId, UUID submissionId, UUID documentId) {
-            return java.util.Optional.empty();
-        }
-        @Override public java.util.Optional<Document> findDocumentByIdForTenant(UUID tenantId, UUID documentId) {
-            return java.util.Optional.empty();
-        }
-        @Override public java.util.Optional<Document> findBySourceDocumentId(UUID tenantId, UUID sourceId, UUID submissionId, String sourceDocumentId) {
-            return java.util.Optional.empty();
-        }
-        @Override public java.util.Optional<Document> findByProducerIdempotencyKey(UUID tenantId, UUID sourceId, UUID submissionId, String producerIdempotencyKey) {
-            return java.util.Optional.empty();
-        }
-        @Override public List<Document> findDocuments(UUID tenantId, UUID sourceId, UUID submissionId) {
-            return List.of();
-        }
-        @Override public long countDocuments(UUID tenantId, UUID submissionId) { return 0L; }
-        @Override public long sumContentBytes(UUID tenantId, UUID submissionId) { return 0L; }
-        @Override public long countReceived(UUID tenantId, UUID submissionId) { return 0L; }
-        @Override public java.util.Optional<Document> findDuplicateOf(UUID tenantId, UUID sourceId, java.util.Collection<UUID> submissionIds, String contentSha256) { return java.util.Optional.empty(); }
-        @Override public java.util.Optional<Document> findCorrectedOriginalOf(UUID tenantId, UUID sourceId, java.util.Collection<UUID> submissionIds, String contentSha256) { return java.util.Optional.empty(); }
-        @Override public void lockDuplicateCheck(UUID tenantId, UUID sourceId, UUID recordId, String contentSha256) { throw new UnsupportedOperationException(); }
-        @Override public java.util.Optional<DuplicateReceipt> findDuplicateReceipt(UUID tenantId, UUID submissionId, String sourceDocumentId, String producerIdempotencyKey) { return java.util.Optional.empty(); }
-        @Override public void insertDuplicateReceipt(DuplicateReceipt receipt) { throw new UnsupportedOperationException(); }
-        @Override public void insertUncorrectedCopyNotice(UUID noticeId, UUID tenantId, UUID sourceId, UUID submissionId,
-                                                         UUID auditEventId, java.time.Instant createdAt) {
-            throw new UnsupportedOperationException();
-        }
-        @Override public void insertDocument(Document document) { throw new UnsupportedOperationException(); }
-        @Override public void insertStorageRef(com.sdv.platform.domain.document.DocumentStorageRef storageRef) { throw new UnsupportedOperationException(); }
-        @Override public void insertCryptoMetadata(com.sdv.platform.domain.document.DocumentCryptoMetadata cryptoMetadata) { throw new UnsupportedOperationException(); }
-        @Override public java.util.Optional<com.sdv.platform.domain.document.DocumentStorageRef> findStorageRef(UUID tenantId, UUID documentId) { return java.util.Optional.empty(); }
-        @Override public java.util.Optional<com.sdv.platform.domain.document.DocumentCryptoMetadata> findCryptoMetadata(UUID tenantId, UUID documentId) { return java.util.Optional.empty(); }
-        @Override public void markExpectedDocumentReceived(UUID tenantId, UUID submissionId, String sourceDocumentId, UUID documentId, Instant receivedAt) { }
-        @Override public void updateSubmissionAfterReceipt(UUID tenantId, UUID sourceId, UUID submissionId, int expectedDocumentCount, Instant activityAt) { }
-        @Override public boolean transitionDocumentToProcessing(UUID tenantId, UUID sourceId, UUID submissionId, UUID documentId, Instant processingAt) { return false; }
-        @Override public void markDocumentAvailable(UUID tenantId, UUID sourceId, UUID submissionId, UUID documentId, Instant availableAt, Integer pageCount) { }
-        @Override public void markDocumentProcessingFailed(UUID tenantId, UUID sourceId, UUID submissionId, UUID documentId, String errorCode) { }
-        @Override public void markSubmissionIncompleteIfDue(UUID tenantId, UUID sourceId, UUID submissionId, Instant cutoff) { }
-    }
-
-    /** For the test-support constructors only: no record levels can be stored, so one sent fails (fail closed). */
-    private static final class NoRecordLevelRepository implements RecordSensitivityRepository {
-        private static UnsupportedOperationException unavailable() {
-            return new UnsupportedOperationException("Record sensitivity levels are not available here.");
-        }
-        @Override public boolean insertIfAbsent(NewRecordLevel level) { throw unavailable(); }
-        @Override public java.util.Optional<StoredRecordLevel> lockByKey(UUID tenantId, UUID sourceId, UUID recordId) {
-            throw unavailable();
-        }
-        @Override public void raise(UUID tenantId, UUID recordLevelId, SensitivityLevel level, String setBy, Instant updatedAt) {
-            throw unavailable();
-        }
-        @Override public long countForSource(UUID tenantId, UUID sourceId) { throw unavailable(); }
-    }
 
     private record CanonicalRequest(
             String sourceSubmissionId,

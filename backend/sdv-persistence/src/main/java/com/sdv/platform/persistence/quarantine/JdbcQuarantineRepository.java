@@ -113,7 +113,7 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
         if (locked.isEmpty()) return Optional.empty();
         return jdbc.query("select " + DOCUMENT_COLUMNS + " from documents d " + PRIMARY_IDENTIFIER
                 + " where d.tenant_id=:tenantId and d.document_id=:documentId", document(tenantId, documentId),
-                (rs, row) -> facts(rs, "")).stream().findFirst();
+                (rs, row) -> facts(rs)).stream().findFirst();
     }
 
     @Override
@@ -657,7 +657,7 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
                         + PRIMARY_IDENTIFIER + " where q.level is null order by q.quarantine_id limit :limit",
                 new MapSqlParameterSource("limit", limit),
                 (rs, row) -> new LevelGap(rs.getObject("gap_tenant_id", UUID.class), rs.getObject("gap_quarantine_id", UUID.class),
-                        facts(rs, "")));
+                        facts(rs)));
     }
 
     @Override
@@ -720,7 +720,7 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
         }
     }
 
-    static DocumentFacts facts(ResultSet rs, String prefix) throws SQLException {
+    static DocumentFacts facts(ResultSet rs) throws SQLException {
         String level = rs.getString("sensitivity_level");
         int pages = rs.getInt("page_count");
         Integer pageCount = rs.wasNull() ? null : pages;
@@ -755,7 +755,7 @@ public class JdbcQuarantineRepository implements QuarantineRepository {
 
     private static Quarantined quarantined(ResultSet rs) throws SQLException {
         return new Quarantined(rs.getObject("quarantine_id", UUID.class), rs.getObject("incident_id", UUID.class),
-                facts(rs, ""), rs.getString("quarantined_by"), rs.getString("quarantined_by_display_name"),
+                facts(rs), rs.getString("quarantined_by"), rs.getString("quarantined_by_display_name"),
                 instant(rs, "quarantined_at"), rs.getString("released_by"), rs.getString("released_by_display_name"),
                 instant(rs, "released_at"));
     }

@@ -17,8 +17,6 @@ export const FREQUENCIES: Frequency[] = ['IMMEDIATELY', 'EVERY_HOUR', 'EVERY_4_H
 const FREQUENCY_NAME: Record<Frequency, string> = { IMMEDIATELY: 'Immediately', EVERY_HOUR: 'Every hour', EVERY_4_HOURS: 'Every 4 hours', ONCE_A_DAY: 'Once a day' }
 /** The name of a choice in the list ("Once a day", without the time). */
 export const frequencyName = (f: Frequency) => FREQUENCY_NAME[f] ?? f
-/** How often, in words: "Once a day at 08:00". */
-export const frequencyWords = (f: Frequency, dailyAt: string | null) => (f === 'ONCE_A_DAY' ? `Once a day at ${dailyAt ?? '—'}` : frequencyName(f))
 /** A critical event (something is down) is always on and goes at once or every hour. */
 export const allowedFrequencies = (critical: boolean): Frequency[] => (critical ? ['IMMEDIATELY', 'EVERY_HOUR'] : FREQUENCIES)
 

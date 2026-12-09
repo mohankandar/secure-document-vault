@@ -32,17 +32,15 @@ No screens. The UI runs at http://localhost:5183 and the backend at http://local
 | Owner test in six steps: containers (`vero-keycloak`, else an older container), build when needed, database `sdv_vero` plus the schema step, setup with a short-lived key-service token (via `Seed-SDV-Canvas-Demo.ps1 -SetupOnly`), demo data through a seed Vero on port 8291 with local-header sign-in, then Vero on 8280 with `enterprise-jwt` and the screens on 5183 with `VITE_SECURITY_MODE=OIDC`; state in `.runtime/owner-test/running.json` | `Start-SDV-OwnerTest.ps1`, `Stop-SDV-OwnerTest.ps1` | health | all (through the schema step, setup and seed) | written by the actions used in seeding |
 | Start Vero with real sign-in against the local Keycloak (issuer realm `document-platform-local`, audience `sdv-api`, provider `customer-oidc`) | `Start-SDV-OIDC.ps1` | none | none | none |
 | Local demo data: setup, demo step and demo records; `-Reset` empties first; `-SetupOnly`; default database `sdv_vero` | `Seed-SDV-Canvas-Demo.ps1` (calls `Seed-SDV-Demo-Records.ps1`, `scripts/demo-files/New-SDV-DemoPdf.ps1`) | Vero's intake and admin endpoints | through the endpoints | written by the endpoints |
-| Remove old demo records from an older seed | `Cleanup-SDV-Legacy-Demo-Records.ps1` (old) | none | `documents` and related (direct SQL) | none |
 | Local Keycloak: client `sdv-web`, test people (written to `dev-test-users.properties` outside the repository), the realm's sign-in page theme `vero` (task 0111, only when the container has it) | `Set-SDV-DevKeycloak.ps1`; container `vero-keycloak` on 8181 from `scripts/local/New-SdvLocalKeycloak.ps1`; theme in `dev/keycloak/themes/vero/login` (mounted read-only by the script; older container: copy step in MAC-SETUP.md) | none | Keycloak only | none |
 | Local key service: the `vero-transit` mount, policies, AppRole and login file | `Setup-SDV-VaultTransit.ps1` (also customer-facing); a throwaway key service `vero-vault-checks` on 8210 from `scripts/local/Use-SdvScratchVault.ps1` | none | none | none |
 | Tester instance: Vero and a Caddy proxy on this computer, with `-Tunnel` a tunnel | `Start-SDV-Testers.ps1`, `Stop-SDV-Testers.ps1`, `Test-SDV-TestersProxy.ps1` | none | none | none |
 | macOS helpers: replacements for Windows process calls (`ps`, `pgrep`, `lsof`, `kill`), detached starts (`setsid`), background starts with logs in `.runtime/*.out.log` | `scripts/local/SdvUnix.ps1`, `scripts/local/SdvDetached.ps1` | none | none | none |
 | Local database password: generated once into `.runtime/local-db-password.txt` (mode 600 on macOS, `icacls` on Windows); never printed | `scripts/local/Get-SdvLocalDbPassword.ps1` | none | none | none |
-| Source archive of one commit (`git archive`), refusing uncommitted changes and key-like files | `scripts/packaging/New-SdvSourceArchive.ps1` (used only by the old V1 package scripts) | none | none | none |
 | Check that every source file is named in a functionality map | `scripts/Test-SDV-MapCoverage.ps1` (maps) | none | none | none |
 | Script checks on scratch databases: clean install (`sdv_install_test`), demo seed (`sdv_seed_test`, port 8291), real browser sign-in (`sdv_keycloak_test`), schema upgrade (`-From 042`), release licence key | `Test-SDV-CleanInstall.ps1`, `Test-SDV-DemoSeed.ps1`, `Test-SDV-KeycloakLive.ps1`, `Test-SDV-SchemaUpgrade.ps1`, `Test-SDV-ReleaseLicenceKey.ps1` | many | scratch databases only | as the actions write |
-| Old unit checks (database `sdv`, fixed local headers) | `Test-SDV-Foundation.ps1`, `Test-SDV-SecureIngestion-A.ps1`, `-B.ps1`, `Test-SDV-BusinessExperience-A.ps1`, `-B.ps1`, `Test-SDV-ControlledActions-A-Unit16.ps1`, `Test-SDV-ControlledActions-B-Units17-18.ps1`, `Test-SDV-V1-GA-CleanInstall.ps1`, `Test-SDV-V1-Release-Readiness-Unit25.ps1`, `Complete-SDV-V1-Release-Readiness-Unit25-FIX3.ps1`, `Test-SDV-UI-ADMIN-R2.ps1`, `Validate-SDV-UI-R1D.ps1` | many | `sdv` | as the actions write |
-| Old process helpers for WSL | `scripts/sdv-rolling-runner.py` (used by `Start-SDV-WSL.sh`), `scripts/sdv-vault-preflight.py` | none | none | none |
+| Old unit checks (database `sdv`, fixed local headers) | `Test-SDV-SecureIngestion-A.ps1`, `-B.ps1`, `Test-SDV-BusinessExperience-A.ps1`, `-B.ps1`, `Test-SDV-ControlledActions-A-Unit16.ps1`, `Test-SDV-ControlledActions-B-Units17-18.ps1`, `Test-SDV-V1-GA-CleanInstall.ps1` | many | `sdv` | as the actions write |
+| Old process helper for WSL | `scripts/sdv-rolling-runner.py` (used by `Start-SDV-WSL.sh`) | none | none | none |
 
 ### macOS and Windows differences
 
@@ -113,8 +111,6 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 `setup.ps1` (setup)
 `Update-SDV-Schema.ps1` (setup)
 `New-SDV-Package.ps1` (setup)
-`New-SDV-V1-ReleasePackage.ps1` (old)
-`New-SDV-V1-GAPackage.ps1` (old)
 `New-SDV-Licence.ps1` (setup)
 `New-SDV-ReleaseLicenceKey.ps1` (setup)
 `Test-SDV-CleanInstall.ps1`
@@ -123,7 +119,6 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 `Test-SDV-SchemaUpgrade.ps1`
 `Test-SDV-ReleaseLicenceKey.ps1`
 `Test-SDV-TestersProxy.ps1`
-`Test-SDV-Foundation.ps1` (old)
 `Test-SDV-SecureIngestion-A.ps1` (old)
 `Test-SDV-SecureIngestion-B.ps1` (old)
 `Test-SDV-BusinessExperience-A.ps1` (old)
@@ -131,21 +126,15 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 `Test-SDV-ControlledActions-A-Unit16.ps1` (old)
 `Test-SDV-ControlledActions-B-Units17-18.ps1` (old)
 `Test-SDV-V1-GA-CleanInstall.ps1` (old)
-`Test-SDV-V1-Release-Readiness-Unit25.ps1` (old)
-`Complete-SDV-V1-Release-Readiness-Unit25-FIX3.ps1` (old)
-`Test-SDV-UI-ADMIN-R2.ps1` (old)
-`Validate-SDV-UI-R1D.ps1` (old)
 `scripts/README.md`
 `scripts/Test-SDV-MapCoverage.ps1` (maps)
 `scripts/sdv-rolling-runner.py` (old)
-`scripts/sdv-vault-preflight.py` (unused)
 `scripts/local/SdvUnix.ps1`
 `scripts/local/SdvDetached.ps1`
 `scripts/local/Get-SdvLocalDbPassword.ps1`
 `scripts/local/New-SdvLocalKeycloak.ps1`
 `dev/keycloak/themes/vero/login/` (sign-in page theme)
 `scripts/local/Use-SdvScratchVault.ps1`
-`scripts/packaging/New-SdvSourceArchive.ps1` (old)
 `scripts/demo-files/New-SDV-DemoPdf.ps1`
 `scripts/demo-files/loan-file-14-pages.pdf`
 `setup.sh` (setup)
@@ -171,14 +160,6 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 | `Start-SDV-OIDC.ps1:17` | fixed | It names the same older login container from another product. **Fixed in task 0132.** |
 | `Start-SDV-OIDC.ps1:48` | fixed | It finds processes with `Win32_Process`, which does not exist on macOS, so it cannot run there. Not ported: outside Windows the script stops before anything starts and names `Start-SDV-OwnerTest.ps1`, which already runs Vero with OIDC sign-in on the Mac (task 0104). Checked: `pwsh ./Start-SDV-OIDC.ps1` on macOS ends with that message. |
 | `Build-SDV-All.ps1:74` | fixed | The banner says "migration 035"; the changesets reach `054`. **Fixed in task 0132.** |
-| `Validate-SDV-UI-R1D.ps1:1` | defect | A stray `\` line before `param()` stops the script from running; nothing calls it. |
-| `Test-SDV-UI-ADMIN-R2.ps1:13` | defect | It reads `src/App.tsx`, `BusinessWorkspace.tsx` and `PdfViewer.tsx` (to `:15`), which no longer exist. |
-| `Test-SDV-Foundation.ps1:70` | unused | It (and the other old unit checks) uses database `sdv` and fixed local headers; local work now uses `sdv_vero` (`application-local.yml:9`). Listed in `docs/work/0132-unused.md` (task 0132). |
-| `Cleanup-SDV-Legacy-Demo-Records.ps1:3` | unused | It targets an older default source name and database `sdv` (`:17`); it is for a seed that no longer exists. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `Seed-SDV-Demo-Records.ps1:13` | fixed | Its default database is `sdv`; it works only because `Seed-SDV-Canvas-Demo.ps1` passes `-Database`. **Fixed in task 0132.** |
 | `scripts/README.md:3` | fixed | It says the scripts are Windows-first and documents `-WithVault` (`:16`); stale since the move to macOS in task 0104. **Fixed in task 0132.** |
-| `scripts/sdv-vault-preflight.py` | unused | Only named in a comment; no script runs it. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `scripts/sdv-rolling-runner.py` | unused | Used only by `Start-SDV-WSL.sh`, which is not used on macOS. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `scripts/packaging/New-SdvSourceArchive.ps1` | unused | Called only by the two old V1 package scripts, which cannot run. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `Complete-SDV-V1-Release-Readiness-Unit25-FIX3.ps1` | unused | A one-off resume script referenced only by an old work report. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `Test-SDV-V1-Release-Readiness-Unit25.ps1` | unused | It runs the old unit checks only. Listed in `docs/work/0132-unused.md` (task 0132). |

@@ -1,7 +1,6 @@
 package com.sdv.platform.web.baseline;
 
 import com.sdv.platform.domain.document.SensitivityLevel;
-import com.sdv.platform.web.foundation.FoundationAdminController.MetadataFieldRequest;
 import com.sdv.platform.web.foundation.FoundationExceptionHandler;
 import com.sdv.platform.web.ingestion.DocumentIntakeController.DocumentReceiptResponse;
 import com.sdv.platform.web.ingestion.DocumentIntakeController.DocumentSummaryResponse;
@@ -171,4 +170,18 @@ class HttpJsonBaselineTest {
             Baseline.matches("http-media-types", text);
         });
     }
+
+    /**
+     * Task 0136: the shape of the deleted field endpoint's request body, kept here so the baseline still shows how
+     * enums, booleans and a JSON value bind (the baseline names the record).
+     */
+    public record MetadataFieldRequest(
+            String displayLabel,
+            com.sdv.platform.domain.metadata.MetadataFieldType fieldType,
+            boolean required,
+            boolean businessIdentifier,
+            boolean searchable,
+            com.sdv.platform.domain.metadata.MetadataNormalization normalization,
+            com.sdv.platform.domain.metadata.MetadataSearchMode searchMode,
+            tools.jackson.databind.JsonNode validationRules) { }
 }

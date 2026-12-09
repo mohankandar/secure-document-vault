@@ -2,7 +2,6 @@ package com.sdv.platform.web.foundation;
 
 import com.sdv.platform.application.access.DocumentAccessGuard;
 import com.sdv.platform.application.approvals.AccessRequestService;
-import com.sdv.platform.application.legalhold.LegalHoldService;
 import com.sdv.platform.application.port.AuditEventPort;
 import com.sdv.platform.application.port.BusinessRecordRepository;
 import com.sdv.platform.application.port.MetadataFieldDefinitionRepository;
@@ -71,12 +70,6 @@ class InternalChecksTest {
                 mock(PlatformTransactionManager.class), java.time.Clock.systemUTC());
         internal(() -> approvals.decide(null, "ba-1", null, UUID.randomUUID().toString(), AccessRequestService.Decision.APPROVE, null, "c"));
         internal(() -> approvals.decide(TENANT, " ", null, UUID.randomUUID().toString(), AccessRequestService.Decision.APPROVE, null, "c"));
-
-        LegalHoldService holds = new LegalHoldService(mock(com.sdv.platform.application.port.LegalHoldRepository.class),
-                new DocumentAccessGuard(mock(BusinessRecordRepository.class), mock(AuditEventPort.class)),
-                mock(AuditEventPort.class), mock(PlatformTransactionManager.class));
-        internal(() -> holds.release(null, "ba-1", null, UUID.randomUUID().toString(), "c"));
-        internal(() -> holds.release(TENANT, null, null, UUID.randomUUID().toString(), "c"));
     }
 
     @Test
