@@ -324,14 +324,27 @@ public class AuditQueryService {
             UUID documentId,
             SensitivityLevel sensitivityLevel,
             Instant documentReceivedAt,
-            Integer documentPageCount) {
+            Integer documentPageCount,
+            /* Task 0133: the row's number in its entity's audit chain and its seal (hex); null for rows from before
+               the chain (changeset 060). */
+            Long chainSeq,
+            String seal) {
+        public AuditEntry(UUID auditEventId, String actorType, String actorId, String action, String targetType, String targetId,
+                          Instant occurredAt, String correlationId, AuditOutcome outcome, String safeDetailsJson,
+                          String actorDisplayName, String recordNumber, UUID documentId, SensitivityLevel sensitivityLevel,
+                          Instant documentReceivedAt, Integer documentPageCount) {
+            this(auditEventId, actorType, actorId, action, targetType, targetId, occurredAt, correlationId, outcome,
+                    safeDetailsJson, actorDisplayName, recordNumber, documentId, sensitivityLevel, documentReceivedAt,
+                    documentPageCount, null, null);
+        }
+
         static AuditEntry from(AuditQueryPort.Row row, SensitivityLevel level) {
             AuditEvent event = row.event();
             return new AuditEntry(event.auditEventId(), event.actorType(), event.actorId(), event.action(),
                     event.targetType(), event.targetId(), event.occurredAt(), event.correlationId(),
                     event.outcome(), event.safeDetailsJson(), event.actorDisplayName(), row.recordNumber(),
                     row.document() == null ? null : row.document().documentId(), level,
-                    row.documentReceivedAt(), row.documentPageCount());
+                    row.documentReceivedAt(), row.documentPageCount(), row.chainSeq(), row.seal());
         }
 
         static AuditEntry from(AuditQueryPort.Row row) {

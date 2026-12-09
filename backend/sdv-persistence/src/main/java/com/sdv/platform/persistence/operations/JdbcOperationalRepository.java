@@ -107,8 +107,10 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                 select a.*, d.ingested_at as doc_ingested_at, d.page_count as doc_page_count,
                        d.document_id as doc_document_id, d.source_id as doc_source_id,
                        d.submission_id as doc_submission_id, d.sensitivity_level as doc_sensitivity_level,
-                       pid.stored_value as record_number
+                       pid.stored_value as record_number,
+                       s.chain_seq as chain_seq, encode(s.seal, 'hex') as seal_hex
                   from (%s) a
+                  left join audit_seals s on s.audit_event_id = a.audit_event_id and s.tenant_id = a.tenant_id
                   left join documents d
                     on a.target_type='DOCUMENT' and a.target_id ~ :uuidPattern
                    and d.tenant_id=a.tenant_id
@@ -126,7 +128,7 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                 rs.getString("safe_details_json"), rs.getString("actor_display_name")),
                 rs.getString("record_number"), documentRef(rs),
                 rs.getTimestamp("doc_ingested_at") == null ? null : rs.getTimestamp("doc_ingested_at").toInstant(),
-                rs.getObject("doc_page_count", Integer.class)));
+                rs.getObject("doc_page_count", Integer.class), rs.getObject("chain_seq", Long.class), rs.getString("seal_hex")));
     }
 
     /** Task 0026: enough to work out a document's effective level; null when the row names no stored document. */

@@ -26,11 +26,18 @@ public interface AuditQueryPort {
      * event names no stored document. Task 0027 (0.4): admin views never show a file name, so none is read; the
      * document is described by its received date and page count instead.
      */
+    /** chainSeq and seal (hex): task 0133, the row's place in its entity's audit chain; null before the chain. */
     record Row(AuditEvent event, String recordNumber,
                com.sdv.platform.application.access.DocumentAccessGuard.DocumentLevelRef document,
-               Instant documentReceivedAt, Integer documentPageCount) {
+               Instant documentReceivedAt, Integer documentPageCount, Long chainSeq, String seal) {
         public Row(AuditEvent event, String recordNumber) {
             this(event, recordNumber, null, null, null);
+        }
+
+        public Row(AuditEvent event, String recordNumber,
+                   com.sdv.platform.application.access.DocumentAccessGuard.DocumentLevelRef document,
+                   Instant documentReceivedAt, Integer documentPageCount) {
+            this(event, recordNumber, document, documentReceivedAt, documentPageCount, null, null);
         }
     }
 

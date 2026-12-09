@@ -26,12 +26,14 @@ public final class SealedAuditCsv {
     static final String LAST_DAY = "Last day (UTC)";
     static final String FILTERS = "Filters";
     static final String EVENTS = "Events";
+    /** Task 0133: how many rows are sealed and what the audit check last found (design section 7). */
+    static final String CHAIN = "Audit chain";
 
     private SealedAuditCsv() { }
 
     /** to: the end of the period, not included (the start of the day after the last day). */
     record Stamp(UUID reportId, String generatedBy, Instant generatedAt, Instant from, Instant to,
-                 Map<String, String> filters, int rowCount) { }
+                 Map<String, String> filters, int rowCount, String chain) { }
 
     static byte[] write(Stamp stamp, List<AuditQueryService.AuditEntry> entries) {
         StringBuilder out = new StringBuilder("﻿");
@@ -43,6 +45,7 @@ public final class SealedAuditCsv {
         line(out, LAST_DAY, stamp.to().atZone(ZoneOffset.UTC).toLocalDate().minusDays(1).toString());
         line(out, FILTERS, filterWords(stamp.filters()));
         line(out, EVENTS, Integer.toString(stamp.rowCount()));
+        if (stamp.chain() != null) line(out, CHAIN, stamp.chain());
         out.append("\r\n").append(AuditCsv.HEADER).append("\r\n");
         AuditCsv.appendRows(out, entries);
         return out.toString().getBytes(StandardCharsets.UTF_8);

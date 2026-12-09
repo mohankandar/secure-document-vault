@@ -10,7 +10,10 @@ import java.util.List;
  * quoted, and a cell that a spreadsheet would run as a formula (starting with = + - @, tab or carriage return) is prefixed with an apostrophe.
  */
 public final class AuditCsv {
-    public static final String HEADER = "When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages";
+    /** Task 0133: each row's chain number and seal close the line (empty for rows from before the chain). */
+    public static final String HEADER = "When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages,Chain no.,Seal";
+    /** The header of files made before task 0133 (sealed reports keep it; their PDF still reads it). */
+    public static final String HEADER_BEFORE_CHAIN = "When (UTC),What happened,Person,Record,Result,Action code,Document ID,Level,Received (UTC),Pages";
 
     private AuditCsv() { }
 
@@ -32,7 +35,9 @@ public final class AuditCsv {
                     .append(cell(e.documentId() == null ? null : e.documentId().toString())).append(',')
                     .append(cell(e.sensitivityLevel() == null ? null : e.sensitivityLevel().name())).append(',')
                     .append(cell(e.documentReceivedAt() == null ? null : e.documentReceivedAt().toString())).append(',')
-                    .append(cell(e.documentPageCount() == null ? null : e.documentPageCount().toString())).append("\r\n");
+                    .append(cell(e.documentPageCount() == null ? null : e.documentPageCount().toString())).append(',')
+                    .append(cell(e.chainSeq() == null ? null : e.chainSeq().toString())).append(',')
+                    .append(cell(e.seal())).append("\r\n");
         }
     }
 
