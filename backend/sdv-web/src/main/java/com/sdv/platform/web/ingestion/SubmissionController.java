@@ -1,10 +1,10 @@
 package com.sdv.platform.web.ingestion;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
+import com.sdv.platform.application.document.DocumentIntakeService;
 import com.sdv.platform.application.submission.CreateSubmissionCommand;
 import com.sdv.platform.application.submission.SubmissionDetails;
 import com.sdv.platform.application.submission.SubmissionService;
-import com.sdv.platform.domain.document.BusinessMetadataValue;
 import com.sdv.platform.domain.document.Document;
 import com.sdv.platform.domain.submission.SubmissionExpectedDocument;
 import com.sdv.platform.security.auth.IngestionSourcePrincipal;
@@ -30,8 +30,13 @@ public class SubmissionController {
         this.submissions = submissions;
     }
 
+    @com.sdv.platform.web.licensing.LicensedIntake
     @PostMapping
-    public ResponseEntity<SubmissionResponse> create(@RequestBody CreateSubmissionRequest request) {
+    public ResponseEntity<SubmissionResponse> create(@RequestBody CreateSubmissionRequest request,
+                                                     jakarta.servlet.http.HttpServletRequest http) {
+        // Task 0032: a refused delivery is counted by the Daily intake report, with its code, although no submission
+        // exists. Task 0039: Vero's error handler records it (IntakeRefusals); the request ID is noted for it here.
+        IntakeRefusals.noteRequestId(http, request.sourceSubmissionId());
         IngestionSourcePrincipal principal = security.requireIngestionSourcePrincipal();
         SubmissionDetails result = submissions.create(
                 principal.tenantId(), principal.sourceId(), request.toCommand(), principal.subject(), correlationId());
@@ -62,9 +67,24 @@ public class SubmissionController {
             String sourceSubmissionId,
             int expectedDocumentCount,
             List<ExpectedDocumentRequest> expectedDocuments,
-            Map<String, JsonNode> metadata) {
+            Map<String, JsonNode> metadata,
+            /* Task 0024: named only so it can be refused instead of being silently ignored. */
+            JsonNode sensitivityLevel,
+            /* Task 0024, part 2: the level of the whole record; optional, exact names only. */
+            JsonNode recordSensitivityLevel) {
 
         CreateSubmissionCommand toCommand() {
+            if (sensitivityLevel != null) {
+                throw new com.sdv.platform.domain.error.CodedRefusal.BadRequest(
+                        com.sdv.platform.domain.error.SdvErrorCode.SEN_006,
+                        "sensitivityLevel is set on each document upload, with the "
+                        + DocumentIntakeService.SENSITIVITY_FIELD + " header, not on the submission.");
+            }
+            // Not a JSON string (a number, null, an object): passed on as written, so it is refused like any
+            // unknown value. The service checks the value before anything is stored.
+            String recordLevel = recordSensitivityLevel == null ? null
+                    : recordSensitivityLevel.isString() ? recordSensitivityLevel.stringValue()
+                    : recordSensitivityLevel.toString();
             List<String> manifest = expectedDocuments == null ? List.of() : expectedDocuments.stream()
                     .map(ExpectedDocumentRequest::sourceDocumentId)
                     .toList();
@@ -72,12 +92,14 @@ public class SubmissionController {
             if (metadata != null) {
                 metadata.forEach((key, value) -> {
                     if (value == null || value.isNull() || !value.isValueNode()) {
-                        throw new IllegalArgumentException("Metadata field '" + key + "' must be a scalar JSON value.");
+                        throw new com.sdv.platform.domain.error.CodedRefusal.BadRequest(
+                                com.sdv.platform.domain.error.SdvErrorCode.INT_008,
+                                "Metadata field '" + key + "' must be a scalar JSON value.", "field=" + key + " not a scalar");
                     }
-                    values.put(key, value.isTextual() ? value.textValue() : value.asText());
+                    values.put(key, com.sdv.platform.application.json.VeroJson.text(value));
                 });
             }
-            return new CreateSubmissionCommand(sourceSubmissionId, expectedDocumentCount, manifest, values);
+            return new CreateSubmissionCommand(sourceSubmissionId, expectedDocumentCount, manifest, values, recordLevel);
         }
     }
 
@@ -118,11 +140,7 @@ public class SubmissionController {
             boolean idempotentReplay) {
 
         static SubmissionResponse from(SubmissionDetails details) {
-            Map<String, String> metadata = new LinkedHashMap<>();
-            details.metadataValues().stream()
-                    .sorted(java.util.Comparator.comparing(BusinessMetadataValue::fieldKey))
-                    .forEach(value -> metadata.put(value.fieldKey(), value.storedValue()));
-
+            Map<String, String> metadata = new LinkedHashMap<>(new java.util.TreeMap<>(details.metadata()));
             SubmissionProgressResponse progress = details.progress() == null ? null :
                     new SubmissionProgressResponse(
                             details.progress().expectedCount(),

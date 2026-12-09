@@ -1,6 +1,6 @@
 package com.sdv.platform.web.foundation;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.sdv.platform.application.metadata.BusinessMetadataBehaviorCommand;
 import com.sdv.platform.application.metadata.MetadataFieldAdminService;
 import com.sdv.platform.application.metadata.SourceFieldContractCommand;
@@ -79,6 +79,13 @@ public class FoundationAdminController {
         return sources.create(principal.tenantId(), request.toCommand(), principal.subject(), correlationId());
     }
 
+    /** The standard limits that apply when a sending system sets none of its own (task 0019 follow-up). */
+    @GetMapping("/ingestion-sources/standard-limits")
+    public Object standardLimits() {
+        SdvPrincipal principal = require(Capability.CONFIGURE_INGESTION_SOURCES);
+        return sources.standardLimits(principal.tenantId());
+    }
+
     @GetMapping("/ingestion-sources/{sourceId}")
     public Object getSource(@PathVariable UUID sourceId) {
         SdvPrincipal principal = require(Capability.CONFIGURE_INGESTION_SOURCES);
@@ -95,6 +102,37 @@ public class FoundationAdminController {
     public Object sourceOperations(@PathVariable UUID sourceId) {
         SdvPrincipal principal = require(Capability.CONFIGURE_INGESTION_SOURCES);
         return sourceOperations.summarize(principal.tenantId(), sourceId);
+    }
+
+
+    @GetMapping("/metadata-sources/{sourceId}/display-order")
+    public Object getMetadataDisplayOrder(@PathVariable UUID sourceId) {
+        SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
+        return metadata.displayOrder(principal.tenantId(), sourceId);
+    }
+
+    @PutMapping("/metadata-sources/{sourceId}/display-order")
+    public Object updateMetadataDisplayOrder(@PathVariable UUID sourceId,
+                                             @RequestBody MetadataDisplayOrderRequest request) {
+        SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
+        return metadata.updateDisplayOrder(principal.tenantId(), sourceId,
+                request == null ? null : request.fieldKeys(), principal.subject(), correlationId());
+    }
+
+    public record MetadataDisplayOrderRequest(java.util.List<String> fieldKeys) { }
+
+    @GetMapping("/metadata-sources/{sourceId}/record-title")
+    public Object getRecordTitleFields(@PathVariable UUID sourceId) {
+        SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
+        return metadata.recordTitleFields(principal.tenantId(), sourceId);
+    }
+
+    @PutMapping("/metadata-sources/{sourceId}/record-title")
+    public Object updateRecordTitleFields(@PathVariable UUID sourceId,
+                                          @RequestBody MetadataDisplayOrderRequest request) {
+        SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
+        return metadata.updateRecordTitleFields(principal.tenantId(), sourceId,
+                request == null ? null : request.fieldKeys(), principal.subject(), correlationId());
     }
 
     @GetMapping("/ingestion-sources/{sourceId}/metadata-fields")
@@ -176,10 +214,12 @@ public class FoundationAdminController {
             String displayName,
             IngestionSourceAuthType authType,
             String credentialReference,
-            SourceLimitsRequest limits) {
+            SourceLimitsRequest limits,
+            /* Task 0107: optional; absent (older callers): ACTIVE. */
+            com.sdv.platform.domain.source.IngestionSourceStatus status) {
         CreateIngestionSourceCommand toCommand() {
             return new CreateIngestionSourceCommand(sourceKey, displayName, authType, credentialReference,
-                    limits == null ? new SourceLimits(null, null, null, null, null) : limits.toDomain());
+                    limits == null ? new SourceLimits(null, null, null, null, null) : limits.toDomain(), status);
         }
     }
 

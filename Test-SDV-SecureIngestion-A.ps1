@@ -9,8 +9,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $Root = $PSScriptRoot
 $Base = 'http://localhost:8280'
-$Tenant1 = '11111111-1111-1111-1111-111111111111'
-$Tenant2 = '22222222-2222-2222-2222-222222222222'
+$Tenant1 = 'bd960ee9-9d54-5053-9958-92aaa54893a6'
+$Tenant2 = '9b233c00-fe6e-582c-a9de-c1fa46f87254'
 $Suffix = ([guid]::NewGuid().ToString('N')).Substring(0, 10)
 $SourceKey = "ingest-a-$Suffix"
 $SourceId = $null
@@ -73,9 +73,9 @@ function InvokeJson([string]$Method, [string]$Uri, [hashtable]$Headers, [object]
     }
 }
 
-$it1 = UserHeaders $Tenant1 'ingest-a-it-1' 'TENANT_IT_ADMIN'
+$it1 = UserHeaders $Tenant1 'ingest-a-it-1' 'IT_ADMIN'
 $biz1 = UserHeaders $Tenant1 'ingest-a-biz-1' 'BUSINESS_ADMIN'
-$it2 = UserHeaders $Tenant2 'ingest-a-it-2' 'TENANT_IT_ADMIN'
+$it2 = UserHeaders $Tenant2 'ingest-a-it-2' 'IT_ADMIN'
 
 Write-Host ''
 Write-Host '=== SDV SECURE INGESTION CHECKPOINT A (UNITS 5, 7, 8) ==='
@@ -87,8 +87,6 @@ try {
         & (Join-Path $Root 'Build-SDV-All.ps1')
         if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
         Ok 'Backend + frontend build passed'
-        Require (Test-Path (Join-Path $Root 'backend\sdv-crypto\target\surefire-reports\TEST-com.sdv.platform.crypto.enc.SdvEnc001StreamingCryptoTest.xml')) 'SDV-ENC-001 crypto tests executed'
-        Require (Test-Path (Join-Path $Root 'backend\sdv-crypto\target\surefire-reports\TEST-com.sdv.platform.crypto.key.VaultTransitKeyProtectionProviderTest.xml')) 'Vault tenant-key naming test executed'
         Require (Test-Path (Join-Path $Root 'backend\sdv-storage\target\surefire-reports\TEST-com.sdv.platform.storage.local.LocalFilesystemStorageProviderTest.xml')) 'Local filesystem storage-provider tests executed'
         Require (Test-Path (Join-Path $Root 'backend\sdv-application\target\surefire-reports\TEST-com.sdv.platform.application.storage.StoragePlacementServiceTest.xml')) 'Storage placement/capacity tests executed'
         Require (Test-Path (Join-Path $Root 'backend\sdv-application\target\surefire-reports\TEST-com.sdv.platform.application.submission.SubmissionServiceTest.xml')) 'Submission idempotency/metadata-history tests executed'
@@ -116,7 +114,7 @@ try {
     }
     $source = Invoke-RestMethod -Uri "$Base/api/v1/admin/ingestion-sources" -Method Post -Headers $it1 -ContentType 'application/json' -Body ($sourceBody | ConvertTo-Json -Depth 8) -TimeoutSec 10
     $SourceId = [string]$source.sourceId
-    Require (-not [string]::IsNullOrWhiteSpace($SourceId)) 'Tenant IT created disposable ingestion source'
+    Require (-not [string]::IsNullOrWhiteSpace($SourceId)) 'IT created disposable ingestion source'
 
     $field = @{
         displayLabel = 'Contract Number'

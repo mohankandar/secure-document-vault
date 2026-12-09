@@ -1,5 +1,10 @@
 package com.sdv.platform.application.storage;
 
+import com.sdv.platform.application.access.ActiveTenant;
+
+import com.sdv.platform.domain.error.CodedRefusal;
+import com.sdv.platform.domain.error.InternalCheckFailed;
+import com.sdv.platform.domain.error.SdvErrorCode;
 import com.sdv.platform.application.port.AuditEventPort;
 import com.sdv.platform.application.port.StorageVolumeProbe;
 import com.sdv.platform.application.port.StorageVolumeRepository;
@@ -82,12 +87,14 @@ public class StorageVolumeAdminService {
         validateThresholds(warning, stopWrite);
 
         volumes.lockConfiguration();
+        requireAllowed(command.rootPath());
         String normalizedCandidate = probe.normalize(command.rootPath());
         rejectOverlappingRoot(normalizedCandidate);
         StorageVolumeProbe.PreparedRoot prepared = probe.prepare(command.rootPath());
         // Recheck the canonical/real path after preparation so symlink/canonicalization changes cannot
         // bypass the pre-touch overlap boundary. Configuration writes remain serialized by the table lock.
         rejectOverlappingRoot(prepared.normalizedRootPath());
+        requireAllowed(prepared.normalizedRootPath());
 
         Instant now = clock.instant();
         StorageVolume volume = new StorageVolume(
@@ -124,8 +131,42 @@ public class StorageVolumeAdminService {
         return view(updated);
     }
 
+    /**
+     * Checks a folder for a new volume (task 0010): the same overlap rule as create, then a write test that leaves
+     * nothing behind. Audited as STORAGE_FOLDER_CHECKED; the folder itself is not written to the audit.
+     */
+    public StorageVolumeProbe.FolderCheck checkFolder(UUID tenantId, String rootPath, String actorId, String correlationId) {
+        requireActiveTenant(tenantId);
+        boolean allowed = probe.allowed(rootPath);
+        // A folder that isn't allowed is answered as it was typed: nothing about the server's paths.
+        String normalized = allowed ? probe.normalize(rootPath) : rootPath == null ? "" : rootPath.trim();
+        StorageVolumeProbe.FolderCheck result;
+        if (!allowed || volumes.findConfiguredRoots(LOCAL_FILESYSTEM).stream().anyMatch(existing -> probe.overlaps(normalized, existing.rootPath()))) {
+            result = new StorageVolumeProbe.FolderCheck(normalized, false, null, null,
+                    FOLDER_NOT_ALLOWED);
+        } else {
+            result = probe.check(rootPath);
+        }
+        audit.append(new AuditEvent(UUID.randomUUID(), tenantId, "USER", actorId, "STORAGE_FOLDER_CHECKED",
+                "STORAGE_FOLDER", sha256(result.normalizedRootPath()), clock.instant(), correlationId,
+                result.writable() ? AuditOutcome.SUCCESS : AuditOutcome.FAILED,
+                "{\"writable\":" + result.writable() + "}"));
+        return result;
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new InternalCheckFailed("SHA-256 is unavailable.", ex);
+        }
+    }
+
     public StoragePlacementService.PlacementDecision previewPlacement(UUID tenantId, long requiredBytes) {
         requireActiveTenant(tenantId);
+        // Task 0037: the size comes from the request, so a negative one is the caller's mistake, not an internal fault.
+        if (requiredBytes < 0) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "requiredBytes must be 0 or more.");
         return placement.select(tenantId, requiredBytes);
     }
 
@@ -133,7 +174,16 @@ public class StorageVolumeAdminService {
         boolean overlapsExistingRoot = volumes.findConfiguredRoots(LOCAL_FILESYSTEM).stream()
                 .anyMatch(existing -> probe.overlaps(candidateRoot, existing.rootPath()));
         if (overlapsExistingRoot) {
-            throw new IllegalArgumentException("The configured storage root overlaps another SDV volume root.");
+            throw new CodedRefusal.BadRequest(SdvErrorCode.STO_008, FOLDER_NOT_ALLOWED, "overlaps another volume's folder");
+        }
+    }
+
+    /** Task 0062: one answer for a folder outside the allowed ones and for one another volume uses (perhaps another entity's). */
+    public static final String FOLDER_NOT_ALLOWED = "This folder can't be used for documents. Choose another, or ask your installer which folders are allowed.";
+
+    private void requireAllowed(String rootPath) {
+        if (!probe.allowed(rootPath)) {
+            throw new CodedRefusal.BadRequest(SdvErrorCode.STO_008, FOLDER_NOT_ALLOWED, "outside sdv.storage.allowed-roots, or a link or share");
         }
     }
 
@@ -152,9 +202,7 @@ public class StorageVolumeAdminService {
     }
 
     private Tenant requireActiveTenant(UUID tenantId) {
-        Tenant tenant = tenants.findById(tenantId)
-                .orElseThrow(() -> new NoSuchElementException("Tenant not found."));
-        if (tenant.status() != TenantStatus.ACTIVE) throw new IllegalStateException("Tenant is not active.");
+        Tenant tenant = ActiveTenant.require(tenants, tenantId);
         return tenant;
     }
 

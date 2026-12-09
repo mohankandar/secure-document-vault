@@ -1,0 +1,11 @@
+{"s":"ID","r":"ID"} -> read
+{"s":"ID","r":"ID"}  -> read
+{"s":"ID","r":"ID"} trailing -> read
+{"s":"ID","r":"ID"}{} -> read
+{"s":"ID","r":"ID","more":1} -> read
+{"s":"ID","r":"ID","r":"ID"} -> read
+{"s":"ID","u":"ID"} -> refused NotFound
+[] -> refused BadRequest
+null -> refused BadRequest
+ -> refused BadRequest
+x -> refused BadRequest

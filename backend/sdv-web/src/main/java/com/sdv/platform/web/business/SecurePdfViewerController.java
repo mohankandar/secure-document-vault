@@ -40,6 +40,7 @@ public class SecurePdfViewerController {
                 .body(viewer.metadata(
                         principal.tenantId(),
                         documentId,
+                        authorization.clearance(principal),
                         principal.subject(),
                         correlationId()));
     }
@@ -48,13 +49,20 @@ public class SecurePdfViewerController {
     public ResponseEntity<byte[]> page(
             @PathVariable UUID documentId,
             @PathVariable int pageNumber,
-            @RequestParam(defaultValue = "1.0") double scale) {
+            @RequestParam(defaultValue = "1.0") double scale,
+            @RequestParam(required = false) String viewingId,
+            @RequestParam(required = false) String printId) {
         SdvPrincipal principal = requireView();
         DocumentViewerService.PageImage page = viewer.renderPage(
                 principal.tenantId(),
                 documentId,
+                authorization.clearance(principal),
                 pageNumber,
                 scale,
+                parseViewingId(viewingId),
+                // Task 0071: a malformed print ID is none of the person's prints, not "no print".
+                printId == null || printId.isBlank() ? null : java.util.Objects.requireNonNullElse(parseViewingId(printId), new UUID(0, 0)),
+                principal.displayName(),
                 principal.subject(),
                 correlationId());
 
@@ -69,10 +77,42 @@ public class SecurePdfViewerController {
         return ResponseEntity.ok().headers(headers).body(page.pngBytes());
     }
 
+    /**
+     * Task 0112 (Q-9): the first page as a small watermarked picture for documents in place. No viewing; not an opening;
+     * audited DOCUMENT_PREVIEWED (inPlace) once per document, person and day; never for Highly Confidential (SDV-DOC-015).
+     */
+    @GetMapping(value = "/first-page", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> firstPage(@PathVariable UUID documentId) {
+        SdvPrincipal principal = requireView();
+        DocumentViewerService.PageImage picture = viewer.firstPagePicture(principal.tenantId(), documentId,
+                authorization.clearance(principal), principal.displayName(), principal.subject(), correlationId());
+        HttpHeaders headers = viewerHeaders();
+        headers.setContentType(MediaType.IMAGE_PNG);
+        headers.setContentLength(picture.pngBytes().length);
+        headers.setContentDisposition(ContentDisposition.inline().filename("sdv-first-page.png").build());
+        headers.set("X-SDV-Viewer-Page-Count", Integer.toString(picture.pageCount()));
+        return ResponseEntity.ok().headers(headers).body(picture.pngBytes());
+    }
+
+    /** Small page previews (JSON, a PNG data URL per page), of a viewing; audited once per viewing. */
+    @GetMapping("/previews")
+    public ResponseEntity<DocumentViewerService.PagePreviews> previews(
+            @PathVariable UUID documentId,
+            @RequestParam(defaultValue = "1") int first,
+            @RequestParam(defaultValue = "12") int count,
+            @RequestParam(required = false) String viewingId) {
+        SdvPrincipal principal = requireView();
+        return ResponseEntity.ok()
+                .headers(viewerHeaders())
+                .body(viewer.previews(principal.tenantId(), documentId, first, count, parseViewingId(viewingId),
+                        authorization.clearance(principal), principal.subject(), correlationId()));
+    }
+
     @GetMapping("/search")
     public ResponseEntity<DocumentViewerService.SearchResults> search(
             @PathVariable UUID documentId,
-            @RequestParam("q") String query) {
+            @RequestParam("q") String query,
+            @RequestParam(required = false) String viewingId) {
         SdvPrincipal principal = requireView();
         return ResponseEntity.ok()
                 .headers(viewerHeaders())
@@ -80,8 +120,20 @@ public class SecurePdfViewerController {
                         principal.tenantId(),
                         documentId,
                         query,
+                        parseViewingId(viewingId),
+                        authorization.clearance(principal),
                         principal.subject(),
                         correlationId()));
+    }
+
+    /** A missing or malformed viewing ID is none: the request is refused (SDV-DOC-011). */
+    public static UUID parseViewingId(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return UUID.fromString(value.trim());
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private SdvPrincipal requireView() {
@@ -90,7 +142,7 @@ public class SecurePdfViewerController {
         return principal;
     }
 
-    private static HttpHeaders viewerHeaders() {
+    public static HttpHeaders viewerHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setCacheControl(CacheControl.noStore().cachePrivate().mustRevalidate());
         headers.setPragma("no-cache");

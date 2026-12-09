@@ -1,14 +1,3 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import App from './App'
-import './tokens.css'
-import './styles.css'
-import './ui-foundation.css'
-import './business-workspace.css'
-import './admin-framework.css'
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)
+// The Vero (R7) app. Loaded as its own chunk so its stylesheet arrives with it.
+const root = document.getElementById('root')!
+void import('./r7/entry').then((m) => m.mount(root))

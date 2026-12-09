@@ -1,0 +1,67 @@
+{
+  "format": "platform-licence/1",
+  "licence": {
+    "customer": "Acme Lending (demo)",
+    "deployment": "ON_PREM",
+    "entitySlots": [
+      {
+        "allowances": [
+          {
+            "amount": 100,
+            "product": "SDV",
+            "type": "STORAGE"
+          },
+          {
+            "amount": 25,
+            "product": "SDV",
+            "type": "CONCURRENT_SEATS"
+          },
+          {
+            "amount": 50,
+            "product": "SDV",
+            "type": "NAMED_SEATS"
+          }
+        ],
+        "slotId": "ENT-VERO-DEMO-0001"
+      },
+      {
+        "allowances": [
+          {
+            "amount": 100,
+            "product": "SDV",
+            "type": "STORAGE"
+          },
+          {
+            "amount": 25,
+            "product": "SDV",
+            "type": "CONCURRENT_SEATS"
+          },
+          {
+            "amount": 50,
+            "product": "SDV",
+            "type": "NAMED_SEATS"
+          }
+        ],
+        "slotId": "ENT-VERO-DEMO-0002"
+      }
+    ],
+    "issuedAt": "2026-11-24T00:00:00Z",
+    "keyId": "vero-dev-demo-2",
+    "kind": "NON_PRODUCTION",
+    "licenceId": "LIC-VERO-DEMO-0001",
+    "products": [
+      "SDV"
+    ],
+    "startsOn": "2026-01-01",
+    "tenantId": "TEN-VERO-DEMO-0001",
+    "type": "PERPETUAL",
+    "updatesUntil": "2036-12-31",
+    "version": 2
+  },
+  "signature": {
+    "algorithm": "Ed25519",
+    "payloadSha256": "2fe4ca12234c22c30e782be77e9cb8824e1c4e3fe0e27de33093b6a12c4252f2",
+    "value": "ftwm89rbv1QqTofLcBfTl3Ih/0vqMBM0LKN7A+AlAyuRm6iGS1QHUkFjzaX5NIWWogcj8Z82Qhf7k4PPMtMUCQ=="
+  }
+}
+

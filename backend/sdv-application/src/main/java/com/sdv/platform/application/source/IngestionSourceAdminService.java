@@ -1,5 +1,7 @@
 package com.sdv.platform.application.source;
 
+import com.sdv.platform.application.access.ActiveTenant;
+
 import com.sdv.platform.application.port.AuditEventPort;
 import com.sdv.platform.application.port.IngestionSourceRepository;
 import com.sdv.platform.application.port.TenantRepository;
@@ -51,6 +53,17 @@ public class IngestionSourceAdminService {
         return sources.findAll(tenantId);
     }
 
+    /**
+     * The tenant's standard limits (its guardrails): what applies to a sending system that sets none of its own.
+     * A sending system's own limit can only lower it; intake always uses the smaller of the two.
+     */
+    public SourceLimits standardLimits(UUID tenantId) {
+        var tenant = ActiveTenant.require(tenants, tenantId);
+        var g = tenant.guardrails();
+        return new SourceLimits(g.maxPdfBytes(), g.maxPagesPerPdf(), g.maxDocumentsPerSubmission(),
+                g.maxAggregateSubmissionBytes(), g.incompleteAttentionHours());
+    }
+
     public IngestionSource get(UUID tenantId, UUID sourceId) {
         requireActiveTenant(tenantId);
         return sources.findById(tenantId, sourceId)
@@ -75,7 +88,8 @@ public class IngestionSourceAdminService {
         Instant now = clock.instant();
         IngestionSource source = new IngestionSource(
                 UUID.randomUUID(), tenantId, command.sourceKey(), command.displayName().trim(),
-                IngestionSourceStatus.ACTIVE, command.authType(), command.credentialReference().trim(),
+                command.initialStatus() == null ? IngestionSourceStatus.ACTIVE : command.initialStatus(),
+                command.authType(), command.credentialReference().trim(),
                 command.limits(), now, now);
         sources.insert(source);
         audit.append(auditEvent(tenantId, actorId, "INGESTION_SOURCE_CREATED", source.sourceId().toString(), correlationId));
@@ -106,11 +120,7 @@ public class IngestionSourceAdminService {
     }
 
     private void requireActiveTenant(UUID tenantId) {
-        var tenant = tenants.findById(tenantId)
-                .orElseThrow(() -> new NoSuchElementException("Tenant not found."));
-        if (tenant.status() != TenantStatus.ACTIVE) {
-            throw new IllegalStateException("Tenant is not active.");
-        }
+        var tenant = ActiveTenant.require(tenants, tenantId);
     }
 
     private static void validateSourceKey(String value) {

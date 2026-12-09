@@ -6,7 +6,7 @@
     <parent>
         <groupId>com.sdv.platform</groupId>
         <artifactId>sdv-backend</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>1.0.0-rc.1</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -41,18 +41,21 @@
         </dependency>
         <dependency>
             <groupId>com.sdv.platform</groupId>
-            <artifactId>sdv-crypto</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.sdv.platform</groupId>
             <artifactId>sdv-audit</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <!-- Task 0064: the local development start. Tests and the local jar only; the release jar excludes it (below),
+             and runtime scope keeps the app's own code from using it. -->
+        <dependency>
+            <groupId>com.sdv.platform</groupId>
+            <artifactId>sdv-local</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -74,10 +77,78 @@
             <groupId>org.liquibase</groupId>
             <artifactId>liquibase-core</artifactId>
         </dependency>
+        <!-- Task 0074: the checks of what Vero depends on, request references and the diagnostic bundle. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-errors</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-monitoring-spring</artifactId>
+        </dependency>
+        <!-- Task 0076: documents encrypted with the customer's key. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-crypto-spring</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-crypto-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Task 0075: the licence: its state, the intake rule and the usage ledger. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-licensing-spring</artifactId>
+        </dependency>
+        <!-- Task 0080: everything erased is in the erase log first; a restored database is brought up to date before any work. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-erase-log-spring</artifactId>
+        </dependency>
+        <!-- Task 0081: notifications by e-mail, Teams and Slack (owner-approved with the task). The testkit's in-memory
+             channel and stores, test scope only, read every message's text in the tests. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-notifications-spring</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-notifications-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Task 0041: the schema step's two platform runs (identity, licensing), each with its own history table.
+             Used by SchemaStep only, never at startup (spring.flyway.enabled=false). -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- Task 0041, test scope only: MockIssuer and in-memory identity stores; Vero's sender profile is checked with
+             the platform-integration validator and contract kit (owner answer 16), never on the app's classpath. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-integration</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-integration-testkit</artifactId>
+            <scope>test</scope>
         </dependency>
 
         <dependency>
@@ -88,15 +159,58 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource><directory>src/main/resources</directory></resource>
+            <!-- Task 0067: the licence keys this build trusts (backend/licence-build/README.md). -->
+            <resource>
+                <directory>../licence-build/${licence.build}</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
+            <!-- Task 0103: Implementation-Version in the manifest, which About this installation and the monitoring show. Not build-info:
+                 /actuator/info is open without a sign-in and must say nothing (InfoBaselineTest). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <executions>
+                    <!-- Task 0064. First: target/local/sdv-web-<version>-local.jar, for the local start scripts only. -->
                     <execution>
+                        <id>local</id>
                         <goals>
                             <goal>repackage</goal>
                         </goals>
+                        <configuration>
+                            <classifier>local</classifier>
+                            <outputDirectory>${project.build.directory}/local</outputDirectory>
+                            <attach>false</attach>
+                        </configuration>
+                    </execution>
+                    <!-- The release jar: without the local profile and its sign-in. -->
+                    <execution>
+                        <id>release</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <excludes>
+                                <exclude>
+                                    <groupId>com.sdv.platform</groupId>
+                                    <artifactId>sdv-local</artifactId>
+                                </exclude>
+                            </excludes>
+                        </configuration>
                     </execution>
                 </executions>
                 <configuration>

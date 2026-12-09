@@ -1,0 +1,45 @@
+15:13:55  A. Network vero-install-net                                        0.1 s
+15:13:57  A. PostgreSQL 16 (vero-install-postgres, its own host)             2.4 s
+15:13:58  A. Runbook "Two database users" (word for word)                    0.7 s
+15:14:00  B. The Linux server (vero-install-server: Ubuntu 24.04, systemd)     1.8 s
+15:14:02  C. Vault 1.17 dev (vero-install-vault, on the server's network)     2.3 s
+15:14:03  C. Runbook "Keys for a customer": Setup-SDV-VaultTransit.ps1 (pwsh, Mac)     1.2 s
+15:14:03  D. A test certificate authority and the login system's certificate     0.0 s
+15:14:42  D. Keycloak 26 with https (vero-install-keycloak, on the server's network)    39.2 s
+15:15:57  D. The login system, from SETUP.md section 2 (realm acme)         74.8 s
+15:16:06  E. "Files from us": copy, check the checksum, unpack to /opt/vero     2.9 s
+15:16:19  E. "Files from us": copy, check the checksum, unpack to /opt/vero     2.4 s
+15:16:20  E. "Your own certificate authority" (Linux lines, word for word)     1.0 s
+15:16:29  F. "The schema step" (Linux: update-sdv-schema.sh)                 9.3 s
+15:16:34  G. SETUP.md section 2: the files you write                         0.7 s
+15:16:40  G. Setup: plan, then apply (setup.sh, in /opt/vero)                5.5 s
+15:19:17  D. A test certificate authority and the login system's certificate     0.0 s
+15:19:17  D. Keycloak 26 with https (vero-install-keycloak, on the server's network)     0.2 s
+15:20:44  D. The login system, from SETUP.md section 2 (realm acme)         86.9 s
+15:21:13  H. "The first start": Linux, as a service (systemd)                0.7 s
+15:21:27  I. Web server (nginx, the runbook's server block)                 13.9 s
+
+15:22:43  H. IT Admin signs in (login system, PKCE)                   1.6 s
+15:22:47  H. First-start screen: activate the first entity            3.7 s
+15:26:08  H. IT Admin signs in (login system, PKCE)                   2.3 s
+15:26:09  H. IT Admin signs in again (now in the entity)              1.1 s
+15:26:12  H. IT: storage volume and the sending system                0.3 s
+15:26:13  H. Business Admin signs in                                  1.1 s
+15:26:17  H. Business Admin: the fields (contract number, borrower)     0.2 s
+15:26:17  H. Sending system: one record, one document                 0.6 s
+15:26:22  H. Business User finds the record by its contract number     4.3 s
+15:27:42  J. Backup (backup runbook 4, 5, 7): database, documents, settings     0.7 s
+15:27:45  K. Restore to a second database (vero_restore) and the document folder     2.6 s
+15:28:22  K. Backup runbook 10: start paused, erase replay, start           37.3 s
+15:30:27  L. SETUP.md "Changing the sign-in": plan, apply --replace-connection (signin-b.json)     6.8 s
+15:31:39  L. SETUP.md "Going back to the previous sign-in": rollback-login-connection     2.8 s
+15:32:55  M. A third database (vero_fresh), its schema and setup            11.6 s
+15:33:09  M. Vero's jar with the fix in place of the package's, on vero_fresh    14.1 s
+15:33:15  H. IT Admin signs in (login system, PKCE)                   1.6 s
+15:33:20  H. First-start screen: activate the first entity            4.3 s
+15:33:20  H. IT Admin signs in again (now in the entity)              0.9 s
+15:33:24  H. IT: storage volume and the sending system                0.2 s
+15:33:25  H. Business Admin signs in                                  1.0 s
+15:33:28  H. Business Admin: the fields (contract number, borrower)     0.1 s
+15:33:28  H. Sending system: one record, one document                 0.5 s
+15:33:33  H. Business User finds the record by its contract number     4.1 s

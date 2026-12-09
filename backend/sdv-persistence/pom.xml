@@ -6,16 +6,26 @@
     <parent>
         <groupId>com.sdv.platform</groupId>
         <artifactId>sdv-backend</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>1.0.0-rc.1</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>sdv-persistence</artifactId>
     <name>sdv-persistence</name>
     <dependencies>
         <dependency>
-            <groupId>com.documentplatform.identity</groupId>
-            <artifactId>enterprise-identity-core</artifactId>
-            <version>${enterprise.identity.version}</version>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-core</artifactId>
+        </dependency>
+        <!-- Task 0041: the idn_ stores (sign-in lookup, grants, client bindings, entities). Brings platform-licensing
+             (plain Java), read only for slot activation (owner answer 15); licensing is not turned on. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-jdbc</artifactId>
+        </dependency>
+        <!-- Task 0077: the case field definitions (fld_ tables). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-fields</artifactId>
         </dependency>
         <dependency>
             <groupId>com.sdv.platform</groupId>

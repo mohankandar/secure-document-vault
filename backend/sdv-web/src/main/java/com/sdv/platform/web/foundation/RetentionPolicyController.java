@@ -45,8 +45,8 @@ public class RetentionPolicyController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore().cachePrivate().mustRevalidate())
                 .body(retention.update(
-                        principal.tenantId(), request.policyName(), request.description(), request.defaultRetentionDays(),
-                        principal.subject(), MDC.get("correlationId")));
+                        principal.tenantId(), request.policyName(), request.description(), request.defaultRetentionDays(), request.expectedVersion(),
+                        principal.subject(), principal.displayName(), MDC.get("correlationId")));
     }
 
     private SdvPrincipal requireRetentionAdmin() {
@@ -55,5 +55,6 @@ public class RetentionPolicyController {
         return principal;
     }
 
-    public record RetentionPolicyRequest(String policyName, String description, Integer defaultRetentionDays) { }
+    /** Task 0107: {@code expectedVersion} is the version of the rule the person read (SDV-RET-004 if it changed). */
+    public record RetentionPolicyRequest(String policyName, String description, Integer defaultRetentionDays, Integer expectedVersion) { }
 }

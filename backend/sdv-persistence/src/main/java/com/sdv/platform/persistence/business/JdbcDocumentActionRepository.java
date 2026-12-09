@@ -37,22 +37,24 @@ public class JdbcDocumentActionRepository implements DocumentTagRepository, Role
     }
 
     @Override
-    public DocumentTag add(UUID tenantId, UUID documentId, String tagValue, String createdBy, Instant createdAt) {
+    public Added add(UUID tenantId, UUID documentId, String tagValue, String createdBy, Instant createdAt) {
         UUID tagId = UUID.randomUUID();
-        jdbc.update("""
+        // Task 0107 (#11): an existing tag is left as it was; the caller writes no event for it.
+        int inserted = jdbc.update("""
                 insert into document_tags(tag_id, tenant_id, document_id, tag_value, created_by, created_at)
                 values(:tagId,:tenantId,:documentId,:tagValue,:createdBy,:createdAt)
-                on conflict (tenant_id, document_id, tag_value) do update set tag_value=excluded.tag_value
+                on conflict (tenant_id, document_id, tag_value) do nothing
                 """, new MapSqlParameterSource()
                 .addValue("tagId", tagId).addValue("tenantId", tenantId).addValue("documentId", documentId)
                 .addValue("tagValue", tagValue).addValue("createdBy", createdBy).addValue("createdAt", Timestamp.from(createdAt)));
-        return jdbc.queryForObject("""
+        DocumentTag tag = jdbc.queryForObject("""
                 select tag_id, document_id, tag_value, created_by, created_at
                   from document_tags
                  where tenant_id=:tenantId and document_id=:documentId and tag_value=:tagValue
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("documentId", documentId).addValue("tagValue", tagValue),
                 (rs, row) -> new DocumentTag(rs.getObject("tag_id", UUID.class), rs.getObject("document_id", UUID.class),
                         rs.getString("tag_value"), rs.getString("created_by"), rs.getTimestamp("created_at").toInstant()));
+        return new Added(tag, inserted == 1);
     }
 
     @Override
@@ -88,7 +90,8 @@ public class JdbcDocumentActionRepository implements DocumentTagRepository, Role
                                                   String action, String actorId, boolean includeViewEvents, int limit) {
         StringBuilder sql = new StringBuilder("""
                 select audit_event_id, tenant_id, actor_type, actor_id, action, target_type, target_id,
-                       occurred_at, correlation_id, outcome, safe_details::text as safe_details_json
+                       occurred_at, correlation_id, outcome, case when action in ('DOCUMENT_PERMANENTLY_REDACTED','DOCUMENT_REDACTION_FAILED')
+                            then (safe_details - 'reason' - 'regions')::text else safe_details::text end as safe_details_json
                   from audit_events
                  where tenant_id=:tenantId and target_type='DOCUMENT' and target_id=:documentId
                 """);
@@ -99,7 +102,7 @@ public class JdbcDocumentActionRepository implements DocumentTagRepository, Role
         if (action != null) { sql.append(" and action=:action"); p.addValue("action", action); }
         if (actorId != null) { sql.append(" and actor_id=:actorId"); p.addValue("actorId", actorId); }
         if (!includeViewEvents) {
-            sql.append(" and action not in ('DOCUMENT_VIEW_OPENED','DOCUMENT_PAGE_VIEWED','DOCUMENT_TEXT_SEARCHED')");
+            sql.append(" and action not in ('DOCUMENT_VIEW_OPENED','DOCUMENT_PAGE_VIEWED','DOCUMENT_PREVIEWED','DOCUMENT_TEXT_SEARCHED')");
         }
         sql.append(" order by occurred_at desc, audit_event_id desc limit :limit");
         return jdbc.query(sql.toString(), p, (rs, row) -> new AuditEvent(

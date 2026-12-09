@@ -4,8 +4,6 @@ databaseChangeLog:
   - include:
       file: db/changelog/001-foundation-core.yaml
   - include:
-      file: db/changelog/002-local-foundation-seed.yaml
-  - include:
       file: db/changelog/003-foundation-integrity-hardening.yaml
   - include:
       file: db/changelog/004-secure-ingestion-checkpoint-a.yaml
@@ -42,3 +40,129 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/016-enterprise-identity-activation.yaml
+
+  - include:
+      file: db/changelog/017-business-metadata-display-order.yaml
+
+  - include:
+      file: db/changelog/018-search-date-indexes.yaml
+
+  - include:
+      file: db/changelog/019-record-title-fields.yaml
+
+  - include:
+      file: db/changelog/020-audit-actor-display-name.yaml
+
+  - include:
+      file: db/changelog/021-document-page-count.yaml
+
+  - include:
+      file: db/changelog/022-retention-policy-creator-name.yaml
+
+  - include:
+      file: db/changelog/023-document-sensitivity-level.yaml
+
+  - include:
+      file: db/changelog/024-record-sensitivity-levels.yaml
+
+  - include:
+      file: db/changelog/025-role-separation.yaml
+
+  - include:
+      file: db/changelog/026-legal-holds.yaml
+
+  - include:
+      file: db/changelog/027-access-requests.yaml
+
+  - include:
+      file: db/changelog/028-sensitivity-level-changes.yaml
+
+  - include:
+      file: db/changelog/029-document-duplicate-receipts.yaml
+
+  - include:
+      file: db/changelog/030-tenant-time-zone.yaml
+
+  - include:
+      file: db/changelog/031-intake-report-indexes.yaml
+
+  - include:
+      file: db/changelog/032-steward-notices.yaml
+
+  - include:
+      file: db/changelog/033-unidentified-intake-attempts.yaml
+
+  - include:
+      file: db/changelog/034-unidentified-intake-attempt-counts.yaml
+
+  - include:
+      file: db/changelog/035-drop-old-identity.yaml
+
+  - include:
+      file: db/changelog/036-quarantine.yaml
+
+  - include:
+      file: db/changelog/037-sealed-audit.yaml
+
+  - include:
+      file: db/changelog/038-quarantine-filter-blocking.yaml
+
+  - include:
+      file: db/changelog/039-quarantine-scale.yaml
+
+  - include:
+      file: db/changelog/040-report-storage.yaml
+
+  - include:
+      file: db/changelog/041-report-activity.yaml
+
+  - include:
+      file: db/changelog/042-restrictions-indexes.yaml
+
+  - include:
+      file: db/changelog/043-held-redaction.yaml
+
+  - include:
+      file: db/changelog/044-hold-release.yaml
+
+  - include:
+      file: db/changelog/045-usage-export-anchor.yaml
+
+  - include:
+      file: db/changelog/046-usage-named-seats.yaml
+
+  - include:
+      file: db/changelog/047-document-object-version.yaml
+
+  - include:
+      file: db/changelog/048-records.yaml
+
+  - include:
+      file: db/changelog/049-notifications.yaml
+
+  - include:
+      file: db/changelog/050-approval-links.yaml
+
+  - include:
+      file: db/changelog/051-role-holders.yaml
+
+  - include:
+      file: db/changelog/052-first-start-attempts.yaml
+
+  - include:
+      file: db/changelog/053-redaction-history.yaml
+
+  - include:
+      file: db/changelog/054-usage-active-seats.yaml
+
+  - include:
+      file: db/changelog/055-it-look-support-sessions.yaml
+
+  - include:
+      file: db/changelog/056-decline-reasons.yaml
+
+  - include:
+      file: db/changelog/057-support-session-end-by-support.yaml
+
+  - include:
+      file: db/changelog/058-request-read-state.yaml

@@ -109,18 +109,13 @@ try {
     $null = Get-Content -LiteralPath (Join-Path $Root 'docs\api\schemas\sdv-ingestion-submission-v1.schema.json') -Raw | ConvertFrom-Json
     Ok 'Frozen producer JSON Schema remains machine-readable'
 
-    $runtimeFiles = @(
-        Get-ChildItem -LiteralPath (Join-Path $Root 'backend') -Recurse -File | Where-Object { $_.Extension -in @('.java','.yaml','.yml','.properties','.xml') }
-        Get-ChildItem -LiteralPath (Join-Path $Root 'frontend\sdv-ui\src') -Recurse -File | Where-Object { $_.Extension -in @('.ts','.tsx') }
-    )
-    $runtimeText = ($runtimeFiles | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
-    Require ($runtimeText -notmatch '(?i)lexavault') 'Frozen runtime source remains independent from LexaVault'
+    # Independence from other products: the product-name guard (ProductNameGuardTest, task 0042) now does this check.
 
     # Unit 21 FIX1 is a frozen authentication-mode isolation invariant. The local
     # header filter must not exist as a bean in enterprise-jwt/disabled modes;
     # otherwise servlet auto-registration can inspect spoofed X-SDV-* headers
     # before bearer authentication. Guard the release source against regression.
-    $localAuthFilterText = Get-Content -LiteralPath (Join-Path $Root 'backend\sdv-security\src\main\java\com\sdv\platform\security\auth\LocalHeaderAuthenticationFilter.java') -Raw
+    $localAuthFilterText = Get-Content -LiteralPath (Join-Path $Root 'backend\sdv-local\src\main\java\com\sdv\platform\security\auth\LocalHeaderAuthenticationFilter.java') -Raw
     Require ($localAuthFilterText -match '@Profile\("local"\)') 'Frozen Unit 21 local-header adapter remains restricted to the local Spring profile'
     Require ($localAuthFilterText -match '@ConditionalOnProperty\(prefix\s*=\s*"sdv\.auth",\s*name\s*=\s*"mode",\s*havingValue\s*=\s*"local-header"\)') 'Frozen Unit 21 FIX1 keeps local-header filter bean absent from enterprise-jwt/disabled modes'
 
@@ -139,7 +134,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'V1 clean build failed.' }
         Ok 'Backend Maven verify + frontend production build passed'
     } else {
-        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-0.1.0-SNAPSHOT.jar')) 'SkipBuild requested and current backend JAR exists'
+        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar')) 'SkipBuild requested and current backend JAR exists'
         Require (Test-Path -LiteralPath (Join-Path $Root 'frontend\sdv-ui\dist\index.html')) 'SkipBuild requested and current frontend production build exists'
     }
 
@@ -167,12 +162,8 @@ try {
         @{ name='Business Experience Checkpoint A'; script='Test-SDV-BusinessExperience-A.ps1' },
         @{ name='Business Experience Checkpoint B'; script='Test-SDV-BusinessExperience-B.ps1' },
         @{ name='Controlled Actions Unit 16'; script='Test-SDV-ControlledActions-A-Unit16.ps1' },
-        @{ name='Controlled Actions Units 17-18'; script='Test-SDV-ControlledActions-B-Units17-18.ps1' },
-        @{ name='Enterprise Readiness Units 19-20'; script='Test-SDV-EnterpriseReadiness-A-Units19-20.ps1' },
-        @{ name='Enterprise Readiness Unit 21'; script='Test-SDV-EnterpriseReadiness-B-Unit21.ps1' },
-        @{ name='Enterprise Readiness Unit 22'; script='Test-SDV-EnterpriseReadiness-C-Unit22.ps1' },
-        @{ name='Enterprise Readiness Unit 23'; script='Test-SDV-EnterpriseReadiness-D-Unit23.ps1' },
-        @{ name='Enterprise Readiness Unit 24'; script='Test-SDV-EnterpriseReadiness-E-Unit24.ps1' }
+        @{ name='Controlled Actions Units 17-18'; script='Test-SDV-ControlledActions-B-Units17-18.ps1' }
+        # Task 0051: the Enterprise Readiness checks (Units 19-24) were retired; they used the identity Vero no longer has.
     )
 
     foreach ($entry in $suite) {

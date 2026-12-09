@@ -10,8 +10,8 @@ Set-StrictMode -Version Latest
 
 $Root = $PSScriptRoot
 $Base = 'http://localhost:8280'
-$Tenant1 = '11111111-1111-1111-1111-111111111111'
-$Tenant2 = '22222222-2222-2222-2222-222222222222'
+$Tenant1 = 'bd960ee9-9d54-5053-9958-92aaa54893a6'
+$Tenant2 = '9b233c00-fe6e-582c-a9de-c1fa46f87254'
 $Suffix = ([guid]::NewGuid().ToString('N')).Substring(0, 10)
 $SourceId = $null
 $VolumeId = $null
@@ -23,8 +23,7 @@ $Document1 = $null
 $Document2 = $null
 $Document3 = $null
 $SubmissionIds = @()
-$previousSweep = $env:SDV_RETENTION_SWEEP_DELAY_MS
-$previousInitial = $env:SDV_RETENTION_INITIAL_DELAY_MS
+$previousCron = $env:SDV_RETENTION_CRON
 
 function Ok([string]$Message) { Write-Host "  [OK  ] $Message" -ForegroundColor Green }
 function Require([bool]$Condition, [string]$Message) {
@@ -126,8 +125,7 @@ try {
 
     Write-Host ''
     Write-Host '=== PHASE 1 - Runtime, migration 008 and frozen baseline ==='
-    $env:SDV_RETENTION_INITIAL_DELAY_MS = '1000'
-    $env:SDV_RETENTION_SWEEP_DELAY_MS = '1000'
+    $env:SDV_RETENTION_CRON = '* * * * * *' # cleanup every second for this check (normally once a day, sdv.retention.daily-at)
     & (Join-Path $Root 'Start-SDV-Local.ps1') -WithVault
     $health = Invoke-RestMethod -Uri "$Base/actuator/health" -TimeoutSec 5
     Require ($health.status -eq 'UP') 'Backend health is UP on port 8280'
@@ -135,7 +133,7 @@ try {
     Require ((DbScalar "select count(*) from databasechangelog where id='007-permanent-corrective-redaction';") -eq '1') 'Frozen Unit 16 migration 007 remains applied once'
     Require ((Test-Path $Pdf)) 'Two-page PDF fixture is present'
 
-    $it = UserHeaders $Tenant1 'unit17-18-it' 'TENANT_IT_ADMIN'
+    $it = UserHeaders $Tenant1 'unit17-18-it' 'IT_ADMIN'
     $admin = UserHeaders $Tenant1 'unit17-18-admin' 'BUSINESS_ADMIN'
     $business = UserHeaders $Tenant1 'unit17-18-business' 'BUSINESS_USER'
     $steward = UserHeaders $Tenant1 'unit17-18-steward' 'DOCUMENT_STEWARD'
@@ -155,7 +153,7 @@ try {
             incompleteAttentionHours = 24
         }
     }
-    Require ($source.StatusCode -eq 201) 'Tenant IT created disposable source'
+    Require ($source.StatusCode -eq 201) 'IT created disposable source'
     $SourceId = [string]$source.Body.sourceId
     SaveField $admin 'contractNumber' 'Contract Number' $true
     SaveField $admin 'memberName' 'Member Name' $false
@@ -166,17 +164,17 @@ try {
         state = 'ACTIVE'
         priority = 1
     }
-    Require ($volume.StatusCode -eq 201) 'Tenant IT created disposable ciphertext volume'
+    Require ($volume.StatusCode -eq 201) 'IT created disposable ciphertext volume'
     $VolumeId = [string]$volume.Body.volume.volumeId
 
     Write-Host ''
     Write-Host '=== PHASE 2 - Unit 18 retention policy snapshot behavior ==='
 
     Require ((InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $business $null).StatusCode -eq 403) 'BUSINESS_USER cannot configure retention'
-    Require ((InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $it $null).StatusCode -eq 403) 'TENANT_IT_ADMIN does not receive business retention configuration capability'
+    Require ((InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $it $null).StatusCode -eq 403) 'IT_ADMIN does not receive business retention configuration capability'
     Require ((InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $platform $null).StatusCode -eq 403) 'PLATFORM_OPERATIONS_ADMIN does not receive tenant retention configuration capability'
 
-    $policy30 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 30 }
+    $policy30 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 30; expectedVersion = [int](InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $admin $null).Body.version }
     Require ($policy30.StatusCode -eq 200 -and [int]$policy30.Body.defaultRetentionDays -eq 30) 'BUSINESS_ADMIN configured 30-day future-document retention'
     $d1 = CreateDocument 'retention-a' '880-1001' 'Retention A'
     $Document1 = $d1.DocumentId
@@ -184,7 +182,7 @@ try {
     $Expires1 = DbScalar "select expires_at::text from documents where tenant_id='$Tenant1' and document_id='$Document1';"
     Require ($Snapshot1 -eq '30' -and -not [string]::IsNullOrWhiteSpace($Expires1)) 'Document A snapshotted the 30-day policy at ingestion'
 
-    $policy60 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 60 }
+    $policy60 = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = 60; expectedVersion = [int](InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $admin $null).Body.version }
     Require ($policy60.StatusCode -eq 200 -and [int]$policy60.Body.defaultRetentionDays -eq 60) 'BUSINESS_ADMIN changed future-document retention to 60 days'
     Require ((DbScalar "select retention_days_snapshot from documents where tenant_id='$Tenant1' and document_id='$Document1';") -eq '30') 'Later policy change did not rewrite Document A retention snapshot'
     Require ((DbScalar "select expires_at::text from documents where tenant_id='$Tenant1' and document_id='$Document1';") -eq $Expires1) 'Later policy change did not rewrite Document A expiration'
@@ -193,7 +191,7 @@ try {
     $Document2 = $d2.DocumentId
     Require ((DbScalar "select retention_days_snapshot from documents where tenant_id='$Tenant1' and document_id='$Document2';") -eq '60') 'Document B snapshotted the new 60-day policy'
 
-    $indefinite = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = $null }
+    $indefinite = InvokeJson 'PUT' "$Base/api/v1/admin/retention-policy" $admin @{ defaultRetentionDays = $null; expectedVersion = [int](InvokeJson 'GET' "$Base/api/v1/admin/retention-policy" $admin $null).Body.version }
     Require ($indefinite.StatusCode -eq 200 -and $indefinite.Body.indefinite -eq $true) 'BUSINESS_ADMIN restored indefinite retention for future documents'
     $d3 = CreateDocument 'retention-c' '880-1003' 'Retention C'
     $Document3 = $d3.DocumentId
@@ -206,7 +204,7 @@ try {
     Require ((InvokeJson 'GET' $downloadUri @{} $null).StatusCode -eq 401) 'Unauthenticated download is denied'
     Require ((InvokeJson 'GET' $downloadUri $business $null).StatusCode -eq 403) 'BUSINESS_USER cannot download by default'
     Require ((InvokeJson 'GET' $downloadUri $admin $null).StatusCode -eq 403) 'BUSINESS_ADMIN cannot download by default'
-    Require ((InvokeJson 'GET' $downloadUri $it $null).StatusCode -eq 403) 'TENANT_IT_ADMIN cannot download'
+    Require ((InvokeJson 'GET' $downloadUri $it $null).StatusCode -eq 403) 'IT_ADMIN cannot download'
     Require ((InvokeJson 'GET' $downloadUri $platform $null).StatusCode -eq 403) 'PLATFORM_OPERATIONS_ADMIN cannot download'
     Require ((InvokeJson 'GET' $downloadUri $foreignSteward $null).StatusCode -eq 404) 'Cross-tenant Document Steward cannot download another tenant document'
 
@@ -327,8 +325,7 @@ try {
         Remove-Item -Recurse -Force $StorageRoot -ErrorAction SilentlyContinue
     }
 
-    $env:SDV_RETENTION_SWEEP_DELAY_MS = $previousSweep
-    $env:SDV_RETENTION_INITIAL_DELAY_MS = $previousInitial
+    $env:SDV_RETENTION_CRON = $previousCron
 
     if (-not $KeepRunning) {
         try { & (Join-Path $Root 'Stop-SDV-Local.ps1') } catch { Write-Warning $_.Exception.Message }

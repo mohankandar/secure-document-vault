@@ -1,5 +1,6 @@
 package com.sdv.platform.application.document;
 
+import com.sdv.platform.domain.error.InternalCheckFailed;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,13 +20,13 @@ final class ValidatedPdfInputStream extends FilterInputStream {
 
     ValidatedPdfInputStream(InputStream input, long maxBytes) {
         super(input);
-        if (input == null) throw new IllegalArgumentException("PDF input is required.");
+        if (input == null) throw new InternalCheckFailed("PDF input is required.");
         if (maxBytes <= 0) throw new IllegalArgumentException("maxBytes must be positive.");
         this.maxBytes = maxBytes;
         try {
             this.digest = MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is unavailable.", ex);
+            throw new InternalCheckFailed("SHA-256 is unavailable.", ex);
         }
     }
 
@@ -53,7 +54,7 @@ final class ValidatedPdfInputStream extends FilterInputStream {
 
     private void accept(byte[] b, int off, int len) throws IOException {
         if (count > maxBytes - len) {
-            throw new PdfTooLargeException("PDF exceeds the configured maximum of " + maxBytes + " bytes.");
+            throw new PdfTooLargeException(maxBytes);
         }
         int copy = Math.min(len, PDF_MAGIC.length - prefixLength);
         if (copy > 0) {

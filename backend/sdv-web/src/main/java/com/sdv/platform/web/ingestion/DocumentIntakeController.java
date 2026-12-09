@@ -26,14 +26,20 @@ public class DocumentIntakeController {
         this.intake = intake;
     }
 
+    @com.sdv.platform.web.licensing.LicensedIntake
     @PostMapping(consumes = "application/pdf")
     public ResponseEntity<DocumentReceiptResponse> upload(
             @PathVariable UUID submissionId,
             @RequestHeader(name = "X-SDV-Source-Document-Id", required = false) String sourceDocumentId,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestHeader(name = "X-SDV-Filename") String filename,
+            @RequestHeader(name = DocumentIntakeService.SENSITIVITY_FIELD, required = false) String sensitivityLevel,
+            @RequestHeader(name = RecordSensitivityGuard.HEADER, required = false) String recordSensitivityLevel,
             HttpServletRequest request) throws IOException {
+        // Task 0032: a refused upload is counted by the Daily intake report, with its code. Task 0039: Vero's error
+        // handler records it (IntakeRefusals), also when Spring refused it before this method ran.
         IngestionSourcePrincipal principal = security.requireIngestionSourcePrincipal();
+        RecordSensitivityGuard.refuseIfPresent(recordSensitivityLevel);
         DocumentReceipt receipt = intake.receive(
                 principal.tenantId(),
                 principal.sourceId(),
@@ -42,12 +48,14 @@ public class DocumentIntakeController {
                 idempotencyKey,
                 filename,
                 request.getContentType(),
+                sensitivityLevel,
                 request.getContentLengthLong(),
                 request.getInputStream(),
                 principal.subject(),
                 correlationId());
 
-        HttpStatus status = receipt.idempotentReplay() ? HttpStatus.OK : HttpStatus.CREATED;
+        // Task 0031: an exact duplicate stores nothing new, so it is 200 with the existing document, like a retry.
+        HttpStatus status = receipt.idempotentReplay() || receipt.exactDuplicateContent() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(DocumentReceiptResponse.from(receipt));
     }
 
@@ -59,6 +67,7 @@ public class DocumentIntakeController {
                 .toList();
     }
 
+    @com.sdv.platform.web.licensing.LicensedIntake
     @PostMapping("/{documentId}/retry-finalization")
     public DocumentSummaryResponse retryFinalization(
             @PathVariable UUID submissionId,
@@ -81,18 +90,23 @@ public class DocumentIntakeController {
             String contentSha256,
             long contentSizeBytes,
             boolean idempotentReplay,
-            boolean exactDuplicateContent) {
+            boolean exactDuplicateContent,
+            boolean duplicate,
+            String sensitivityLevel) {
         static DocumentReceiptResponse from(DocumentReceipt receipt) {
             Document document = receipt.document();
             return new DocumentReceiptResponse(
                     document.documentId(),
-                    document.sourceDocumentId(),
+                    // Task 0031: for a duplicate, the delivery's own sourceDocumentId (the document may be another's).
+                    receipt.deliverySourceDocumentId(),
                     receipt.receiptAcknowledgement(),
                     document.status().name(),
                     document.contentSha256(),
                     document.contentSizeBytes() == null ? 0L : document.contentSizeBytes(),
                     receipt.idempotentReplay(),
-                    receipt.exactDuplicateContent());
+                    receipt.exactDuplicateContent(),
+                    receipt.exactDuplicateContent(),
+                    document.sensitivityLevel().name());
         }
     }
 
@@ -104,7 +118,8 @@ public class DocumentIntakeController {
             long contentSizeBytes,
             String contentSha256,
             int processingAttemptCount,
-            String processingErrorCode) {
+            String processingErrorCode,
+            String sensitivityLevel) {
         static DocumentSummaryResponse from(Document document) {
             return new DocumentSummaryResponse(
                     document.documentId(),
@@ -114,7 +129,8 @@ public class DocumentIntakeController {
                     document.contentSizeBytes() == null ? 0L : document.contentSizeBytes(),
                     document.contentSha256(),
                     document.processingAttemptCount(),
-                    document.processingErrorCode());
+                    document.processingErrorCode(),
+                    document.sensitivityLevel().name());
         }
     }
 }

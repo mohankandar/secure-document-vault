@@ -1,10 +1,11 @@
 package com.sdv.platform.persistence.ingestion;
 
+import com.sdv.platform.domain.error.InternalCheckFailed;
 import com.sdv.platform.application.port.DocumentIntakeRepository;
 import com.sdv.platform.application.port.StorageVolumeRepository;
 import com.sdv.platform.application.port.SubmissionRepository;
-import com.sdv.platform.domain.document.BusinessMetadataValue;
 import com.sdv.platform.domain.document.Document;
+import com.sdv.platform.domain.document.SensitivityLevel;
 import com.sdv.platform.domain.document.DocumentCryptoMetadata;
 import com.sdv.platform.domain.document.DocumentStatus;
 import com.sdv.platform.domain.document.DocumentStorageRef;
@@ -48,7 +49,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 """, p);
         if (inserted == 1) return new InsertResult(candidate, true);
         Submission existing = findBySourceIdentity(candidate.tenantId(), candidate.sourceId(), candidate.sourceSubmissionId())
-                .orElseThrow(() -> new IllegalStateException("Submission idempotency conflict could not be resolved."));
+                .orElseThrow(() -> new InternalCheckFailed("Submission idempotency conflict could not be resolved."));
         return new InsertResult(existing, false);
     }
 
@@ -81,19 +82,6 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
     }
 
     @Override
-    public List<BusinessMetadataValue> findBusinessMetadata(UUID tenantId, UUID sourceId, UUID submissionId) {
-        var p = new MapSqlParameterSource()
-                .addValue("tenantId", tenantId).addValue("sourceId", sourceId).addValue("submissionId", submissionId);
-        return jdbc.query("""
-                select metadata_value_id, tenant_id, submission_id, source_id, definition_id,
-                       field_key, definition_version, stored_value, normalized_value
-                  from business_metadata_values
-                 where tenant_id=:tenantId and source_id=:sourceId and submission_id=:submissionId
-                 order by field_key
-                """, p, businessMetadataMapper());
-    }
-
-    @Override
     public void insertExpectedDocuments(List<SubmissionExpectedDocument> expectedDocuments) {
         for (SubmissionExpectedDocument expected : expectedDocuments) {
             var p = new MapSqlParameterSource()
@@ -111,29 +99,6 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                         received_document_id, created_at, received_at)
                     values (:id, :tenantId, :submissionId, :sourceDocumentId, :state,
                         :receivedDocumentId, :createdAt, :receivedAt)
-                    """, p);
-        }
-    }
-
-    @Override
-    public void insertBusinessMetadata(List<BusinessMetadataValue> metadataValues) {
-        for (BusinessMetadataValue value : metadataValues) {
-            var p = new MapSqlParameterSource()
-                    .addValue("id", value.metadataValueId())
-                    .addValue("tenantId", value.tenantId())
-                    .addValue("submissionId", value.submissionId())
-                    .addValue("sourceId", value.sourceId())
-                    .addValue("definitionId", value.definitionId())
-                    .addValue("fieldKey", value.fieldKey())
-                    .addValue("definitionVersion", value.definitionVersion())
-                    .addValue("storedValue", value.storedValue())
-                    .addValue("normalizedValue", value.normalizedValue());
-            jdbc.update("""
-                    insert into business_metadata_values(
-                        metadata_value_id, tenant_id, submission_id, source_id, definition_id,
-                        field_key, definition_version, stored_value, normalized_value)
-                    values (:id, :tenantId, :submissionId, :sourceId, :definitionId,
-                        :fieldKey, :definitionVersion, :storedValue, :normalizedValue)
                     """, p);
         }
     }
@@ -184,7 +149,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                        updated_at=:updatedAt
                  where tenant_id=:tenantId and volume_id=:volumeId
                 """, storageVolumeParams(volume));
-        if (updated != 1) throw new IllegalStateException("Storage volume update did not affect exactly one tenant-owned row.");
+        if (updated != 1) throw new InternalCheckFailed("Storage volume update did not affect exactly one tenant-owned row.");
     }
 
 
@@ -198,7 +163,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                         + " where tenant_id=:tenantId and source_id=:sourceId and submission_id=:submissionId for update",
                 p, submissionMapper()).stream()
                 .findFirst()
-                .orElseThrow(() -> new java.util.NoSuchElementException("Submission not found."));
+                .orElseThrow(() -> com.sdv.platform.application.source.ActiveSource.noSuchSubmission(submissionId));
     }
 
     @Override
@@ -276,21 +241,148 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
         return total == null ? 0L : total;
     }
 
+    /**
+     * Task 0031: a submission's exact duplicates, added to its documents wherever "received" is counted. The argument
+     * is the alias (or table name) of the submissions row in the surrounding query.
+     */
+    public static String duplicatesOfSubmission(String submissionAlias) {
+        return "(select count(*) from document_duplicate_receipts x where x.tenant_id=" + submissionAlias
+                + ".tenant_id and x.submission_id=" + submissionAlias + ".submission_id)";
+    }
+
     @Override
-    public boolean hasExactDuplicateContent(UUID tenantId, UUID sourceId, String contentSha256, UUID excludingDocumentId) {
+    public long countReceived(UUID tenantId, UUID submissionId) {
         Long count = jdbc.queryForObject("""
-                select count(*)
-                  from documents
-                 where tenant_id=:tenantId
-                   and source_id=:sourceId
-                   and content_sha256=:sha
-                   and document_id<>:documentId
+                select (select count(*) from documents where tenant_id=:tenantId and submission_id=:submissionId)
+                     + (select count(*) from document_duplicate_receipts where tenant_id=:tenantId and submission_id=:submissionId)
+                """,
+                new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("submissionId", submissionId),
+                Long.class);
+        return count == null ? 0L : count;
+    }
+
+    @Override
+    public Optional<Document> findDuplicateOf(UUID tenantId, UUID sourceId, java.util.Collection<UUID> submissionIds,
+                                              String contentSha256) {
+        if (submissionIds == null || submissionIds.isEmpty() || contentSha256 == null) return Optional.empty();
+        // Uses idx_documents_fingerprint (tenant_id, content_sha256). A deleted document, or one being deleted, is no
+        // longer kept, so the new file is stored again.
+        return jdbc.query(documentSelect() + """
+                 where tenant_id=:tenantId and source_id=:sourceId and submission_id in (:submissionIds)
+                   and content_sha256=:sha and deleted_at is null
+                   and status not in ('EXPIRED_DELETED','RETENTION_DELETING')
+                 order by ingested_at, document_id
+                 limit 1
                 """, new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
                 .addValue("sourceId", sourceId)
-                .addValue("sha", contentSha256)
-                .addValue("documentId", excludingDocumentId), Long.class);
-        return count != null && count > 0;
+                .addValue("submissionIds", List.copyOf(submissionIds))
+                .addValue("sha", contentSha256), documentMapper()).stream().findFirst();
+    }
+
+    @Override
+    public Optional<Document> findCorrectedOriginalOf(UUID tenantId, UUID sourceId,
+                                                      java.util.Collection<UUID> submissionIds, String contentSha256) {
+        if (submissionIds == null || submissionIds.isEmpty() || contentSha256 == null) return Optional.empty();
+        // The checksums before correction come from the redactions' audit events (idx_audit_events_redaction_old_sha,
+        // changeset 031). Their target is always the document's ID.
+        return jdbc.query(documentSelect() + """
+                 where tenant_id=:tenantId and source_id=:sourceId and submission_id in (:submissionIds)
+                   and deleted_at is null
+                   and status not in ('EXPIRED_DELETED','RETENTION_DELETING')
+                   and content_sha256 is distinct from :sha
+                   and document_id in (
+                       select cast(a.target_id as uuid)
+                         from audit_events a
+                        where a.tenant_id=:tenantId
+                          and a.action='DOCUMENT_PERMANENTLY_REDACTED'
+                          and a.target_type='DOCUMENT'
+                          and a.outcome='SUCCESS'
+                          and (a.safe_details ->> 'oldContentSha256')=:sha)
+                 order by ingested_at, document_id
+                 limit 1
+                """, new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("sourceId", sourceId)
+                .addValue("submissionIds", List.copyOf(submissionIds))
+                .addValue("sha", contentSha256), documentMapper()).stream().findFirst();
+    }
+
+    @Override
+    public void lockDuplicateCheck(UUID tenantId, UUID sourceId, UUID recordId, String contentSha256) {
+        jdbc.queryForObject("select pg_advisory_xact_lock(hashtextextended(:key, 0))",
+                new MapSqlParameterSource("key",
+                        "sdv-duplicate:" + tenantId + ":" + sourceId + ":" + recordId + ":" + contentSha256),
+                Object.class);
+    }
+
+    @Override
+    public Optional<DuplicateReceipt> findDuplicateReceipt(UUID tenantId, UUID submissionId, String sourceDocumentId,
+                                                           String producerIdempotencyKey) {
+        if (sourceDocumentId == null && producerIdempotencyKey == null) return Optional.empty();
+        String which = sourceDocumentId != null ? "source_document_id=:id" : "producer_idempotency_key=:id";
+        return jdbc.query("""
+                select duplicate_id, tenant_id, source_id, submission_id, source_document_id, producer_idempotency_key,
+                       existing_document_id, content_sha256, content_size_bytes, sent_level, level_outcome, received_at
+                  from document_duplicate_receipts
+                 where tenant_id=:tenantId and submission_id=:submissionId and\s""" + which,
+                new MapSqlParameterSource()
+                        .addValue("tenantId", tenantId)
+                        .addValue("submissionId", submissionId)
+                        .addValue("id", sourceDocumentId != null ? sourceDocumentId : producerIdempotencyKey),
+                (rs, row) -> new DuplicateReceipt(
+                        rs.getObject("duplicate_id", UUID.class), rs.getObject("tenant_id", UUID.class),
+                        rs.getObject("source_id", UUID.class), rs.getObject("submission_id", UUID.class),
+                        rs.getString("source_document_id"), rs.getString("producer_idempotency_key"),
+                        rs.getObject("existing_document_id", UUID.class), rs.getString("content_sha256"),
+                        rs.getLong("content_size_bytes"), SensitivityLevel.valueOf(rs.getString("sent_level")),
+                        DuplicateReceipt.LevelOutcome.valueOf(rs.getString("level_outcome")),
+                        rs.getTimestamp("received_at").toInstant())).stream().findFirst();
+    }
+
+    @Override
+    public void insertDuplicateReceipt(DuplicateReceipt r) {
+        jdbc.update("""
+                insert into document_duplicate_receipts(
+                    duplicate_id, tenant_id, source_id, submission_id, source_document_id, producer_idempotency_key,
+                    existing_document_id, content_sha256, content_size_bytes, sent_level, level_outcome, received_at)
+                values (:id, :tenantId, :sourceId, :submissionId, :sourceDocumentId, :idempotencyKey,
+                    :existingDocumentId, :sha, :size, :sentLevel, :levelOutcome, :receivedAt)
+                """, new MapSqlParameterSource()
+                .addValue("id", r.duplicateId())
+                .addValue("tenantId", r.tenantId())
+                .addValue("sourceId", r.sourceId())
+                .addValue("submissionId", r.submissionId())
+                .addValue("sourceDocumentId", r.sourceDocumentId())
+                .addValue("idempotencyKey", r.producerIdempotencyKey())
+                .addValue("existingDocumentId", r.existingDocumentId())
+                .addValue("sha", r.contentSha256())
+                .addValue("size", r.contentSizeBytes())
+                .addValue("sentLevel", r.sentLevel().name())
+                .addValue("levelOutcome", r.levelOutcome().name())
+                .addValue("receivedAt", Timestamp.from(r.receivedAt())));
+    }
+
+    @Override
+    public void insertUncorrectedCopyNotice(UUID noticeId, UUID tenantId, UUID sourceId, UUID submissionId,
+                                            UUID auditEventId, Instant createdAt) {
+        // The record is named as the notice shows it: its primary identifier (the first non-blank business
+        // identifier in display order, as the Daily intake report), read from the submission. Never a file or title.
+        int inserted = jdbc.update("""
+                insert into steward_notices(notice_id, tenant_id, kind, source_id, record_identifier,
+                                            record_identifier_label, audit_event_id, created_at)
+                select :noticeId, :tenantId, 'UNCORRECTED_COPY_RECEIVED', :sourceId, nullif(btrim(pid.stored_value), ''),
+                       pid.display_label, :auditEventId, :createdAt
+                  from (select 1) one
+                  left join submissions s on s.tenant_id=:tenantId and s.submission_id=:submissionId
+                """ + com.sdv.platform.persistence.reports.JdbcIntakeReportRepository.PRIMARY_IDENTIFIER, new MapSqlParameterSource()
+                .addValue("noticeId", noticeId)
+                .addValue("tenantId", tenantId)
+                .addValue("sourceId", sourceId)
+                .addValue("submissionId", submissionId)
+                .addValue("auditEventId", auditEventId)
+                .addValue("createdAt", Timestamp.from(createdAt)));
+        if (inserted != 1) throw new InternalCheckFailed("The stewards' notice was not stored.");
     }
 
     @Override
@@ -300,12 +392,14 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                     document_id, tenant_id, submission_id, source_id, source_document_id,
                     producer_idempotency_key, original_filename, media_type, content_sha256,
                     content_size_bytes, status, retention_days_snapshot, ingested_at, expires_at,
-                    available_at, processing_attempt_count, processing_error_code, deleted_at)
+                    available_at, processing_attempt_count, processing_error_code, deleted_at,
+                    sensitivity_level)
                 values (
                     :documentId, :tenantId, :submissionId, :sourceId, :sourceDocumentId,
                     :producerIdempotencyKey, :originalFilename, :mediaType, :contentSha256,
                     :contentSizeBytes, :status, :retentionDaysSnapshot, :ingestedAt, :expiresAt,
-                    :availableAt, :processingAttemptCount, :processingErrorCode, :deletedAt)
+                    :availableAt, :processingAttemptCount, :processingErrorCode, :deletedAt,
+                    :sensitivityLevel)
                 """, documentParams(document));
     }
 
@@ -332,9 +426,9 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
         jdbc.update("""
                 insert into document_crypto_metadata(
                     document_id, tenant_id, crypto_profile, crypto_version, key_provider_id,
-                    protected_data_key_reference, key_provider_version)
+                    protected_data_key_reference, key_provider_version, object_version)
                 values (:documentId, :tenantId, :profile, :version, :providerId,
-                        :protectedReference, :providerVersion)
+                        :protectedReference, :providerVersion, :objectVersion)
                 """, new MapSqlParameterSource()
                 .addValue("documentId", cryptoMetadata.documentId())
                 .addValue("tenantId", cryptoMetadata.tenantId())
@@ -342,6 +436,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 .addValue("version", cryptoMetadata.cryptoVersion())
                 .addValue("providerId", cryptoMetadata.keyProviderId())
                 .addValue("protectedReference", cryptoMetadata.protectedDataKeyReference())
+                .addValue("objectVersion", cryptoMetadata.objectVersion())
                 .addValue("providerVersion", cryptoMetadata.keyProviderVersion()));
     }
 
@@ -369,7 +464,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
     public Optional<DocumentCryptoMetadata> findCryptoMetadata(UUID tenantId, UUID documentId) {
         return jdbc.query("""
                 select document_id, tenant_id, crypto_profile, crypto_version, key_provider_id,
-                       protected_data_key_reference, key_provider_version
+                       protected_data_key_reference, key_provider_version, object_version
                   from document_crypto_metadata
                  where tenant_id=:tenantId and document_id=:documentId
                 """, new MapSqlParameterSource()
@@ -381,7 +476,8 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                         rs.getInt("crypto_version"),
                         rs.getString("key_provider_id"),
                         rs.getString("protected_data_key_reference"),
-                        rs.getString("key_provider_version")))
+                        rs.getString("key_provider_version"),
+                        rs.getInt("object_version")))
                 .stream().findFirst();
     }
 
@@ -405,7 +501,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 .addValue("documentId", documentId)
                 .addValue("receivedAt", Timestamp.from(receivedAt)));
         if (updated > 1) {
-            throw new IllegalStateException("Expected-document receipt updated more than one row.");
+            throw new InternalCheckFailed("Expected-document receipt updated more than one row.");
         }
     }
 
@@ -415,7 +511,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                                              UUID submissionId,
                                              int expectedDocumentCount,
                                              Instant activityAt) {
-        long received = countDocuments(tenantId, submissionId);
+        long received = countReceived(tenantId, submissionId);
         Long specificallyMissing = jdbc.queryForObject("""
                 select count(*)
                   from submission_expected_documents
@@ -440,7 +536,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 .addValue("tenantId", tenantId)
                 .addValue("sourceId", sourceId)
                 .addValue("submissionId", submissionId));
-        if (updated != 1) throw new IllegalStateException("Submission receipt update did not affect exactly one tenant-owned row.");
+        if (updated != 1) throw new InternalCheckFailed("Submission receipt update did not affect exactly one tenant-owned row.");
     }
 
     @Override
@@ -472,10 +568,12 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                                       UUID sourceId,
                                       UUID submissionId,
                                       UUID documentId,
-                                      Instant availableAt) {
+                                      Instant availableAt,
+                                      Integer pageCount) {
         int updated = jdbc.update("""
                 update documents
-                   set status='AVAILABLE', available_at=:availableAt, processing_error_code=null
+                   set status='AVAILABLE', available_at=:availableAt, processing_error_code=null,
+                       page_count=coalesce(:pageCount, page_count)
                  where tenant_id=:tenantId
                    and source_id=:sourceId
                    and submission_id=:submissionId
@@ -483,11 +581,12 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                    and status='PROCESSING'
                 """, new MapSqlParameterSource()
                 .addValue("availableAt", Timestamp.from(availableAt))
+                .addValue("pageCount", pageCount, java.sql.Types.INTEGER)
                 .addValue("tenantId", tenantId)
                 .addValue("sourceId", sourceId)
                 .addValue("submissionId", submissionId)
                 .addValue("documentId", documentId));
-        if (updated != 1) throw new IllegalStateException("Document availability transition did not affect exactly one PROCESSING row.");
+        if (updated != 1) throw new InternalCheckFailed("Document availability transition did not affect exactly one PROCESSING row.");
     }
 
     @Override
@@ -510,7 +609,7 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 .addValue("sourceId", sourceId)
                 .addValue("submissionId", submissionId)
                 .addValue("documentId", documentId));
-        if (updated != 1) throw new IllegalStateException("Document failure transition did not affect exactly one PROCESSING row.");
+        if (updated != 1) throw new InternalCheckFailed("Document failure transition did not affect exactly one PROCESSING row.");
     }
 
     @Override
@@ -528,7 +627,9 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                    and last_activity_at <= :cutoff
                    and (select count(*) from documents d
                          where d.tenant_id=submissions.tenant_id
-                           and d.submission_id=submissions.submission_id) < expected_document_count
+                           and d.submission_id=submissions.submission_id)
+                       +\s""" + duplicatesOfSubmission("submissions") + """
+                        < expected_document_count
                 """, new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
                 .addValue("sourceId", sourceId)
@@ -550,7 +651,8 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 select document_id, tenant_id, submission_id, source_id, source_document_id,
                        producer_idempotency_key, original_filename, media_type, content_sha256,
                        content_size_bytes, status, retention_days_snapshot, ingested_at, expires_at,
-                       available_at, processing_attempt_count, processing_error_code, deleted_at
+                       available_at, processing_attempt_count, processing_error_code, deleted_at,
+                       sensitivity_level
                   from documents
                 """;
     }
@@ -597,7 +699,8 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 .addValue("availableAt", document.availableAt() == null ? null : Timestamp.from(document.availableAt()))
                 .addValue("processingAttemptCount", document.processingAttemptCount())
                 .addValue("processingErrorCode", document.processingErrorCode())
-                .addValue("deletedAt", document.deletedAt() == null ? null : Timestamp.from(document.deletedAt()));
+                .addValue("deletedAt", document.deletedAt() == null ? null : Timestamp.from(document.deletedAt()))
+                .addValue("sensitivityLevel", document.sensitivityLevel().name());
     }
 
     private static MapSqlParameterSource storageVolumeParams(StorageVolume volume) {
@@ -632,13 +735,6 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 instant(rs, "created_at"), instant(rs, "received_at"));
     }
 
-    private static RowMapper<BusinessMetadataValue> businessMetadataMapper() {
-        return (rs, rowNum) -> new BusinessMetadataValue(
-                rs.getObject("metadata_value_id", UUID.class), rs.getObject("tenant_id", UUID.class),
-                rs.getObject("submission_id", UUID.class), rs.getObject("source_id", UUID.class),
-                rs.getObject("definition_id", UUID.class), rs.getString("field_key"),
-                rs.getInt("definition_version"), rs.getString("stored_value"), rs.getString("normalized_value"));
-    }
 
 
     private static RowMapper<Document> documentMapper() {
@@ -660,7 +756,8 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
                 instant(rs, "available_at"),
                 rs.getInt("processing_attempt_count"),
                 rs.getString("processing_error_code"),
-                instant(rs, "deleted_at"));
+                instant(rs, "deleted_at"),
+                SensitivityLevel.valueOf(rs.getString("sensitivity_level")));
     }
 
     private static RowMapper<StorageVolume> storageVolumeMapper() {

@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 056-decline-reasons
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/056-decline-reasons.sql
+            relativeToChangelogFile: false

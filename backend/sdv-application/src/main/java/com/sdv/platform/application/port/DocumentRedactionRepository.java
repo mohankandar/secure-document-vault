@@ -24,4 +24,7 @@ public interface DocumentRedactionRepository {
                              DocumentStorageRef newStorageRef, DocumentCryptoMetadata newCryptoMetadata,
                              Instant completedAt);
     void deletePending(UUID tenantId, UUID operationId);
+
+    /** Task 0107: the permanent history row (document_redaction_history, changeset 053), in the redaction's transaction. */
+    void insertHistory(RedactionOperation operation, Instant completedAt);
 }

@@ -1,8 +1,10 @@
 package com.sdv.platform.persistence.redaction;
 
+import com.sdv.platform.domain.error.InternalCheckFailed;
 import com.sdv.platform.application.port.DocumentRedactionRepository;
 import com.sdv.platform.application.redaction.RedactionOperation;
 import com.sdv.platform.domain.document.Document;
+import com.sdv.platform.domain.document.SensitivityLevel;
 import com.sdv.platform.domain.document.DocumentCryptoMetadata;
 import com.sdv.platform.domain.document.DocumentStatus;
 import com.sdv.platform.domain.document.DocumentStorageRef;
@@ -74,10 +76,10 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
     @Override
     public List<RedactionOperation> claimStaleForRecovery(int staleAfterMinutes, int limit, UUID claimToken) {
         if (staleAfterMinutes < 1 || staleAfterMinutes > 1440) {
-            throw new IllegalArgumentException("staleAfterMinutes must be between 1 and 1440.");
+            throw new InternalCheckFailed("staleAfterMinutes must be between 1 and 1440.");
         }
         if (limit < 1 || limit > 100) {
-            throw new IllegalArgumentException("limit must be between 1 and 100.");
+            throw new InternalCheckFailed("limit must be between 1 and 100.");
         }
         MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("staleAfterMinutes", staleAfterMinutes)
@@ -134,7 +136,7 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                     new_encrypted_size_bytes, new_integrity_value,
                     new_crypto_profile, new_crypto_version, new_key_provider_id,
                     new_protected_data_key_reference, new_key_provider_version,
-                    new_content_sha256, new_content_size_bytes, created_at)
+                    new_content_sha256, new_content_size_bytes, created_at, access_request_id)
                 values (
                     :operationId, :tenantId, :documentId, :sourceId, :submissionId,
                     :actorId, :requestSha256, :reason, cast(:regionsJson as jsonb),
@@ -144,7 +146,7 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                     :newEncryptedSize, :newIntegrity,
                     :newCryptoProfile, :newCryptoVersion, :newKeyProviderId,
                     :newProtectedReference, :newKeyProviderVersion,
-                    :newContentSha, :newContentSize, current_timestamp)
+                    :newContentSha, :newContentSize, current_timestamp, :accessRequestId)
                 """, operationParams(op));
     }
 
@@ -198,13 +200,15 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
         int cryptoUpdated = jdbc.update("""
                 update document_crypto_metadata
                    set crypto_profile=:profile, crypto_version=:version, key_provider_id=:providerId,
-                       protected_data_key_reference=:protectedReference, key_provider_version=:providerVersion
-                 where tenant_id=:tenantId and document_id=:documentId
+                       protected_data_key_reference=:protectedReference, key_provider_version=:providerVersion,
+                       object_version=:objectVersion
+                 where tenant_id=:tenantId and document_id=:documentId and object_version=:objectVersion - 1
                 """, params(tenantId, documentId)
                 .addValue("profile", crypto.cryptoProfile())
                 .addValue("version", crypto.cryptoVersion())
                 .addValue("providerId", crypto.keyProviderId())
                 .addValue("protectedReference", crypto.protectedDataKeyReference())
+                .addValue("objectVersion", crypto.objectVersion())
                 .addValue("providerVersion", crypto.keyProviderVersion()));
         if (cryptoUpdated != 1) throw new IllegalStateException("Corrective redaction crypto switch failed.");
     }
@@ -216,6 +220,20 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                  where tenant_id=:tenantId and operation_id=:operationId
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("operationId", operationId));
         if (deleted != 1) throw new IllegalStateException("Corrective redaction pending-state cleanup failed.");
+    }
+
+    @Override
+    public void insertHistory(RedactionOperation op, Instant completedAt) {
+        jdbc.update("""
+                insert into document_redaction_history(operation_id, tenant_id, document_id, actor_id, reason, regions_json,
+                                                       request_sha256, access_request_id, completed_at)
+                values(:operationId, :tenantId, :documentId, :actorId, :reason, cast(:regions as jsonb),
+                       :requestSha256, :accessRequestId, :completedAt)
+                """, new MapSqlParameterSource().addValue("operationId", op.operationId()).addValue("tenantId", op.tenantId())
+                .addValue("documentId", op.documentId()).addValue("actorId", op.actorId()).addValue("reason", op.reason())
+                .addValue("regions", op.regionsJson()).addValue("requestSha256", op.requestSha256())
+                .addValue("accessRequestId", op.accessRequestId())
+                .addValue("completedAt", java.sql.Timestamp.from(completedAt)));
     }
 
     private static MapSqlParameterSource params(UUID tenantId, UUID documentId) {
@@ -238,7 +256,8 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                 .addValue("newCryptoVersion", op.newCryptoVersion()).addValue("newKeyProviderId", op.newKeyProviderId())
                 .addValue("newProtectedReference", op.newProtectedDataKeyReference())
                 .addValue("newKeyProviderVersion", op.newKeyProviderVersion())
-                .addValue("newContentSha", op.newContentSha256()).addValue("newContentSize", op.newContentSizeBytes());
+                .addValue("newContentSha", op.newContentSha256()).addValue("newContentSize", op.newContentSizeBytes())
+                .addValue("accessRequestId", op.accessRequestId());
     }
 
     private static String documentSelect() {
@@ -246,7 +265,8 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                 select document_id, tenant_id, submission_id, source_id, source_document_id,
                        producer_idempotency_key, original_filename, media_type, content_sha256,
                        content_size_bytes, status, retention_days_snapshot, ingested_at, expires_at,
-                       available_at, processing_attempt_count, processing_error_code, deleted_at
+                       available_at, processing_attempt_count, processing_error_code, deleted_at,
+                       sensitivity_level
                   from documents
                 """;
     }
@@ -262,7 +282,8 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                 rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
                 rs.getTimestamp("available_at") == null ? null : rs.getTimestamp("available_at").toInstant(),
                 rs.getInt("processing_attempt_count"), rs.getString("processing_error_code"),
-                rs.getTimestamp("deleted_at") == null ? null : rs.getTimestamp("deleted_at").toInstant());
+                rs.getTimestamp("deleted_at") == null ? null : rs.getTimestamp("deleted_at").toInstant(),
+                SensitivityLevel.valueOf(rs.getString("sensitivity_level")));
     }
 
     private static String operationSelect() {
@@ -274,7 +295,7 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                        new_provider_id, new_storage_volume_id, new_object_key,
                        new_encrypted_size_bytes, new_integrity_value, new_crypto_profile, new_crypto_version,
                        new_key_provider_id, new_protected_data_key_reference, new_key_provider_version,
-                       new_content_sha256, new_content_size_bytes, created_at
+                       new_content_sha256, new_content_size_bytes, created_at, access_request_id
                   from document_redaction_operations
                 """;
     }
@@ -294,6 +315,7 @@ public class JdbcDocumentRedactionRepository implements DocumentRedactionReposit
                 rs.getString("new_crypto_profile"), rs.getInt("new_crypto_version"),
                 rs.getString("new_key_provider_id"), rs.getString("new_protected_data_key_reference"),
                 rs.getString("new_key_provider_version"), rs.getString("new_content_sha256"),
-                rs.getLong("new_content_size_bytes"), rs.getTimestamp("created_at").toInstant());
+                rs.getLong("new_content_size_bytes"), rs.getTimestamp("created_at").toInstant(),
+                rs.getObject("access_request_id", UUID.class));
     }
 }

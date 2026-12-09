@@ -1,9 +1,13 @@
 package com.sdv.platform.persistence.operations;
 
+import com.sdv.platform.persistence.business.PrimaryIdentifierSql;
+import com.sdv.platform.persistence.fields.CaseFieldSql;
+import com.sdv.platform.application.access.DocumentAccessGuard;
 import com.sdv.platform.application.port.AuditQueryPort;
 import com.sdv.platform.application.port.OperationalRepository;
 import com.sdv.platform.domain.audit.AuditEvent;
 import com.sdv.platform.domain.audit.AuditOutcome;
+import com.sdv.platform.domain.document.SensitivityLevel;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -23,9 +27,20 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
 
     @Override
     public List<AuditEvent> find(UUID tenantId, AuditQueryPort.Filter filter, int limitPlusOne) {
+        return findRows(tenantId, filter, limitPlusOne).stream().map(AuditQueryPort.Row::event).toList();
+    }
+
+    /** A UUID-shaped target, so the document join never casts other target IDs. */
+    private static final String UUID_PATTERN = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+
+    /** Task 0062: events written before it hold a redaction's reason and regions; they never leave the table. */
+    @Override
+    public List<AuditQueryPort.Row> findRows(UUID tenantId, AuditQueryPort.Filter filter, int limitPlusOne) {
         StringBuilder sql = new StringBuilder("""
                 select audit_event_id, tenant_id, actor_type, actor_id, action, target_type, target_id,
-                       occurred_at, correlation_id, outcome, safe_details::text as safe_details_json
+                       occurred_at, correlation_id, outcome, case when action in ('DOCUMENT_PERMANENTLY_REDACTED','DOCUMENT_REDACTION_FAILED')
+                            then (safe_details - 'reason' - 'regions')::text else safe_details::text end as safe_details_json, actor_display_name,
+                       case when target_type='BUSINESS_RECORD' then safe_details->>'submissionId' end as record_submission_id
                   from audit_events
                  where tenant_id=:tenantId
                 """);
@@ -53,13 +68,84 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
             p.addValue("beforeTime", Timestamp.from(filter.beforeOccurredAt()));
             p.addValue("beforeId", filter.beforeEventId());
         }
-        sql.append(" order by occurred_at desc, audit_event_id desc limit :limit");
-        return jdbc.query(sql.toString(), p, (rs, row) -> new AuditEvent(
+        if (filter.actions() != null) {
+            if (filter.actions().isEmpty()) return List.of(); // An empty set matches nothing (fail closed).
+            sql.append(" and action in (:actions)");
+            p.addValue("actions", filter.actions());
+        }
+        if (filter.excludeActions() != null) {
+            sql.append(" and action not in (:excludeActions)");
+            p.addValue("excludeActions", filter.excludeActions());
+        }
+        if (filter.sensitivityLevel() != null) {
+            // Task 0030 (item 6): the level the event recorded for its document when it happened. Downloads and
+            // prints write "sensitivityLevel"; refusals and requests write "level". Never today's level.
+            sql.append(" and coalesce(safe_details->>'sensitivityLevel', safe_details->>'level')=:sensitivityLevel");
+            p.addValue("sensitivityLevel", filter.sensitivityLevel().name());
+        }
+        if (filter.recordNumber() != null) {
+            // Document events of records with this identifier value (as typed, or as stored after normalization),
+            // and record opens whose safe details name a submission with that value (task 0020 item 1), both
+            // within the event's own tenant. Only a UUID-shaped submission ID is ever cast.
+            sql.append("""
+                     and ((target_type='DOCUMENT' and target_id in (
+                       select d.document_id::text from documents d
+                        where d.tenant_id=:tenantId and d.submission_id in (%1$s)))
+                      or (target_type='BUSINESS_RECORD'
+                          and (case when audit_events.safe_details->>'submissionId' ~ :uuidPattern
+                                    then (audit_events.safe_details->>'submissionId')::uuid end) in (%1$s)))
+                    """.formatted(CaseFieldSql.submissionsByIdentifier(":recordNumber")));
+            p.addValue("recordNumber", CaseFieldSql.searchForm(filter.recordNumber()));
+        }
+        // The page first, then the record of its document events and record opens, and the file name of its
+        // document events, all within this tenant. A record open names its submission in the safe details
+        // (task 0020 item 1); opens written before that hold only a hash and get no record number.
+        String paged = sql + " order by occurred_at desc, audit_event_id desc limit :limit";
+        p.addValue("uuidPattern", UUID_PATTERN);
+        String withRecords = """
+                select a.*, d.ingested_at as doc_ingested_at, d.page_count as doc_page_count,
+                       d.document_id as doc_document_id, d.source_id as doc_source_id,
+                       d.submission_id as doc_submission_id, d.sensitivity_level as doc_sensitivity_level,
+                       pid.stored_value as record_number
+                  from (%s) a
+                  left join documents d
+                    on a.target_type='DOCUMENT' and a.target_id ~ :uuidPattern
+                   and d.tenant_id=a.tenant_id
+                   and d.document_id = (case when a.target_id ~ :uuidPattern then a.target_id::uuid end)
+                """.formatted(paged)
+                // The record number is the record's primary identifier: the one rule (task 0056).
+                + PrimaryIdentifierSql.join("a.tenant_id", "coalesce(d.submission_id, "
+                        + "case when a.record_submission_id ~ :uuidPattern then a.record_submission_id::uuid end)")
+                + " order by a.occurred_at desc, a.audit_event_id desc";
+        return jdbc.query(withRecords, p, (rs, row) -> new AuditQueryPort.Row(new AuditEvent(
                 rs.getObject("audit_event_id", UUID.class), rs.getObject("tenant_id", UUID.class),
                 rs.getString("actor_type"), rs.getString("actor_id"), rs.getString("action"),
                 rs.getString("target_type"), rs.getString("target_id"), rs.getTimestamp("occurred_at").toInstant(),
                 rs.getString("correlation_id"), AuditOutcome.valueOf(rs.getString("outcome")),
-                rs.getString("safe_details_json")));
+                rs.getString("safe_details_json"), rs.getString("actor_display_name")),
+                rs.getString("record_number"), documentRef(rs),
+                rs.getTimestamp("doc_ingested_at") == null ? null : rs.getTimestamp("doc_ingested_at").toInstant(),
+                rs.getObject("doc_page_count", Integer.class)));
+    }
+
+    /** Task 0026: enough to work out a document's effective level; null when the row names no stored document. */
+    private static DocumentAccessGuard.DocumentLevelRef documentRef(java.sql.ResultSet rs, String prefix)
+            throws java.sql.SQLException {
+        UUID documentId = rs.getObject(prefix + "document_id", UUID.class);
+        if (documentId == null) return null;
+        String level = rs.getString(prefix + "sensitivity_level");
+        return new DocumentAccessGuard.DocumentLevelRef(documentId,
+                rs.getObject(prefix + "source_id", UUID.class), rs.getObject(prefix + "submission_id", UUID.class),
+                level == null ? null : SensitivityLevel.valueOf(level));
+    }
+
+    private static SensitivityLevel level(java.sql.ResultSet rs) throws java.sql.SQLException {
+        String level = rs.getString("sensitivity_level");
+        return level == null ? null : SensitivityLevel.valueOf(level);
+    }
+
+    private static DocumentAccessGuard.DocumentLevelRef documentRef(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return documentRef(rs, "doc_");
     }
 
     @Override
@@ -77,7 +163,7 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
     public List<ProcessingFailure> findProcessingFailures(UUID tenantId, int limit) {
         return jdbc.query("""
                 select document_id, submission_id, source_id, processing_error_code,
-                       processing_attempt_count, ingested_at
+                       processing_attempt_count, ingested_at, page_count, sensitivity_level
                   from documents
                  where tenant_id=:tenantId and status='PROCESSING_FAILED'
                  order by ingested_at desc, document_id
@@ -85,7 +171,8 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                 """, params(tenantId, limit), (rs, row) -> new ProcessingFailure(
                 rs.getObject("document_id", UUID.class), rs.getObject("submission_id", UUID.class),
                 rs.getObject("source_id", UUID.class), rs.getString("processing_error_code"),
-                rs.getInt("processing_attempt_count"), rs.getTimestamp("ingested_at").toInstant()));
+                rs.getInt("processing_attempt_count"), rs.getTimestamp("ingested_at").toInstant(),
+                rs.getObject("page_count", Integer.class), level(rs)));
     }
 
     @Override
@@ -112,7 +199,8 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
 
     private List<StuckDocument> queryStuck(UUID tenantId, Instant processingCutoff, Instant transitionCutoff, int limit) {
         String sql = """
-                select d.document_id, d.submission_id, d.source_id, d.status, d.processing_error_code,
+                select d.document_id, d.submission_id, d.source_id, d.status, d.processing_error_code, d.ingested_at,
+                       d.page_count, d.sensitivity_level,
                        case
                          when d.status='REDACTION_PROCESSING' then coalesce(r.created_at, d.ingested_at)
                          when d.status='RETENTION_DELETING' then coalesce(d.retention_delete_started_at, d.ingested_at)
@@ -134,7 +222,8 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
         return jdbc.query(sql, p, (rs, row) -> new StuckDocument(
                 rs.getObject("document_id", UUID.class), rs.getObject("submission_id", UUID.class),
                 rs.getObject("source_id", UUID.class), rs.getString("status"),
-                rs.getTimestamp("state_since").toInstant(), rs.getString("processing_error_code")));
+                rs.getTimestamp("state_since").toInstant(), rs.getString("processing_error_code"),
+                rs.getTimestamp("ingested_at").toInstant(), rs.getObject("page_count", Integer.class), level(rs)));
     }
 
     @Override
@@ -155,7 +244,9 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                                 * interval '1 hour')
                            <= cast(:now as timestamptz)
                        and (select count(*) from documents d
-                             where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id) < s.expected_document_count
+                             where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id)
+                         + (select count(*) from document_duplicate_receipts x
+                             where x.tenant_id=s.tenant_id and x.submission_id=s.submission_id) < s.expected_document_count
                      )
                    )
                 """, attentionParams(tenantId, now), Long.class);
@@ -170,7 +261,9 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                        least(t.incomplete_attention_hours,
                              coalesce(src.incomplete_attention_hours, t.incomplete_attention_hours)) as attention_hours,
                        (select count(*) from documents d
-                         where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id) as received_count
+                         where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id)
+                       + (select count(*) from document_duplicate_receipts x
+                         where x.tenant_id=s.tenant_id and x.submission_id=s.submission_id) as received_count
                   from submissions s
                   join ingestion_sources src on src.tenant_id=s.tenant_id and src.source_id=s.source_id
                   join tenants t on t.tenant_id=s.tenant_id
@@ -185,7 +278,9 @@ public class JdbcOperationalRepository implements AuditQueryPort, OperationalRep
                                 * interval '1 hour')
                            <= cast(:now as timestamptz)
                        and (select count(*) from documents d
-                             where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id) < s.expected_document_count
+                             where d.tenant_id=s.tenant_id and d.submission_id=s.submission_id)
+                         + (select count(*) from document_duplicate_receipts x
+                             where x.tenant_id=s.tenant_id and x.submission_id=s.submission_id) < s.expected_document_count
                      )
                    )
                  order by s.last_activity_at, s.submission_id

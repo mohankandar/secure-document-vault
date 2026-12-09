@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared screens — sign-in, entity, first start, errors</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1)}.btn:active{transform:scale(.97)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #15171a;outline-offset:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:15px;color:#15171a;cursor:pointer}.bp{background:#15171a;color:#ffffff;border-color:#15171a}
+.card{background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);padding:28px;display:flex;flex-direction:column;gap:14px}
+.m{color:#626872}.f{display:flex;flex-direction:column;gap:6px;font-size:14px}.f input,.f select{font:inherit;min-height:44px;border:1px solid #828993;border-radius:6px;padding:0 10px;background:#ffffff}</style>
+</helmet>
+<div style="width:1440px;min-height:1500px;box-sizing:border-box;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;font-size:15px;padding:48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-content:start">
+  <section class="card" aria-label="Signed out">
+    <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="4" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="8" fill="#f4d03f"></rect></svg>
+    <h1 style="margin:0;font-size:24px">You are signed out of Vero</h1>
+    <p class="m" style="margin:0">Sign in with your company account.</p>
+    <button class="b bp btn">Sign in</button>
+    <p class="m" style="margin:0;font-size:13px">Sign-in can't be reached? "Try again in a few minutes. If it stays, tell your IT team."</p>
+  </section>
+  <section class="card" aria-label="Sign-in ended" role="dialog">
+    <h2 style="margin:0;font-size:20px">Your sign-in has ended</h2>
+    <p style="margin:0">Sign in again to carry on. Your search stays.</p>
+    <p class="m" style="margin:0;font-size:14px">Your company sign-in may still be open on this computer. Close the browser if others use it.</p>
+    <button class="b bp btn">Sign in again</button>
+  </section>
+  <section class="card" aria-label="Choose an entity">
+    <h1 style="margin:0;font-size:24px">Choose an entity</h1>
+    <p class="m" style="margin:0">You work in one entity at a time. You can switch later in the account menu.</p>
+    <label style="display:flex;gap:10px;align-items:center;min-height:52px;border:1px solid #15171a;border-radius:6px;padding:0 14px"><input type="radio" name="e" checked> Acme Lending</label>
+    <label style="display:flex;gap:10px;align-items:center;min-height:52px;border:1px solid #c9cdd2;border-radius:6px;padding:0 14px"><input type="radio" name="e"> Acme Mortgage</label>
+    <button class="b bp btn">Continue</button>
+  </section>
+  <section class="card" aria-label="Activate the first entity">
+    <h1 style="margin:0;font-size:24px">Activate the first entity</h1>
+    <p class="m" style="margin:0">No entity is activated yet. Only an IT admin of this entity can activate it.</p>
+    <label class="f">Entity<select><option>Choose…</option><option>slot-1</option></select></label>
+    <label class="f">Name<input placeholder="For example: Acme Mortgage"></label>
+    <label class="f">Licence file<input type="file"></label>
+    <button class="b bp btn">Activate</button>
+    <p class="m" style="margin:0;font-size:13px">Wrong file: "This entity can't be activated with this licence file. Choose this install's licence file, as setup stored it, and check the name."</p>
+  </section>
+  <section class="card" aria-label="Error with details for support" role="alert">
+    <h2 style="margin:0;font-size:20px">The search didn't load</h2>
+    <p style="margin:0">Something went wrong on our side. Try again; if it repeats, give IT the reference.</p>
+    <div style="display:flex;gap:8px"><button class="b bp btn">Try again</button><button class="b btn" aria-expanded="true">Details for support</button></div>
+    <div style="border:1px solid #e1e3e6;border-radius:6px;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between;align-items:center"><span>Reference <span style="font-family:'IBM Plex Mono',monospace">7c2e-91af</span> · code shown to support only</span><button class="b btn" style="min-height:36px">Copy</button></div>
+  </section>
+  <section class="card" aria-label="Waiting and loading">
+    <h2 style="margin:0;font-size:20px">Loading and waiting</h2>
+    <div style="display:flex;gap:14px;align-items:center"><svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="4" stroke-linejoin="round" stroke-dasharray="140" stroke-dashoffset="40"></path><rect x="10" y="32" width="30" height="8" fill="#f4d03f"></rect></svg><span>Connecting to Vero…</span></div>
+    <p class="m" style="margin:0;font-size:14px">The mark draws in (outline, then the seal) only for waits over 0.3 s; reduced motion: still mark, gentle pulse. Lists use quiet grey row skeletons.</p>
+    <p class="m" style="margin:0;font-size:14px">"Your session didn't start." · "This page isn't part of your role" · waiting message when no entity is active.</p>
+  </section>
+  <section class="card" aria-label="Account menu" style="padding:0;gap:0">
+    <div style="display:flex;gap:12px;align-items:center;padding:18px 20px;border-bottom:1px solid #e1e3e6"><span style="width:40px;height:40px;border-radius:999px;background:#15171a;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:600">MR</span><span><b>Maya Reyes</b><div class="m" style="font-size:13px">Business user · Acme Lending</div></span></div>
+    <div style="padding:14px 20px;border-bottom:1px solid #e1e3e6;display:flex;flex-direction:column;gap:6px"><span class="m" style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Acme Lending · Entity</span><label style="display:flex;gap:10px;align-items:center;min-height:40px"><input type="radio" name="ae" checked> Acme Lending</label><label style="display:flex;gap:10px;align-items:center;min-height:40px"><input type="radio" name="ae"> Acme Mortgage</label><span class="m" style="font-size:12px">Switching shows only that entity's records.</span></div>
+    <div style="padding:14px 20px;border-bottom:1px solid #e1e3e6;display:flex;flex-direction:column;gap:8px"><span class="m" style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Theme</span><div role="group" style="display:flex;border:1px solid #c9cdd2;border-radius:6px;overflow:hidden"><button class="btn" style="flex:1;min-height:40px;border:0;background:#15171a;color:#ffffff;font:inherit">Light</button><button class="btn" style="flex:1;min-height:40px;border:0;background:#ffffff;font:inherit">Dark</button><button class="btn" style="flex:1;min-height:40px;border:0;background:#ffffff;font:inherit">System</button></div></div>
+    <button class="btn" style="text-align:left;padding:14px 20px;border:0;background:none;font:inherit;min-height:48px;cursor:pointer">Sign out</button>
+  </section>
+  <section class="card" aria-label="Messages after an action">
+    <h2 style="margin:0;font-size:20px">Messages after an action</h2>
+    <div role="status" style="display:flex;gap:10px;align-items:center;background:#15171a;color:#ffffff;border-radius:8px;padding:12px 14px;box-shadow:0 12px 32px rgb(10 11 13/.22)"><span aria-hidden="true" style="width:8px;height:8px;border-radius:999px;background:#3fbf7f"></span><span style="flex:1">Permanent corrective redaction completed</span><button class="btn" aria-label="Close" style="border:0;background:none;color:#c9cdd2;font:inherit;cursor:pointer">×</button></div>
+    <div role="status" style="display:flex;gap:10px;align-items:center;background:#15171a;color:#ffffff;border-radius:8px;padding:12px 14px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:999px;background:#f4d03f"></span><span style="flex:1">Request sent. A Business admin decides; you'll see it in For you.</span><span style="color:#c9cdd2">×</span></div>
+    <div role="alert" style="display:flex;gap:10px;align-items:center;background:#15171a;color:#ffffff;border-radius:8px;padding:12px 14px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:999px;background:#e5675a"></span><span style="flex:1">Not saved: the connection dropped. Try again.</span><span style="color:#c9cdd2">×</span></div>
+    <p class="m" style="margin:0;font-size:13px">Bottom-left, one at a time, gone after 6 s (errors stay until closed). Slide up 200 ms ease-out; still under reduced motion. Nothing you can't undo is described as undoable.</p>
+  </section>
+  <section class="card" aria-label="Company sign-in page" style="background:#f7f8f9">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v28H16z" fill="none" stroke="#15171a" stroke-width="4" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="8" fill="#f4d03f"></rect></svg><b style="font-size:18px">Vero</b><span class="m" style="margin-left:auto;font-size:13px">Acme Lending</span></div>
+    <h2 style="margin:6px 0 0;font-size:22px">Sign in</h2>
+    <p class="m" style="margin:0;font-size:14px">Use your Acme Lending account.</p>
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Username<input style="font:inherit;min-height:44px;border:1px solid #828993;border-radius:6px;padding:0 10px;background:#ffffff"></label>
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Password<input type="password" style="font:inherit;min-height:44px;border:1px solid #828993;border-radius:6px;padding:0 10px;background:#ffffff"></label>
+    <button class="b bp btn">Sign in</button>
+    <p class="m" style="margin:0;font-size:12px">Today this page shows the sign-in server's internal realm name in the sign-in server's default look. Give it the family look (a sign-in theme: mark, IBM Plex, ink button, light and dark). Where a customer signs in through their own company sign-in, that page is theirs and stays as it is.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

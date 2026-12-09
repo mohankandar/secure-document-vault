@@ -1,14 +1,10 @@
 package com.sdv.platform.persistence.foundation;
 
+import com.sdv.platform.domain.error.InternalCheckFailed;
 import com.sdv.platform.application.port.AuditEventPort;
 import com.sdv.platform.application.port.IngestionSourceRepository;
-import com.sdv.platform.application.port.MetadataFieldDefinitionRepository;
 import com.sdv.platform.application.port.TenantRepository;
 import com.sdv.platform.domain.audit.AuditEvent;
-import com.sdv.platform.domain.metadata.MetadataFieldDefinition;
-import com.sdv.platform.domain.metadata.MetadataFieldType;
-import com.sdv.platform.domain.metadata.MetadataNormalization;
-import com.sdv.platform.domain.metadata.MetadataSearchMode;
 import com.sdv.platform.domain.source.IngestionSource;
 import com.sdv.platform.domain.source.IngestionSourceAuthType;
 import com.sdv.platform.domain.source.IngestionSourceStatus;
@@ -30,8 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public class JdbcFoundationRepository implements TenantRepository, IngestionSourceRepository,
-        MetadataFieldDefinitionRepository, AuditEventPort {
+public class JdbcFoundationRepository implements TenantRepository, IngestionSourceRepository, AuditEventPort {
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -50,6 +45,47 @@ public class JdbcFoundationRepository implements TenantRepository, IngestionSour
                  where tenant_id = :tenantId
                 """, params("tenantId", tenantId), tenantMapper()).stream().findFirst();
     }
+
+    @Override
+    public List<Tenant> findActive() {
+        return jdbc.query("""
+                select tenant_id, tenant_key, display_name, status, default_retention_days,
+                       max_pdf_bytes, max_pages_per_pdf, max_documents_per_submission,
+                       max_aggregate_submission_bytes, incomplete_attention_hours,
+                       storage_warning_percent, storage_stop_write_percent, created_at, updated_at
+                  from tenants
+                 where status = 'ACTIVE'
+                 order by display_name, tenant_id
+                """, new MapSqlParameterSource(), tenantMapper());
+    }
+
+    @Override
+    public boolean createEntity(UUID tenantId, String tenantKey, String displayName) {
+        boolean created = jdbc.update("""
+                insert into tenants(tenant_id, tenant_key, display_name, status)
+                values (:tenantId, :tenantKey, :displayName, 'ACTIVE')
+                on conflict (tenant_id) do nothing
+                """, params("tenantId", tenantId).addValue("tenantKey", tenantKey).addValue("displayName", displayName)) == 1;
+        jdbc.update(INITIAL_RETENTION_POLICY, params("tenantId", tenantId));
+        return created;
+    }
+
+    /**
+     * Task 0041: every entity has a retention policy history (Keeping documents reads its current version). Changeset
+     * 013 gave each entity that existed then its first version; an entity activated later gets the same first version
+     * here: keep forever until a Business Admin sets a rule. Safe to run again: only when the entity has none.
+     */
+    public static final String INITIAL_RETENTION_POLICY = """
+            insert into retention_policy_versions(
+                policy_version_id, tenant_id, version, policy_name, description,
+                retention_days, effective_from, effective_until, created_by, created_at)
+            select md5(t.tenant_id::text || ':retention:initial')::uuid, t.tenant_id, 1, 'Initial retention policy',
+                   'Made when the entity was activated: documents are kept until a Business Admin sets a rule.',
+                   t.default_retention_days, t.created_at, null, 'SYSTEM_ACTIVATION', t.created_at
+              from tenants t
+             where t.tenant_id = :tenantId
+               and not exists (select 1 from retention_policy_versions r where r.tenant_id = t.tenant_id)
+            """;
 
     @Override
     public List<IngestionSource> findAll(UUID tenantId) {
@@ -101,76 +137,32 @@ public class JdbcFoundationRepository implements TenantRepository, IngestionSour
                        updated_at = :updatedAt
                  where tenant_id = :tenantId and source_id = :sourceId
                 """, p);
-        if (updated != 1) throw new IllegalStateException("Tenant-scoped ingestion source update affected " + updated + " rows.");
+        if (updated != 1) throw new InternalCheckFailed("Tenant-scoped ingestion source update affected " + updated + " rows.");
     }
 
-    @Override
-    public List<MetadataFieldDefinition> findCurrent(UUID tenantId, UUID sourceId) {
-        var p = params("tenantId", tenantId).addValue("sourceId", sourceId);
-        return jdbc.query(metadataSelect() + " where tenant_id=:tenantId and source_id=:sourceId and active=true order by field_key",
-                p, metadataMapper());
-    }
-
-    @Override
-    public List<MetadataFieldDefinition> findHistory(UUID tenantId, UUID sourceId, String fieldKey) {
-        var p = params("tenantId", tenantId).addValue("sourceId", sourceId).addValue("fieldKey", fieldKey);
-        return jdbc.query(metadataSelect() + " where tenant_id=:tenantId and source_id=:sourceId and field_key=:fieldKey order by version",
-                p, metadataMapper());
-    }
-
-    @Override
-    public Optional<MetadataFieldDefinition> findCurrent(UUID tenantId, UUID sourceId, String fieldKey) {
-        var p = params("tenantId", tenantId).addValue("sourceId", sourceId).addValue("fieldKey", fieldKey);
-        return jdbc.query(metadataSelect() + " where tenant_id=:tenantId and source_id=:sourceId and field_key=:fieldKey and active=true",
-                p, metadataMapper()).stream().findFirst();
-    }
-
-    @Override
-    public void retire(UUID tenantId, UUID sourceId, String fieldKey, Instant retiredAt) {
-        var p = params("tenantId", tenantId).addValue("sourceId", sourceId).addValue("fieldKey", fieldKey)
-                .addValue("retiredAt", Timestamp.from(retiredAt));
-        int updated = jdbc.update("""
-                update metadata_field_definitions
-                   set active=false, retired_at=:retiredAt
-                 where tenant_id=:tenantId and source_id=:sourceId and field_key=:fieldKey and active=true
-                """, p);
-        if (updated > 1) throw new IllegalStateException("More than one current metadata definition existed.");
-    }
-
-    @Override
-    public void insert(MetadataFieldDefinition definition) {
-        var p = new MapSqlParameterSource()
-                .addValue("definitionId", definition.definitionId())
-                .addValue("tenantId", definition.tenantId())
-                .addValue("sourceId", definition.sourceId())
-                .addValue("fieldKey", definition.fieldKey())
-                .addValue("version", definition.version())
-                .addValue("displayLabel", definition.displayLabel())
-                .addValue("fieldType", definition.fieldType().name())
-                .addValue("required", definition.required())
-                .addValue("businessIdentifier", definition.businessIdentifier())
-                .addValue("searchable", definition.searchable())
-                .addValue("normalization", definition.normalization().name())
-                .addValue("searchMode", definition.searchMode().name())
-                .addValue("validationRules", definition.validationRulesJson())
-                .addValue("active", definition.active())
-                .addValue("effectiveAt", Timestamp.from(definition.effectiveAt()))
-                .addValue("retiredAt", definition.retiredAt() == null ? null : Timestamp.from(definition.retiredAt()))
-                .addValue("createdAt", Timestamp.from(definition.createdAt()));
-        jdbc.update("""
-                insert into metadata_field_definitions(
-                    definition_id, tenant_id, source_id, field_key, version, display_label, field_type,
-                    required, business_identifier, searchable, normalization, search_mode, validation_rules,
-                    active, effective_at, retired_at, created_at)
-                values (:definitionId, :tenantId, :sourceId, :fieldKey, :version, :displayLabel, :fieldType,
-                    :required, :businessIdentifier, :searchable, :normalization, :searchMode, cast(:validationRules as jsonb),
-                    :active, :effectiveAt, :retiredAt, :createdAt)
-                """, p);
-    }
 
     @Override
     public void append(AuditEvent event) {
-        var p = new MapSqlParameterSource()
+        jdbc.update(INSERT_AUDIT, auditParameters(event));
+    }
+
+    /** Task 0052: one batched insert for many events (the same statement and values as {@link #append}). */
+    @Override
+    public void appendAll(java.util.List<AuditEvent> events) {
+        if (events == null || events.isEmpty()) return;
+        jdbc.batchUpdate(INSERT_AUDIT, events.stream().map(JdbcFoundationRepository::auditParameters)
+                .toArray(MapSqlParameterSource[]::new));
+    }
+
+    private static final String INSERT_AUDIT = """
+            insert into audit_events(audit_event_id, tenant_id, actor_type, actor_id, action, target_type,
+                                     target_id, occurred_at, correlation_id, outcome, safe_details, actor_display_name)
+            values (:id, :tenantId, :actorType, :actorId, :action, :targetType,
+                    :targetId, :occurredAt, :correlationId, :outcome, cast(:safeDetails as jsonb), :actorDisplayName)
+            """;
+
+    private static MapSqlParameterSource auditParameters(AuditEvent event) {
+        return new MapSqlParameterSource()
                 .addValue("id", event.auditEventId())
                 .addValue("tenantId", event.tenantId())
                 .addValue("actorType", event.actorType())
@@ -181,13 +173,9 @@ public class JdbcFoundationRepository implements TenantRepository, IngestionSour
                 .addValue("occurredAt", Timestamp.from(event.occurredAt()))
                 .addValue("correlationId", event.correlationId())
                 .addValue("outcome", event.outcome().name())
-                .addValue("safeDetails", event.safeDetailsJson());
-        jdbc.update("""
-                insert into audit_events(audit_event_id, tenant_id, actor_type, actor_id, action, target_type,
-                                         target_id, occurred_at, correlation_id, outcome, safe_details)
-                values (:id, :tenantId, :actorType, :actorId, :action, :targetType,
-                        :targetId, :occurredAt, :correlationId, :outcome, cast(:safeDetails as jsonb))
-                """, p);
+                .addValue("safeDetails", event.safeDetailsJson())
+                .addValue("actorDisplayName", event.actorDisplayName() == null || event.actorDisplayName().isBlank()
+                        ? null : event.actorDisplayName().strip().substring(0, Math.min(300, event.actorDisplayName().strip().length())));
     }
 
     private static String sourceSelect() {
@@ -196,15 +184,6 @@ public class JdbcFoundationRepository implements TenantRepository, IngestionSour
                        max_pdf_bytes, max_pages_per_pdf, max_documents_per_submission,
                        max_aggregate_submission_bytes, incomplete_attention_hours, created_at, updated_at
                   from ingestion_sources
-                """;
-    }
-
-    private static String metadataSelect() {
-        return """
-                select definition_id, tenant_id, source_id, field_key, version, display_label, field_type,
-                       required, business_identifier, searchable, normalization, search_mode,
-                       validation_rules::text validation_rules, active, effective_at, retired_at, created_at
-                  from metadata_field_definitions
                 """;
     }
 
@@ -267,16 +246,5 @@ public class JdbcFoundationRepository implements TenantRepository, IngestionSour
                         nullableInt(rs, "max_documents_per_submission"), nullableLong(rs, "max_aggregate_submission_bytes"),
                         nullableInt(rs, "incomplete_attention_hours")),
                 instant(rs, "created_at"), instant(rs, "updated_at"));
-    }
-
-    private static RowMapper<MetadataFieldDefinition> metadataMapper() {
-        return (rs, rowNum) -> new MetadataFieldDefinition(
-                rs.getObject("definition_id", UUID.class), rs.getObject("tenant_id", UUID.class),
-                rs.getObject("source_id", UUID.class), rs.getString("field_key"), rs.getInt("version"),
-                rs.getString("display_label"), MetadataFieldType.valueOf(rs.getString("field_type")),
-                rs.getBoolean("required"), rs.getBoolean("business_identifier"), rs.getBoolean("searchable"),
-                MetadataNormalization.valueOf(rs.getString("normalization")),
-                MetadataSearchMode.valueOf(rs.getString("search_mode")), rs.getString("validation_rules"),
-                rs.getBoolean("active"), instant(rs, "effective_at"), instant(rs, "retired_at"), instant(rs, "created_at"));
     }
 }

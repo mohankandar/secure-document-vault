@@ -1,0 +1,4 @@
+# Product-name guard (task 0042): files that may still hold another product's name, each with a reason.
+# One per line: path from the repository root (forward slashes) | reason.
+# A listed file that no longer holds a name fails the guard: remove its line when it is fixed.
+# Task 0041 (independence clean-up, board LV-4) removed every entry; the list is empty and should stay so.

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPad portrait — every v2 page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1)}.btn:active{transform:scale(.97)}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #15171a;outline-offset:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid #c9cdd2;background:#ffffff;font:inherit;font-size:15px;color:#15171a;cursor:pointer;white-space:nowrap}.bp{background:#15171a;color:#ffffff;border-color:#15171a}
+.card{background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06)}
+.row{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;border-top:1px solid #e1e3e6}.row:first-child{border-top:0}
+.m{color:#626872}.s{font-size:13px}.mono{font-family:'IBM Plex Mono',monospace}.pill{font-size:12px;border-radius:999px;padding:2px 8px;white-space:nowrap}.need{background:#f4d03f;color:#2a2200;font-weight:600}.wn{background:#fbf3cc;color:#5a4700}.bd{background:#f8e5e3;color:#8f2a20}.ok{background:#e3f1ea;color:#155c3a}.gr{background:#eceef0;color:#15171a}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid #c9cdd2;background:#ffffff;font-size:14px;white-space:nowrap}
+.sub{display:flex;gap:4px;overflow-x:auto;background:#ffffff;border-bottom:1px solid #e1e3e6;padding:0 16px}.sub a{display:flex;align-items:center;min-height:48px;padding:0 14px;color:#15171a;text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}.sub a[aria-current=true]{border-bottom-color:#15171a;font-weight:600}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:17px}</style>
+</helmet>
+<div style="width:820px;height:1180px;overflow:hidden;position:relative;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;font-size:15px;display:flex;flex-direction:column">
+  <header style="background:{{hdrBg}};color:{{hdrFg}};border-bottom:1px solid #e1e3e6;display:flex;align-items:center;gap:12px;padding:0 16px;min-height:60px;flex:none">
+    <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="{{hdrFg}}" stroke-width="5" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="9" fill="#f4d03f"></rect></svg>
+    <nav aria-label="Main" style="display:flex;gap:2px;overflow-x:auto"><sc-for list="{{areas}}" as="a" hint-placeholder-count="3"><a href="#" aria-current="{{a.cur}}" style="{{a.style}}">{{a.label}} <sc-if value="{{a.hasBadge}}" hint-placeholder-val="{{ false }}"><span class="pill need">{{a.badge}}</span></sc-if></a></sc-for></nav>
+    <button class="btn" aria-label="Search" style="margin-left:auto;width:44px;height:44px;border-radius:6px;border:1px solid #c9cdd2;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{hdrFg}}" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
+    <button class="btn" aria-label="{{who}}" style="width:44px;height:44px;border-radius:999px;border:0;background:{{avBg}};color:{{avFg}};font:inherit;font-size:13px;font-weight:600">{{initials}}</button>
+  </header>
+
+  <sc-if value="{{hasSub}}" hint-placeholder-val="{{ false }}"><nav class="sub" aria-label="Pages"><sc-for list="{{subs}}" as="t" hint-placeholder-count="5"><a href="#" aria-current="{{t.cur}}">{{t.label}}</a></sc-for></nav></sc-if>
+
+  <main style="flex:1;overflow:hidden;padding:20px 16px;display:flex;flex-direction:column;gap:16px">
+
+  <sc-if value="{{isStart}}" hint-placeholder-val="{{ true }}">
+    <div><h1>Good morning, Maya</h1><p class="m" style="margin:6px 0 0">Find a contract number, a member number or a name.</p></div>
+    <div class="card" style="display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input aria-label="Search records" placeholder="Contract, member number or name" style="flex:1;border:0;outline:0;font:inherit;font-size:16px;min-height:44px"><button class="b btn">Filters</button><button class="b bp btn">Search</button></div>
+    <section class="card"><header style="display:flex;justify-content:space-between;align-items:baseline;padding:16px"><h2>Recently viewed</h2><span class="m s">Only you see this list</span></header>
+      <div class="row" style="border-top:1px solid #e1e3e6"><div style="flex:1"><b>300000000006</b><div class="m s">Sam Turner · Auto · 3 of 4 received</div></div><span class="m s">09:14</span></div>
+      <div class="row"><div style="flex:1"><b>300000000052</b><div class="m s">Rhea Okafor · Mortgage</div></div><span class="m s">Yesterday</span></div></section>
+    <section class="card"><header style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px"><h2>Needs attention</h2><a href="#" style="color:#15171a;min-height:44px;display:flex;align-items:center">Show all →</a></header>
+      <div class="row" style="border-top:1px solid #e1e3e6"><span class="pill need">5</span><div style="flex:1">records are missing documents (last 30 days, every source)</div></div>
+      <div class="row"><span class="pill wn">1</span><div style="flex:1">document is quarantined</div></div></section>
+  </sc-if>
+
+  <sc-if value="{{isResults}}" hint-placeholder-val="{{ false }}">
+    <div class="card" style="display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px"><input aria-label="Search records" value="Turner" style="flex:1;border:0;outline:0;font:inherit;font-size:16px;min-height:44px"><button class="b btn">Filters · 3</button></div>
+    <div style="display:flex;gap:8px;overflow-x:auto"><span class="chip">Source: Loan Origination ▾</span><span class="chip">Anywhere: turner ×</span><span class="chip">Received: Last 30 days ×</span><button class="b btn" style="border:0;background:transparent">Clear</button></div>
+    <p class="m s" style="margin:0">3 records · newest first</p>
+    <section class="card">
+      <div class="row" style="background:#f2f3f4;flex-wrap:wrap"><div style="flex:1"><b>▾ 300000000006</b> <span class="pill wn">3 of 4 received</span><div class="m s">Sam Turner · M-48820 · Auto</div></div><a href="#" class="s" style="color:#15171a">Record details</a>
+        <div style="flex-basis:100%;display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px"><a href="#" style="display:flex;gap:8px;align-items:center;padding:6px 10px 6px 6px;border:1px solid #e1e3e6;border-radius:6px;background:#ffffff;color:#15171a;text-decoration:none;flex:none"><span aria-hidden="true" style="width:48px;aspect-ratio:8.5/11;flex:none;background:#fdfdfc;box-shadow:0 0 0 1px #e1e3e6;border-radius:2px;padding:5px 4px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px"><span style="height:3px;width:60%;background:#9aa0a8"></span><span style="height:2px;width:90%;background:#d9dce0"></span><span style="height:2px;width:80%;background:#d9dce0"></span><span style="height:2px;width:70%;background:#d9dce0"></span></span><span style="display:flex;flex-direction:column;font-size:14px"><b style="font-weight:500">Loan agreement</b><span class="m s">12 pages</span></span></a><a href="#" style="display:flex;gap:8px;align-items:center;padding:6px 10px 6px 6px;border:1px solid #e1e3e6;border-radius:6px;background:#ffffff;color:#15171a;text-decoration:none;flex:none"><span aria-hidden="true" style="width:48px;aspect-ratio:8.5/11;flex:none;background:#fdfdfc;box-shadow:0 0 0 1px #e1e3e6;border-radius:2px;padding:5px 4px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px"><span style="height:3px;width:60%;background:#9aa0a8"></span><span style="height:2px;width:90%;background:#d9dce0"></span><span style="height:2px;width:80%;background:#d9dce0"></span><span style="height:2px;width:70%;background:#d9dce0"></span></span><span style="display:flex;flex-direction:column;font-size:14px"><b style="font-weight:500">Payslip — Oct</b><span class="m s">2 pages</span></span></a><a href="#" style="display:flex;gap:8px;align-items:center;padding:6px 10px 6px 6px;border:1px solid #e1e3e6;border-radius:6px;background:#ffffff;color:#15171a;text-decoration:none;flex:none"><span aria-hidden="true" style="width:48px;aspect-ratio:8.5/11;flex:none;background:#fdfdfc;box-shadow:0 0 0 1px #e1e3e6;border-radius:2px;padding:5px 4px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px"><span style="height:3px;width:60%;background:#9aa0a8"></span><span style="height:2px;width:90%;background:#d9dce0"></span><span style="height:2px;width:80%;background:#d9dce0"></span><span style="height:2px;width:70%;background:#d9dce0"></span></span><span style="display:flex;flex-direction:column;font-size:14px"><b style="font-weight:500">ID document</b><span class="m s">1 page · redacted</span></span></a></div></div>
+      <div class="row"><div style="flex:1"><b>300000000052</b> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15171a" stroke-width="2" aria-label="Has restricted documents"><rect x="5" y="11" width="14" height="9" rx="1"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><div class="m s">Rhea Okafor · Mortgage · Matched Guarantor</div></div><span class="m s">2 Dec</span></div>
+      <div class="row"><div style="flex:1"><b>300000000077</b> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#626872" stroke-width="2" aria-label="Some documents unavailable"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg><div class="m s">Turner Holdings LLC · Business</div></div><span class="m s">28 Nov</span></div>
+    </section>
+    <p class="m s" style="margin:0">Option C on iPad: tap ▸ to see a record's documents as pictures that scroll sideways; tap one to open it in the viewer. "Record details" opens the record sheet. Typing shows live matches under the box; Filters (Source first) opens as a full-height sheet.</p>
+  </sc-if>
+
+  <sc-if value="{{isRecord}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:60px 0 0 0;background:rgb(10 11 13/.32)"></div>
+    <section class="card" role="dialog" aria-label="Record 300000000006" style="position:absolute;left:0;right:0;bottom:0;top:140px;border-radius:12px 12px 0 0;padding:8px 20px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden">
+      <div style="width:40px;height:5px;border-radius:3px;background:#c9cdd2;margin:4px auto"></div>
+      <div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><h1 style="font-size:22px">300000000006</h1><div class="m">Sam Turner · Auto loan</div></div><span class="pill gr">Confidential</span><button class="b btn" aria-label="Close">Close</button></div>
+      <div role="status" style="background:#fbf3cc;border-radius:6px;padding:10px 12px">3 of 4 received. The proof of address hasn't arrived from Loan origination.</div>
+      <div class="sub" style="padding:0;margin:0 -20px;padding-left:20px"><a href="#" aria-current="true">Documents</a><a href="#">Details</a><a href="#">Recent activity</a></div>
+      <div class="row" style="padding:10px 0"><div style="flex:1"><b>Loan agreement</b><div class="m s">12 pages · received 3 Dec · redacted</div></div><span>›</span></div>
+      <div class="row" style="padding:10px 0"><div style="flex:1"><b>Payslip — Oct</b> <span class="pill bd">Quarantined</span><div class="m s">2 pages · received 3 Dec</div></div><span>›</span></div>
+      <div class="row" style="padding:10px 0"><div style="flex:1"><b>Restricted</b> <span class="pill gr">Highly Confidential</span><div class="m s">You can’t open this document</div></div></div>
+      <div style="margin-top:auto;display:flex;gap:8px"><button class="b bp btn" style="flex:1">Open documents</button><button class="b btn">Quarantine a document</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isViewer}}" hint-placeholder-val="{{ false }}">
+    <div style="margin:-20px -16px 0;background:#ffffff;border-bottom:1px solid #e1e3e6;display:flex;align-items:center;gap:8px;padding:8px 12px;overflow-x:auto"><button class="b btn" aria-label="Back">‹ Record</button><button class="b btn">Loan agreement ▾</button><span class="pill gr">Confidential</span><button class="b btn" style="margin-left:auto">Find</button><button class="b btn">Download</button><button class="b btn" aria-label="More actions">More</button></div>
+    <div style="flex:1;display:flex;justify-content:center;align-items:flex-start;overflow:hidden"><div style="width:560px;height:740px;background:#ffffff;box-shadow:0 1px 2px rgb(10 11 13/.08),0 8px 24px rgb(10 11 13/.08);padding:48px 44px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px"><b>LOAN AGREEMENT</b><span class="m s">Contract 300000000006</span><div style="height:8px"></div><sc-for list="{{lines}}" as="l" hint-placeholder-count="12"><div style="{{l}}"></div></sc-for></div></div>
+    <div role="toolbar" aria-label="Page and zoom" style="position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#ffffff;border:1px solid #e1e3e6;border-radius:10px;padding:4px;box-shadow:0 8px 24px rgb(10 11 13/.16)"><button class="b btn" style="border:0" aria-label="Previous page">‹</button><span style="padding:0 6px">2 / 12</span><button class="b btn" style="border:0" aria-label="Next page">›</button><span style="width:1px;height:24px;background:#e1e3e6"></span><button class="b btn" style="border:0" aria-label="Zoom out">−</button><span style="min-width:48px;text-align:center">100%</span><button class="b btn" style="border:0" aria-label="Zoom in">+</button><button class="b btn" style="border:0">Fit</button><button class="b btn" style="border:0">Details</button></div>
+    <p class="m s" style="margin:0;text-align:center">Rail (record N of M, documents, pages) and the side tabs (Details, Requests, Comments, Tags, Activity) open as sheets. More holds Quarantine, Level and Redact for stewards. Swipe moves pages; pinch zooms.</p>
+  </sc-if>
+
+  <sc-if value="{{isForYou}}" hint-placeholder-val="{{ false }}">
+    <h1>For you</h1>
+    <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:2px">
+      <div class="card" style="flex:none;width:150px;padding:12px 14px;border-bottom:1px solid #e1e3e6"><span class="s">Downloads</span><div style="font-size:24px;font-weight:600">2</div></div>
+      <div class="card" style="flex:none;width:150px;padding:12px 14px;border-bottom:1px solid #e1e3e6"><span class="s">Prints</span><div style="font-size:24px;font-weight:600">2</div></div>
+      <div class="card" style="flex:none;width:150px;padding:12px 14px;border-bottom:1px solid #e1e3e6"><span class="s">Lower level</span><div style="font-size:24px;font-weight:600">2</div></div>
+      <div class="card" style="flex:none;width:150px;padding:12px 14px;border-bottom:1px solid #e1e3e6"><span class="s">Legal holds</span><div style="font-size:24px;font-weight:600">1</div></div>
+      <div class="card" style="flex:none;width:150px;padding:12px 14px;border-bottom:1px solid #e1e3e6"><span class="s">Quarantine releases</span><div style="font-size:24px;font-weight:600">1</div></div>
+    </div>
+    <div><span class="pill need" style="font-size:14px;border-radius:4px">Needs you: 8</span> <span class="m s">oldest 2 days · 1 expires today</span></div>
+    <section class="card">
+      <div class="row" style="min-height:52px"><b>▾ Needs you</b><span>8</span></div>
+      <div class="m s" style="padding:8px 16px;background:#fafafa;border-top:1px solid #e1e3e6"><span class="mono" style="color:#15171a">300000000052</span> · Rhea Okafor</div>
+      <div class="row"><div style="flex:1"><b>Dana Ortiz</b> wants to print Payslip — Oct <span class="pill" style="background:#15171a;color:#ffffff">Highly Confidential</span><div class="m s">“Signed copy for the borrower meeting” · From your e-mail</div></div><span class="m s">3 h</span></div>
+      <div class="m s" style="padding:8px 16px;background:#fafafa;border-top:1px solid #e1e3e6"><span class="mono" style="color:#15171a">300000000006</span> · Sam Turner · 3 requests</div>
+      <div class="row"><div style="flex:1"><b>Dana Ortiz</b> wants to download Loan agreement<div class="m s">“Requested by the auditor” · Confidential</div></div><span class="m s">1 day</span></div>
+      <div class="row"><div style="flex:1"><b>Sam Lee</b> asks to lower the whole contract to Standard<div class="m s">“Loan closed; no longer confidential”</div></div><span class="s" style="color:#5a4700;font-weight:600">today</span></div>
+    </section>
+    <section class="card"><div class="row" style="min-height:52px"><b>▸ Decided recently</b><span class="m">12</span></div></section>
+    <p class="m s" style="margin:0">Tap a request: the decision panel slides up as a sheet with Approve (the only filled button) and Decline.</p>
+  </sc-if>
+
+  <sc-if value="{{isQuarantine}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1"><h1>Quarantine</h1><p class="m" style="margin:6px 0 0">Documents held back while someone checks them.</p></div><button class="b bp btn">New incident</button></div>
+    <section class="card">
+      <div class="row"><div style="flex:1"><b>Wrong borrower on payslip</b> <span class="pill bd">Open</span><div class="m s">1 document · 300000000006 · opened by Dana Cole · 3 Dec</div></div><span>›</span></div>
+      <div class="row"><div style="flex:1"><b>Batch from Broker portal, 1 Dec</b> <span class="pill wn">Checking</span><div class="m s">14 documents · by filter · 1 Dec</div></div><span>›</span></div>
+      <div class="row"><div style="flex:1"><b>Scan mix-up</b> <span class="pill ok">Released</span><div class="m s">2 documents · 26 Nov</div></div><span>›</span></div>
+    </section>
+    <p class="m s" style="margin:0">Incident detail, New incident by filter and the Exposure report open full screen with the same text as desktop.</p>
+  </sc-if>
+
+  <sc-if value="{{isBizAdmin}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;gap:8px;overflow-x:auto"><span class="chip" style="background:#15171a;color:#ffffff;border-color:#15171a">Access</span><span class="chip">Records rules</span><span class="chip">Oversight</span></div>
+    <h1>Roles and permissions</h1>
+    <section class="card">
+      <div class="row"><div style="flex:1"><b>Business user</b><div class="m s">412 people · Internal and Confidential</div></div><span>›</span></div>
+      <div class="row"><div style="flex:1"><b>Document steward</b><div class="m s">21 people · adds Download, Print, Quarantine</div></div><span>›</span></div>
+      <div class="row"><div style="flex:1"><b>Restricted steward</b><div class="m s">4 people · legal · Highly Confidential</div></div><span>›</span></div>
+    </section>
+    <p class="m s" style="margin:0">Group chips (Access · Records rules · Oversight) replace the desktop group tabs; page tabs sit under the header and scroll sideways. Tables become rows; editing opens a sheet.</p>
+  </sc-if>
+
+  <sc-if value="{{isIt}}" hint-placeholder-val="{{ false }}">
+    <h1>Status</h1>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="padding:14px"><span class="m s">Overall</span><div style="font-size:22px;font-weight:600;color:#5a4700">Needs a look</div></div><div class="card" style="padding:14px"><span class="m s">Storage</span><div style="font-size:22px;font-weight:600">82% full</div></div><div class="card" style="padding:14px"><span class="m s">Sending systems</span><div style="font-size:22px;font-weight:600">3 of 3 working</div></div><div class="card" style="padding:14px"><span class="m s">Sign-in</span><div style="font-size:22px;font-weight:600">Working</div></div></div>
+    <section class="card"><header style="padding:14px 16px"><h2>Access granted to you and to support</h2></header><div class="row" style="border-top:1px solid #e1e3e6"><div style="flex:1"><b>Let IT look</b> · Loan agreement, 300000000006<div class="m s">Granted by Dana Cole · 22 min left</div></div><button class="b btn">Open</button></div><div class="row"><div style="flex:1"><b>Support session</b> · Platform operations<div class="m s">Granted by you · 3 h 12 min left</div></div><button class="b btn">End now</button></div></section>
+  </sc-if>
+
+  <sc-if value="{{isOps}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="margin:-20px -16px 0;background:#f7f8f9;border-bottom:1px solid #e1e3e6;padding:10px 16px;display:flex;align-items:center;gap:10px" class="s"><span class="pill" style="background:#15171a;color:#ffffff">Support session</span><span style="flex:1">Acme Lending · granted by Jordan Lee (IT)</span><span class="mono">3 h 12 min</span></div>
+    <h1>Overview</h1>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="padding:14px"><span class="m s">Overall</span><div style="font-size:22px;font-weight:600;color:#5a4700">Degraded</div></div><div class="card" style="padding:14px"><span class="m s">Problems, 7 days</span><div style="font-size:22px;font-weight:600">3</div></div></div>
+    <section class="card"><div class="row"><div style="flex:1"><b>Unidentified intake attempt</b> <span class="mono s">SDV-AUT-001</span><div class="m s">07:41 · ref c19a-77f2</div></div><span class="pill bd">Refused</span></div><div class="row"><div style="flex:1"><b>Retention cleanup ran</b><div class="m s">08:12</div></div><span class="pill ok">Done</span></div></section>
+  </sc-if>
+
+  <sc-if value="{{isViewerR}}" hint-placeholder-val="{{ false }}">
+    <div style="margin:-20px -16px 0;background:#ffffff;border-bottom:1px solid #e1e3e6;display:flex;align-items:center;gap:8px;padding:8px 12px;overflow-x:auto"><button class="b btn">‹ Record</button><button class="b btn">Settlement letter ▾</button><span class="pill" style="background:#15171a;color:#ffffff">Highly Confidential</span><button class="b btn" style="margin-left:auto">Download (approved, use by 17:00)</button><button class="b btn">More</button></div>
+    <div role="status" style="background:#eceef0;border-radius:6px;padding:10px 12px">Sealed original. Vero keeps the received file unchanged; what you see is the reading copy.</div>
+    <div style="flex:1;display:flex;justify-content:center"><div style="width:540px;height:700px;background:#ffffff;box-shadow:0 1px 2px rgb(10 11 13/.08),0 8px 24px rgb(10 11 13/.08);padding:44px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px"><b>SETTLEMENT LETTER</b><sc-for list="{{lines}}" as="l" hint-placeholder-count="12"><div style="{{l}}"></div></sc-for></div></div>
+    <p class="m s" style="margin:0;text-align:center">More holds Print requested, Quarantine, Level, Redact. Requests, Comments, Tags and Activity open as sheets.</p>
+  </sc-if>
+
+  <sc-if value="{{isBizRec}}" hint-placeholder-val="{{ false }}">
+    <div><h1>Records</h1><p class="m" style="margin:6px 0 0">Read Internal and Confidential, add notes and tags. Downloads and prints go to a steward.</p></div>
+    <section class="card">
+      <div class="row"><div style="flex:1"><b>Loan agreement</b> <span class="pill gr">Confidential</span><div class="m s">300000000006 · 12 pages</div></div><button class="b btn">Open</button></div>
+      <div class="row"><div style="flex:1"><b>Payslip — Oct</b><div class="m s">Internal · 2 pages</div></div><button class="b btn">Open</button></div>
+      <div class="row"><div style="flex:1;color:#626872"><b>Restricted</b> · Highly Confidential<div class="s">Not for your role</div></div></div>
+    </section>
+    <div style="display:flex;gap:8px"><button class="b btn" style="flex:1">Add a note</button><button class="b btn" style="flex:1">Tags</button><button class="b" disabled style="flex:1;color:#828993;background:#f2f3f4">Download · ask a steward</button></div>
+  </sc-if>
+
+  <sc-if value="{{isOversight}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;gap:8px;overflow-x:auto"><span class="chip">Access</span><span class="chip">Records rules</span><span class="chip" style="background:#15171a;color:#ffffff;border-color:#15171a">Oversight</span></div>
+    <h1>Legal holds</h1>
+    <section class="card">
+      <div class="row"><div style="flex:1"><b>Okafor v. Acme Lending</b> <span class="pill wn">Held</span><div class="m s">3 records · since 14 Oct · set by Priya Shah</div></div><span>›</span></div>
+      <div class="row"><div style="flex:1"><b>CFPB inquiry 2026-11</b> <span class="pill wn">Held</span><div class="m s">by filter · 41 records · since 2 Nov</div></div><span>›</span></div>
+    </section>
+    <p class="m s" style="margin:0">Same tabs as desktop: Legal holds, Restrictions, Decisions made, Reports, Audit reports, Licence. Release asks a second person; nobody releases their own hold.</p>
+  </sc-if>
+
+  <sc-if value="{{isGrant}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:60px 0 0 0;background:rgb(10 11 13/.32)"></div>
+    <section class="card" role="dialog" aria-label="Let IT look" style="position:absolute;left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:8px 20px 28px;display:flex;flex-direction:column;gap:14px">
+      <div style="width:40px;height:5px;border-radius:3px;background:#c9cdd2;margin:4px auto"></div>
+      <h1 style="font-size:22px">Let IT look at this document</h1>
+      <p class="m" style="margin:0">Loan agreement, 300000000006. IT can open it for a short time to fix a problem. No download, print or change. It's recorded in the audit.</p>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Who in IT<select style="font:inherit;min-height:48px;border:1px solid #828993;border-radius:6px;padding:0 10px"><option>Jordan Lee</option></select></label>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Ticket or reason<input placeholder="For example: INC-20431" style="font:inherit;min-height:48px;border:1px solid #828993;border-radius:6px;padding:0 10px"></label>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">For how long<select style="font:inherit;min-height:48px;border:1px solid #828993;border-radius:6px;padding:0 10px"><option>30 minutes</option></select></label>
+      <div style="display:flex;gap:8px"><button class="b btn" style="flex:1">Cancel</button><button class="b bp btn" style="flex:1">Let IT look</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isItLook}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="background:#15171a;color:#ffffff;border-radius:6px;padding:12px 14px;display:flex;align-items:center;gap:10px"><span class="pill need">Looking</span><span style="flex:1">Dana Cole let you look at Loan agreement for INC-20431. View only.</span><span class="mono">22:14</span></div>
+    <div style="flex:1;background:#e8e9eb;border-radius:6px;display:flex;align-items:center;justify-content:center" class="m">Document pages</div>
+    <section class="card" style="padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px"><div><span class="m">Stored in</span><div class="mono">primary-a</div></div><div><span class="m">Pages</span><div>12 · 2.1 MB</div></div><div><span class="m">Check</span><div><span class="pill ok">Matches fingerprint</span></div></div><div><span class="m">Received</span><div>Loan origination · 3 Dec</div></div></section>
+    <button class="b btn">Done</button>
+  </sc-if>
+
+  <sc-if value="{{isSignin}}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:460px;padding:28px;display:flex;flex-direction:column;gap:14px"><h1 style="font-size:22px">Your sign-in has ended</h1><p style="margin:0">Sign in again to carry on. Your search stays.</p><p class="m s" style="margin:0">Your company sign-in may still be open on this iPad. Close the browser if others use it.</p><button class="b bp btn">Sign in again</button></section></div>
+    <p class="m s" style="margin:0;text-align:center">Choose an entity and Activate the first entity use the same centred card.</p>
+  </sc-if>
+  <sc-if value="{{isFySheet}}" hint-placeholder-val="{{ false }}">
+    <h1>For you</h1>
+    <section class="card"><div class="row"><div style="flex:1"><b>Dana Ortiz</b> wants to print Payslip — Oct</div><span class="m s">3 h</span></div></section>
+    <div style="position:absolute;inset:60px 0 0 0;background:rgb(10 11 13/.32)"></div>
+    <section class="card" role="dialog" aria-label="Decision" style="position:absolute;left:0;right:0;bottom:0;top:200px;border-radius:12px 12px 0 0;padding:8px 20px 20px;display:flex;flex-direction:column;gap:14px">
+      <div style="width:40px;height:5px;border-radius:3px;background:#c9cdd2;margin:4px auto"></div>
+      <span class="m s" style="font-weight:600;letter-spacing:.04em;text-transform:uppercase">Print · one document</span>
+      <h1 style="font-size:22px">Print Payslip — Oct</h1>
+      <div class="m"><span class="mono">300000000052</span> · Rhea Okafor · <span class="pill" style="background:#15171a;color:#ffffff">Highly Confidential</span></div>
+      <div style="font-size:15px;display:flex;flex-direction:column;gap:6px"><span><span class="m">Asked by</span> <b>Dana Ortiz</b> · Restricted steward · today 09:12</span><span><span class="m">Reason</span> “Signed copy for the borrower meeting”</span></div>
+      <div style="background:#f2f3f4;border-radius:6px;padding:12px 14px"><b>If you approve:</b> Dana can print these 2 pages once, until 17:00 tomorrow.</div>
+      <div class="m s">Dana's requests, last 30 days: 3 · all approved</div>
+      <div style="margin-top:auto;display:flex;gap:10px"><button class="b btn" style="flex:1;min-height:52px">Decline…</button><button class="b bp btn" style="flex:1;min-height:52px">Approve</button></div>
+    </section>
+  </sc-if>
+  <sc-if value="{{isFiltSheet}}" hint-placeholder-val="{{ false }}">
+    <h1>Records</h1>
+    <div style="position:absolute;inset:60px 0 0 0;background:rgb(10 11 13/.32)"></div>
+    <section class="card" role="dialog" aria-label="Filters" style="position:absolute;left:0;right:0;bottom:0;top:120px;border-radius:12px 12px 0 0;padding:8px 20px 20px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+      <div style="width:40px;height:5px;border-radius:3px;background:#c9cdd2;margin:4px auto"></div>
+      <div style="display:flex;align-items:center"><h1 style="font-size:22px;flex:1">Filters</h1><button class="b btn" style="border:0">Clear</button></div>
+      <label style="display:flex;flex-direction:column;gap:6px"><b class="s">Source</b><select class="b" style="justify-content:flex-start"><option>Loan Origination (your default)</option></select></label>
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="s">Contract number <span class="m">· exact</span></span><input class="b" placeholder="Digits only"></label>
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="s">Borrower <span class="m">· protected, whole name only</span></span><input class="b" placeholder="The whole name"></label>
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="s">Co-borrower <span class="m">· contains</span></span><input class="b" placeholder="Any part"></label>
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="s">Received</span><div style="display:flex;gap:6px;overflow-x:auto"><span class="chip">Today</span><span class="chip">Last 7 days</span><span class="chip" style="border-color:#15171a">Last 30 days</span><span class="chip">This month</span><span class="chip">From – To…</span></div></div>
+      <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox"> Only records with missing documents</label>
+      <div class="m s">Loan type, Closing date, Closing agent and Last updated follow below when scrolling.</div>
+      <button class="b bp btn" style="margin-top:auto;min-height:52px">Show 3 results</button>
+    </section>
+  </sc-if>
+  </main>
+  <p style="position:absolute;left:16px;right:16px;bottom:8px;margin:0;font-size:11px;color:#828993">iPad portrait 820×1180. Use the "page" tweak. Touch targets 44px+, top tabs only, sheets instead of side panels.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["Records start","Records results","Record sheet","Viewer","For you","Quarantine","Business admin","IT admin","Platform operations","Viewer · Restricted steward","Business admin · Records","Business admin · Oversight","Let IT look · grant","Let IT look · IT side","Sign-in ended","For you · decision sheet","Records · Filters sheet"],"default":"Records start"},"$preview":{"width":820,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props.page ?? 'Records start';
+    const dark = false, isOpsPage = p === 'Platform operations';
+    const tab = (label, cur, badge) => ({ label, cur: cur ? 'true' : 'false', hasBadge: !!badge, badge: badge || '', style: `display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:6px;text-decoration:none;white-space:nowrap;color:${dark ? '#ffffff' : '#15171a'};background:${cur ? (dark ? '#262a2f' : '#eceef0') : 'transparent'};font-weight:${cur ? 600 : 400}` });
+    let areas, who = 'Maya Reyes, Business user', initials = 'MR', subs = [];
+    const rec = ['Records start', 'Records results', 'Record sheet', 'Viewer'].includes(p);
+    if (p === 'Quarantine') { areas = [tab('For you', false, '2'), tab('Records', false), tab('Quarantine', true)]; who = 'Dana Cole, Document steward'; initials = 'DC'; }
+    else if (p === 'For you') { areas = [tab('For you', true, '8'), tab('Records', false), tab('Admin', false)]; who = 'Priya Shah, Business admin'; initials = 'PS'; }
+    else if (p === 'Business admin') { areas = [tab('For you', false, '6'), tab('Records', false), tab('Rules', true)]; who = 'Priya Shah, Business admin'; initials = 'PS'; subs = ['Roles and permissions', 'Search fields', 'Keeping documents', 'Notifications']; }
+    else if (p === 'IT admin') { areas = [tab('IT', true)]; who = 'Jordan Lee, IT admin'; initials = 'JL'; subs = ['Status', 'Sending systems', 'Storage', 'Sign-in', 'Notifications', 'Audit reports', 'About']; }
+    else if (isOpsPage) { areas = [tab('Operations', true)]; who = 'Ravi Menon, Platform operations support'; initials = 'RM'; subs = ['Overview', 'Problems', 'Storage', 'Health', 'Checks', 'Audit log', 'About']; }
+    else if (p === 'Viewer · Restricted steward') { areas = [tab('For you', false, '1'), tab('Records', true), tab('Quarantine', false)]; who = 'Ana Ruiz, Restricted steward'; initials = 'AR'; }
+    else if (p === 'Business admin · Records') { areas = [tab('For you', false, '6'), tab('Records', true), tab('Rules', false)]; who = 'Priya Shah, Business admin'; initials = 'PS'; }
+    else if (p === 'Business admin · Oversight') { areas = [tab('For you', false, '6'), tab('Records', false), tab('Rules', true)]; who = 'Priya Shah, Business admin'; initials = 'PS'; subs = ['Legal holds', 'Restrictions', 'Decisions made', 'Reports', 'Audit reports', 'Licence']; }
+    else if (p === 'Let IT look · grant') { areas = [tab('For you', false, '2'), tab('Records', true), tab('Quarantine', false)]; who = 'Dana Cole, Document steward'; initials = 'DC'; }
+    else if (p === 'Let IT look · IT side') { areas = [tab('IT', true)]; who = 'Jordan Lee, IT admin'; initials = 'JL'; }
+    else if (p === 'For you · decision sheet') { areas = [tab('For you', true, '8'), tab('Records', false), tab('Admin', false)]; who = 'Priya Shah, Business admin'; initials = 'PS'; }
+    else if (p === 'Records · Filters sheet') { areas = [tab('For you', false, '1'), tab('Records', true)]; }
+    else if (p === 'Sign-in ended') { areas = []; who = 'Signed out'; initials = ''; }
+    else { areas = [tab('For you', false, '1'), tab('Records', rec)]; }
+    const lines = [100, 94, 97, 60, 0, 98, 92, 96, 88, 0, 95, 70].map((w) => `height:${w ? 8 : 6}px;width:${w}%;background:${w ? '#e1e3e6' : 'transparent'};border-radius:2px`);
+    return {
+      areas, who, initials, lines,
+      subs: subs.map((label, i) => ({ label, cur: i === 0 ? 'true' : 'false' })), hasSub: subs.length > 0,
+      hdrBg: dark ? '#15171a' : '#ffffff', hdrFg: dark ? '#ffffff' : '#15171a', avBg: dark ? '#f4d03f' : '#15171a', avFg: dark ? '#2a2200' : '#ffffff',
+      isStart: p === 'Records start', isResults: p === 'Records results' || p === 'Record sheet', isRecord: p === 'Record sheet', isViewer: p === 'Viewer' || p === 'Let IT look · grant',
+      isForYou: p === 'For you', isQuarantine: p === 'Quarantine', isBizAdmin: p === 'Business admin', isIt: p === 'IT admin', isOps: isOpsPage,
+      isViewerR: p === 'Viewer · Restricted steward', isBizRec: p === 'Business admin · Records', isOversight: p === 'Business admin · Oversight', isGrant: p === 'Let IT look · grant', isItLook: p === 'Let IT look · IT side', isSignin: p === 'Sign-in ended', isFySheet: p === 'For you · decision sheet', isFiltSheet: p === 'Records · Filters sheet'
+    };
+  }
+}
+</script>
+</body>
+</html>

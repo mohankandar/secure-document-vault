@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vero mark, loader and tokens</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.sw{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#626872}
+.sw i{display:block;width:100%;height:40px;border-radius:6px;border:1px solid #e1e3e6}
+.sw b{font-family:'IBM Plex Mono',monospace;font-weight:500;color:#15171a}
+</style>
+</helmet>
+<div style="width:1040px;height:680px;box-sizing:border-box;padding:48px;background:#f2f3f4;font-family:'IBM Plex Sans',Arial,sans-serif;color:#15171a;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+  <section style="background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);padding:32px;display:flex;flex-direction:column;gap:24px">
+    <div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#626872">The mark — A, seal line</div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Vero mark: a page sealed by a yellow bar">
+        <path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="4" stroke-linejoin="round"></path>
+        <path d="M38 6v12h12" fill="none" stroke="#15171a" stroke-width="4" stroke-linejoin="round"></path>
+        <rect x="10" y="32" width="46" height="8" rx="1" fill="#f4d03f"></rect>
+      </svg>
+      <div style="font-size:40px;font-weight:600;letter-spacing:-.02em">Vero</div>
+    </div>
+    <div style="display:flex;gap:16px;align-items:center">
+      <div style="background:#0d0e10;border-radius:6px;padding:16px;display:flex;align-items:center;gap:12px">
+        <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#e8e9eb" stroke-width="4" stroke-linejoin="round"></path><path d="M38 6v12h12" fill="none" stroke="#e8e9eb" stroke-width="4" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="8" rx="1" fill="#f4d03f"></rect></svg>
+        <span style="color:#e8e9eb;font-size:20px;font-weight:600">Vero</span>
+      </div>
+      <svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="Mark at 24 px"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="5" stroke-linejoin="round"></path><rect x="10" y="32" width="46" height="9" fill="#f4d03f"></rect></svg>
+      <svg width="16" height="16" viewBox="0 0 64 64" role="img" aria-label="Mark at 16 px, favicon"><path d="M16 6h22l12 12v40H16z" fill="none" stroke="#15171a" stroke-width="7" stroke-linejoin="round"></path><rect x="10" y="30" width="46" height="12" fill="#f4d03f"></rect></svg>
+    </div>
+    <p style="margin:0;font-size:14px;line-height:1.5;color:#626872">A page, kept and sealed. No letters in the mark, so it survives a rename; the name beside it is set once in the app. Loader: the outline draws in, then the yellow seal slides across (waits over 0.3 s only; reduced motion = still mark, gentle pulse).</p>
+  </section>
+  <section style="display:flex;flex-direction:column;gap:24px">
+    <div style="background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);padding:24px;display:flex;flex-direction:column;gap:16px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#626872">Colours (family palette, light)</div>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+        <div class="sw"><i style="background:#15171a"></i><b>ink</b>#15171a</div>
+        <div class="sw"><i style="background:#f2f3f4"></i><b>bg</b>#f2f3f4</div>
+        <div class="sw"><i style="background:#ffffff"></i><b>surface</b>#ffffff</div>
+        <div class="sw"><i style="background:#f4d03f"></i><b>mark</b>needs you</div>
+        <div class="sw"><i style="background:#c43d30"></i><b>danger</b>#c43d30</div>
+      </div>
+    </div>
+    <div style="background:#ffffff;border-radius:6px;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06);padding:24px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#626872">Vero states → the six status colours</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;font-size:14px">
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:#8a919b"></span>Received</div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:#3b6fd4"></span>Processing</div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:#1d7a4e"></span>Stored · Available</div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:#7a52c7"></span>Waiting for approval</div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:#e0b400"></span>Needs you · Missing documents</div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:#c43d30"></span>Quarantined · Failed</div>
+      </div>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#626872">On hold, Restricted and Locked are not stages: they show as a small labelled mark beside the status (icon + word), never as a colour, so yellow stays rare.</p>
+    </div>
+    <div style="background:#ffffff;border-radius:6px;padding:24px;display:flex;gap:24px;align-items:baseline;box-shadow:0 1px 2px rgb(10 11 13/.06),0 8px 24px rgb(10 11 13/.06)">
+      <span style="font-size:24px;font-weight:600">IBM Plex Sans</span>
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:500">LN-2024-00781</span>
+      <span style="font-size:13px;color:#626872">text · IDs and numbers</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

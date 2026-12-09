@@ -1,0 +1,8 @@
+{
+  "realm": "document-platform-local",
+  "enabled": true,
+  "accessTokenLifespan": 900,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false
+}

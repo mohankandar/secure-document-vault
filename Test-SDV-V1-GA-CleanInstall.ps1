@@ -11,7 +11,7 @@ Set-StrictMode -Version Latest
 
 $Root = (Resolve-Path $PSScriptRoot).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
 $Base = 'http://localhost:8280'
-$Tenant = '11111111-1111-1111-1111-111111111111'
+$Tenant = 'bd960ee9-9d54-5053-9958-92aaa54893a6'
 $Suffix = ([guid]::NewGuid().ToString('N')).Substring(0,10)
 $CorrelationId = "ga-clean-$Suffix"
 $DbVolume = "sdv-ga-$Suffix-postgres"
@@ -185,7 +185,7 @@ try {
         $BuildPerformed = $true
         Ok 'Backend Maven verify + frontend npm ci/build passed from clean GA extraction'
     } else {
-        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-0.1.0-SNAPSHOT.jar')) 'Prebuilt backend jar exists for -SkipBuild rehearsal'
+        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar')) 'Prebuilt backend jar exists for -SkipBuild rehearsal'
         Require (Test-Path -LiteralPath (Join-Path $Root 'frontend\sdv-ui\node_modules')) 'Frontend dependencies exist for -SkipBuild rehearsal'
         Info 'Build skipped by explicit request; this is not sufficient for official clean-install evidence.'
     }
@@ -204,7 +204,7 @@ try {
 
     Write-Host ''
     Write-Host '=== PHASE 4 - Minimal encrypted business lifecycle ==='
-    $it = UserHeaders 'ga-it' 'TENANT_IT_ADMIN'
+    $it = UserHeaders 'ga-it' 'IT_ADMIN'
     $admin = UserHeaders 'ga-admin' 'BUSINESS_ADMIN'
     $business = UserHeaders 'ga-user' 'BUSINESS_USER'
 
@@ -247,7 +247,7 @@ try {
     $DocumentId = [string]$record.Body.documents[0].documentId
     $viewer = InvokeJson 'GET' "$Base/api/v1/business/documents/$DocumentId/viewer" $business $null
     Require ($viewer.StatusCode -eq 200) 'Secure viewer metadata is available before restart'
-    $page = Invoke-WebRequest -Uri "$Base/api/v1/business/documents/$DocumentId/viewer/pages/1?scale=1.0" -Headers $business -UseBasicParsing -TimeoutSec 30
+    $page = Invoke-WebRequest -Uri "$Base/api/v1/business/documents/$DocumentId/viewer/pages/1?scale=1.0&viewingId=$([string]$viewer.Body.viewingId)" -Headers $business -UseBasicParsing -TimeoutSec 30
     $PageBytesBefore = [int]$page.RawContentLength
     Require ($PageBytesBefore -gt 100) 'Secure viewer decrypts/renders page content before restart'
     $CiphertextShaBefore = DbScalar "select integrity_value from document_storage_refs where tenant_id='$Tenant' and document_id='$DocumentId';"
@@ -260,7 +260,7 @@ try {
     Require ((Invoke-RestMethod -Uri "$Base/actuator/health" -TimeoutSec 5).status -eq 'UP') 'Backend is healthy after application restart'
     $viewerAfter = InvokeJson 'GET' "$Base/api/v1/business/documents/$DocumentId/viewer" $business $null
     Require ($viewerAfter.StatusCode -eq 200) 'Same encrypted document is securely viewable after application restart'
-    $pageAfter = Invoke-WebRequest -Uri "$Base/api/v1/business/documents/$DocumentId/viewer/pages/1?scale=1.0" -Headers $business -UseBasicParsing -TimeoutSec 30
+    $pageAfter = Invoke-WebRequest -Uri "$Base/api/v1/business/documents/$DocumentId/viewer/pages/1?scale=1.0&viewingId=$([string]$viewerAfter.Body.viewingId)" -Headers $business -UseBasicParsing -TimeoutSec 30
     $PageBytesAfter = [int]$pageAfter.RawContentLength
     Require ($PageBytesAfter -gt 100) 'Same document decrypts/renders after application restart'
     $ciphertextShaAfter = DbScalar "select integrity_value from document_storage_refs where tenant_id='$Tenant' and document_id='$DocumentId';"

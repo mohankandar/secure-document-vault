@@ -1,5 +1,6 @@
 package com.sdv.platform.application.document;
 
+import com.sdv.platform.application.pdf.EncryptedScratch;
 import com.sdv.platform.application.port.AuditEventPort;
 import com.sdv.platform.application.port.DocumentIntakeRepository;
 import com.sdv.platform.application.port.StorageProvider;
@@ -85,15 +86,16 @@ public class DocumentFinalizationService {
         if (!claimed) return requireDocument(tenantId, sourceId, submissionId, documentId);
 
         try {
-            verifyDurableObject(tenantId, documentId);
+            // The check decrypts the whole stored document once; its page count is worked out from the same bytes.
+            Integer pageCount = verifyDurableObject(tenantId, documentId);
             Instant availableAt = clock.instant();
             transactions.executeWithoutResult(status ->
-                    documents.markDocumentAvailable(tenantId, sourceId, submissionId, documentId, availableAt));
+                    documents.markDocumentAvailable(tenantId, sourceId, submissionId, documentId, availableAt, pageCount));
             audit.append(new AuditEvent(
                     UUID.randomUUID(), tenantId, "SOURCE", sourceSubject,
                     "DOCUMENT_AVAILABLE", "DOCUMENT", documentId.toString(), availableAt, correlationId,
                     AuditOutcome.SUCCESS, "{\"submissionId\":\"" + submissionId + "\"}"));
-        } catch (Exception ex) {
+        } catch (Exception | StackOverflowError | OutOfMemoryError ex) {
             String errorCode = classify(ex);
             transactions.executeWithoutResult(status ->
                     documents.markDocumentProcessingFailed(
@@ -108,7 +110,8 @@ public class DocumentFinalizationService {
         return requireDocument(tenantId, sourceId, submissionId, documentId);
     }
 
-    private void verifyDurableObject(UUID tenantId, UUID documentId) throws IOException {
+    /** Checks the stored object end to end and returns the document's page count (null when the PDF can't be read). */
+    private Integer verifyDurableObject(UUID tenantId, UUID documentId) throws IOException {
         Document document = documents.findDocumentByIdForTenant(tenantId, documentId)
                 .orElseThrow(() -> new NoSuchElementException("Document not found."));
         DocumentStorageRef storageRef = documents.findStorageRef(tenantId, documentId)
@@ -124,8 +127,11 @@ public class DocumentFinalizationService {
         }
 
         try (InputStream raw = provider.open(tenantId, volume, storageRef.objectKey());
-             DigestingCountingInputStream encrypted = new DigestingCountingInputStream(raw)) {
-            PlaintextVerifier plaintext = new PlaintextVerifier();
+             DigestingCountingInputStream encrypted = new DigestingCountingInputStream(raw);
+             // Task 0063: the decrypted copy for the page count is in encrypted working space, not in memory.
+             EncryptedScratch scratch = new EncryptedScratch(null, 16L * 1024 * 1024, 4L * 1024 * 1024 * 1024);
+             EncryptedScratch.Buffer copy = scratch.createBuffer()) {
+            PlaintextVerifier plaintext = new PlaintextVerifier(document.contentSizeBytes(), copy);
             StreamingCryptoPort.CryptoEnvelope envelope = new StreamingCryptoPort.CryptoEnvelope(
                     cryptoMetadata.cryptoProfile(),
                     cryptoMetadata.cryptoVersion(),
@@ -135,7 +141,7 @@ public class DocumentFinalizationService {
                     storageRef.encryptedSizeBytes(),
                     storageRef.integrityValue());
 
-            crypto.decrypt(tenantId, envelope, encrypted, plaintext);
+            crypto.decrypt(StreamingCryptoPort.Binding.document(tenantId, documentId, cryptoMetadata.objectVersion()), envelope, encrypted, plaintext);
             plaintext.finish();
 
             if (encrypted.count() != storageRef.encryptedSizeBytes()) {
@@ -150,6 +156,8 @@ public class DocumentFinalizationService {
             if (!plaintext.sha256().equals(document.contentSha256())) {
                 throw new IOException("Decrypted document fingerprint does not match committed receipt metadata.");
             }
+            copy.seek(0);
+            return PdfPageCount.of(copy, scratch);
         }
     }
 
@@ -165,7 +173,7 @@ public class DocumentFinalizationService {
                 .orElseThrow(() -> new IOException("Configured storage provider is unavailable: " + providerId));
     }
 
-    private static String classify(Exception ex) {
+    private static String classify(Throwable ex) {
         if (ex instanceof SecurityException) return "STORAGE_SECURITY_VALIDATION_FAILED";
         if (ex instanceof IOException) return "DURABLE_OBJECT_VALIDATION_FAILED";
         return "DOCUMENT_FINALIZATION_FAILED";
@@ -214,8 +222,13 @@ public class DocumentFinalizationService {
         private final byte[] prefix = new byte[PDF_MAGIC.length];
         private int prefixLength;
         private long count;
+        /** The decrypted document, kept for the page count; bounded by its committed size (itself within the PDF limit). */
+        private final EncryptedScratch.Buffer kept;
+        private final long expectedSize;
 
-        PlaintextVerifier() throws IOException {
+        PlaintextVerifier(Long expectedSize, EncryptedScratch.Buffer kept) throws IOException {
+            this.expectedSize = expectedSize == null ? 0 : expectedSize;
+            this.kept = kept;
             try {
                 digest = MessageDigest.getInstance("SHA-256");
             } catch (NoSuchAlgorithmException ex) {
@@ -224,21 +237,24 @@ public class DocumentFinalizationService {
         }
 
         @Override
-        public void write(int b) {
+        public void write(int b) throws IOException {
             byte value = (byte) b;
             if (prefixLength < prefix.length) prefix[prefixLength++] = value;
             digest.update(value);
+            if (count < expectedSize) kept.write(value);
             count++;
         }
 
         @Override
-        public void write(byte[] b, int off, int len) {
+        public void write(byte[] b, int off, int len) throws IOException {
             int copy = Math.min(len, prefix.length - prefixLength);
             if (copy > 0) {
                 System.arraycopy(b, off, prefix, prefixLength, copy);
                 prefixLength += copy;
             }
             digest.update(b, off, len);
+            long room = expectedSize - count;
+            if (room > 0) kept.write(b, off, (int) Math.min(len, room));
             count += len;
         }
 

@@ -43,14 +43,36 @@ public class BusinessExperienceController {
                 principal.tenantId(),
                 request.sourceId(),
                 request.criteria() == null ? Map.of() : new LinkedHashMap<>(request.criteria()),
+                request.anywhere(),
                 request.dateFrom(),
                 request.dateTo(),
                 request.lastUpdatedFrom(),
                 request.lastUpdatedTo(),
+                Boolean.TRUE.equals(request.incompleteOnly()),
                 request.page(),
                 request.pageSize() == null ? request.limit() : request.pageSize(),
                 principal.subject(),
-                correlationId());
+                correlationId(),
+                authorization.clearance(principal));
+    }
+
+    /**
+     * Task 0112: up to 5 records for typed text in one source, as a search everywhere (same rules, same audit, marked
+     * live). POST so the typed text never appears in an address or an access log.
+     */
+    @PostMapping("/live-matches")
+    public BusinessExperienceView.SearchResponse liveMatches(@RequestBody LiveMatchRequest request) {
+        SdvPrincipal principal = requireSearch();
+        return business.liveMatches(principal.tenantId(), request.sourceId(), request.text(), principal.subject(),
+                correlationId(), authorization.clearance(principal));
+    }
+
+    /** The signed-in person's own recently opened records (never another person's activity). */
+    @GetMapping("/me/recent-records")
+    public BusinessExperienceView.RecentRecords recentRecords(@RequestParam(required = false) Integer limit) {
+        SdvPrincipal principal = requireSearch();
+        return business.recentRecords(principal.tenantId(), principal.subject(), limit, correlationId(),
+                authorization.clearance(principal));
     }
 
     @GetMapping("/records/{recordRef}")
@@ -60,7 +82,8 @@ public class BusinessExperienceController {
                 principal.tenantId(),
                 recordRef,
                 principal.subject(),
-                correlationId());
+                correlationId(),
+                authorization.clearance(principal));
     }
 
     private SdvPrincipal requireSearch() {
@@ -73,18 +96,24 @@ public class BusinessExperienceController {
         return MDC.get("correlationId");
     }
 
+    /** Task 0112: the typed text (2 to 100 characters after trimming) in one source. */
+    public record LiveMatchRequest(UUID sourceId, String text) { }
+
     public record SearchRequest(
             UUID sourceId,
             Map<String, String> criteria,
+            /** Task 0022: text searched in every searchable field (2 to 100 characters after trimming). */
+            String anywhere,
             Instant dateFrom,
             Instant dateTo,
             Instant lastUpdatedFrom,
             Instant lastUpdatedTo,
+            Boolean incompleteOnly,
             Integer page,
             Integer pageSize,
             Integer limit) {
         public SearchRequest {
-            if (sourceId == null) throw new IllegalArgumentException("sourceId is required.");
+            if (sourceId == null) throw new com.sdv.platform.domain.error.CodedRefusal.BadRequest(com.sdv.platform.domain.error.SdvErrorCode.SCH_001, "sourceId is required.");
         }
     }
 }

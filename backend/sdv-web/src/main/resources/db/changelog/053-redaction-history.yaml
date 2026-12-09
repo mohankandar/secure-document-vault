@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 053-redaction-history
+      author: sdv
+      changes:
+        # The functions and the triggers hold dollar-quoted bodies, so the file is sent as one statement.
+        - sqlFile:
+            path: db/changelog/053-redaction-history.sql
+            relativeToChangelogFile: false
+            splitStatements: false
