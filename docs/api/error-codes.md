@@ -706,6 +706,13 @@ Sent by the access requests of task 0028: a Restricted steward's request to prin
 - **What the user should do:** refresh the list: the grant may have been used, ended or expired meanwhile.
 - **What support should tell the customer:** the person who approved the grant ends it; a used or expired grant is over already.
 
+### SDV-APR-019: the read state can't be recorded
+
+- **HTTP status:** 400. Task 0125: `POST /api/v1/business/access-requests/read-state`.
+- **Meaning:** the change was malformed (nothing to mark, more than 100 requests, a state other than `APPROVED`, `DECLINED`, `EXPIRED` or `EXPIRING`, a reference or time that can't be read), or it named a request that isn't one of the caller's own in this entity. The answer is the same whether the request is someone else's or isn't there. Nothing was recorded.
+- **What the user should do:** refresh the page; the screen marks what it shows.
+- **What support should tell the customer:** each person marks only their own requests as read.
+
 ## Support sessions (SUP)
 
 ### SDV-SUP-001: the support session isn't valid

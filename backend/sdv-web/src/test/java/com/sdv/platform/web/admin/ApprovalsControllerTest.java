@@ -56,6 +56,8 @@ class ApprovalsControllerTest {
 
     private final AuditEventPort audit = mock(AuditEventPort.class);
     private final AccessRequestService requests = mock(AccessRequestService.class);
+    private final com.sdv.platform.application.approvals.RequestReadStateService readStates =
+            mock(com.sdv.platform.application.approvals.RequestReadStateService.class);
     private final com.sdv.platform.application.approvals.SensitiveAccessGrantStore grants =
             mock(com.sdv.platform.application.approvals.SensitiveAccessGrantStore.class);
     private final SensitivityLevelService levels = mock(SensitivityLevelService.class);
@@ -64,7 +66,7 @@ class ApprovalsControllerTest {
             new AuthorizationService(audit, new CapabilityPolicyService(policies));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
                     new ApprovalsController(new SecurityContextFacade(), authorization, requests, grants),
-                    new AccessRequestController(new SecurityContextFacade(), authorization, requests),
+                    new AccessRequestController(new SecurityContextFacade(), authorization, requests, readStates),
                     new SensitivityLevelController(new SecurityContextFacade(), authorization, levels))
             .setControllerAdvice(new FoundationExceptionHandler())
             .setMessageConverters(new JacksonJsonHttpMessageConverter((tools.jackson.databind.json.JsonMapper) JSON))
@@ -153,7 +155,53 @@ class ApprovalsControllerTest {
         }
         for (SdvRole role : EnumSet.complementOf(EnumSet.of(SdvRole.DOCUMENT_STEWARD, SdvRole.RESTRICTED_STEWARD))) {
             refused(role, get("/api/v1/business/access-requests"), "SDV-APR-015");
+            // Task 0125: the read state is for the same people.
+            refused(role, get("/api/v1/business/access-requests/read-state"), "SDV-APR-015");
+            refused(role, post("/api/v1/business/access-requests/read-state").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"noticedUpTo\":\"2026-12-08T10:00:00Z\"}"), "SDV-APR-015");
         }
+        verifyNoInteractions(requests);
+        verifyNoInteractions(readStates);
+    }
+
+    /**
+     * Task 0125: a Steward's and a Business user's read state is always their own: the service gets the caller's own
+     * entity and subject, never one from the request. A reference or time that can't be read is SDV-APR-019.
+     */
+    @Test
+    void theReadStateIsAlwaysTheCallersOwn() throws Exception {
+        UUID request = UUID.fromString("60000000-0000-0000-0000-000000000125");
+        when(readStates.state(any(), any())).thenReturn(new com.sdv.platform.application.approvals.RequestReadStateService.ReadState(null, Map.of()));
+        when(readStates.mark(any(), any(), any(), any())).thenReturn(new com.sdv.platform.application.approvals.RequestReadStateService.ReadState(null, Map.of(request, "APPROVED")));
+        signIn(SdvRole.DOCUMENT_STEWARD);
+        mvc.perform(get("/api/v1/business/access-requests/read-state")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        verify(readStates).state(TENANT, "person-document_steward");
+        // A body that names another person or entity is refused outright (unknown fields), the service never asked.
+        mvc.perform(post("/api/v1/business/access-requests/read-state").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"viewed\":[],\"noticedUpTo\":\"2026-12-08T10:00:00Z\","
+                                + "\"subject\":\"someone-else\",\"tenantId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/business/access-requests/read-state").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"viewed\":[{\"requestId\":\"" + request + "\",\"state\":\"APPROVED\"}],\"noticedUpTo\":\"2026-12-08T10:00:00Z\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.viewed." + request).value("APPROVED"));
+        verify(readStates).mark(TENANT, "person-document_steward",
+                List.of(new com.sdv.platform.application.approvals.RequestReadStateService.Item(request, "APPROVED")),
+                java.time.Instant.parse("2026-12-08T10:00:00Z"));
+
+        // A Business user who may redact has their own too.
+        when(policies.findOverrides(TENANT, SdvRole.BUSINESS_USER.name())).thenReturn(Map.of("PERMANENT_REDACTION", true));
+        signIn(SdvRole.BUSINESS_USER);
+        mvc.perform(get("/api/v1/business/access-requests/read-state")).andExpect(status().isOk());
+        verify(readStates).state(TENANT, "person-business_user");
+
+        // Unreadable reference or time: refused before the service is asked.
+        for (String body : List.of("{\"viewed\":[{\"requestId\":\"not-an-id\",\"state\":\"APPROVED\"}]}", "{\"noticedUpTo\":\"yesterday\"}")) {
+            mvc.perform(post("/api/v1/business/access-requests/read-state").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SDV-APR-019"));
+        }
+        verifyNoMoreInteractions(readStates);
         verifyNoInteractions(requests);
     }
 

@@ -163,3 +163,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/057-support-session-end-by-support.yaml
+
+  - include:
+      file: db/changelog/058-request-read-state.yaml

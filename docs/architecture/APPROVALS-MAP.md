@@ -33,7 +33,7 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
   `linkTokenFromPath`, `adoptLinkPath`, `linkWords`, `BULK_MAX`). `entry.tsx` calls `adoptLinkPath` before sign-in so
   the token moves from the address into session storage.
 - `ForYouOwn.tsx` (task 0118, 0117c): a Business user's For you: Updates on their own requests (decided, with the reason
-  when declined; about to expire; expired; Mark as read, kept per person in this browser) and Your requests (waiting first,
+  when declined; about to expire; expired; Mark as read, kept per person on the server since task 0125) and Your requests (waiting first,
   then those decided or expired in the last 30 days). No decide buttons; the page line says "Only a Business admin decides
   requests." (`forYouRules.ts` `FOR_YOU_REQUESTER_LEDE`, `hasOwnRequests`, `mayUseForYou`, `ownRequestList`, `ownStatus`,
   `ownWhen`; notices in `Notices.tsx`).
@@ -48,6 +48,7 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 | Redaction of a held document is stored for approval, with its regions and the document version | `AccessRequestService` › `requestHeldRedaction`; `JdbcAccessRequestRepository` › `insertHeldRedaction` | `POST /api/v1/business/documents/{documentId}/redactions` (202) | `access_requests`, `held_redactions` (`WAITING`) | `ACCESS_REQUEST_CREATED` |
 | Business Admin asks to release a legal hold (one waiting request per hold) | `AccessRequestService` › `requestHoldRelease`, `holdReleasesWaiting`; `HoldReleases` (implemented by `LegalHoldService`) | legal holds endpoints (`LegalHoldController`, legal holds map) | `access_requests` (`hold_id`), `legal_holds` | `ACCESS_REQUEST_CREATED` |
 | The requester's own requests, newest first (at most 100), named by sending system and primary identifier; only rows with `requested_by` = the caller in the caller's tenant (`findByRequester`); task 0118: also a Business user's (For you) | `AccessRequestService` › `mine`; `UI/ForYouOwn.tsx`, `ForYou.tsx` › `Updates`, `Notices.tsx` | `GET /api/v1/business/access-requests` (`AccessRequestController`) | `access_requests`, `documents`, `submissions` | `ACCESS_REQUEST_EXPIRED` for any it expires |
+| Task 0125: the requester's read state for their own requests (Updates, the Requests count, the pop-up), on the server so every device agrees; first read counts every decision there as read; marks only their own requests (`findOwn`), refused with `SDV-APR-019` otherwise | `APP/approvals/RequestReadStateService` (`state`, `mark`, `STATES`, `MARK_LIMIT` 100); port `APP/port/RequestReadStateRepository`; `PER/approvals/JdbcRequestReadStateRepository`; `UI/Notices.tsx` | `GET`/`POST /api/v1/business/access-requests/read-state` (`AccessRequestController`) | `access_request_reads`, `access_request_notice_marks` | none |
 | Waiting requests, oldest first, grouped by primary identifier (at most 500), with level notes, "Document 2 of 6", the tenant's expiry days and grant hours (task 0114), and each requester's requests of the last 30 days by status (task 0114; counts only, one grouped read on `idx_access_requests_requester`) | `AccessRequestService` › `pending`, `documentView`, `recordView`, `position`, `requesterHistories`; `JdbcAccessRequestRepository` › `countByRequesterSince`; `UI/ForYou.tsx`, `ForYouPanel.tsx` | `GET /api/v1/admin/access-requests?kind=&requester=` (`ApprovalsController`) | `access_requests`, `documents`, `submissions`, `record_sensitivity_levels` | `ACCESS_REQUEST_EXPIRED` for any it expires |
 | Decisions of the last 30 days by every Business Admin (at most 50), never the reason or the requester | `AccessRequestService` › `decidedRecently`; `ForYou.tsx` (Decided recently group); Admin › Decisions made (`AdminDecisions.tsx`, task 0116) | `GET /api/v1/admin/access-requests/decided` | `access_requests` | none |
 | Approve or decline one request; task 0114b: a decline needs a reason of 3 to 500 characters (`SDV-APR-002`), stored in `access_requests.decline_reason` (changeset 056) and shown to the requester (their request list and in-app notice); the audit says only `declineReasonGiven` | `AccessRequestService` › `decide`, `decideOne`, `declineReason`; `ForYou.tsx` › `Decisions.decide` | `POST /api/v1/admin/access-requests/{requestId}/approve`, `POST .../{requestId}/decline` | `access_requests` | `ACCESS_REQUEST_APPROVED` / `ACCESS_REQUEST_DECLINED`; `ACCESS_REQUEST_DECISION_REFUSED` (DENIED) on refusal |
@@ -73,6 +74,7 @@ Screens (frontend `frontend/sdv-ui/src/r7`):
 |---|---|---|
 | Asking for print/download needs `REQUEST_SENSITIVE_ACCESS` | `SDV-APR-001` (403) | `AccessRequestController.require` |
 | Listing one's own requests needs `CHANGE_SENSITIVITY_LEVEL` or (task 0118) `PERMANENT_REDACTION`; the list holds only the caller's own (no right over anyone else's) | `SDV-APR-015` (403, audited `AUTHORIZATION_DENIED` on `CHANGE_SENSITIVITY_LEVEL`) | `AccessRequestController.mine` (`authorization.has(PERMANENT_REDACTION)` first, not audited) |
+| Task 0125: the read state is the caller's own (same rights as the list); a change names at most 100 of the caller's own requests in this entity, in a known state; `noticedUpTo` never moves back or past now | `SDV-APR-019` (400), `SDV-APR-015` (403) | `RequestReadStateService.mark`, `AccessRequestController.requireAsker` |
 | Seeing or deciding requests needs `APPROVE_SENSITIVE_ACCESS` | `SDV-APR-005` (403, audited `AUTHORIZATION_DENIED`) | `ApprovalsController.requireApprover` |
 | Reason 3 to 500 characters (trimmed); hold release uses `SDV-HLD-002` | `SDV-APR-002` (400) | `AccessRequestService.reasonOf` |
 | Print/download only for a Highly Confidential document (effective level) | `SDV-APR-003` (409) | `requestPrintOrDownload` |
@@ -127,6 +129,9 @@ checks in `AccessRequestPostgresTest` (tenants and people apart, real SQL).
 ## Source files
 
 `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/AccessRequestService.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/RequestReadStateService.java` (task 0125)
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/RequestReadStateRepository.java` (task 0125)
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/approvals/JdbcRequestReadStateRepository.java` (task 0125)
 `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/AccessRequestKind.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/AccessRequestStatus.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/approvals/ApprovalSettings.java`

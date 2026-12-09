@@ -205,8 +205,9 @@ export type ItLimits=NonNullable<ItSource['limits']>
 export const itStandardLimits=()=>roleApi<ItLimits>('/api/v1/admin/ingestion-sources/standard-limits','tenantIt')
 export const itFields=(sourceId:string)=>roleApi<ItField[]>('/api/v1/admin/ingestion-sources/'+encodeURIComponent(sourceId)+'/source-fields','tenantIt')
 export const itUpsertField=(sourceId:string,key:string,body:{displayLabel:string;fieldType:string;required:boolean;normalization:string;validationRules:Record<string,never>})=>roleApi<ItField>('/api/v1/admin/ingestion-sources/'+encodeURIComponent(sourceId)+'/source-fields/'+encodeURIComponent(key),'tenantIt',{method:'PUT',body:JSON.stringify(body)})
-type OpsComponent={component:string;status:string;message:string;observedAt?:string|null}
-export type OpSummary={overallStatus:string;observedAt:string;application:OpsComponent;database:OpsComponent;keyService:OpsComponent;processingFailureCount:number|null;stuckDocumentCount:number|null;attentionSubmissionCount:number|null;dataObservations:{section:string;status:string;message:string}[]}
+/** Task 0125 (Q-16): responseTimeMs is the server's own check of that service (null: not measured); lastCheckedAt is when that check ran. */
+type OpsComponent={component:string;status:string;message:string;observedAt?:string|null;responseTimeMs?:number|null;lastCheckedAt?:string|null}
+export type OpSummary={overallStatus:string;observedAt:string;application:OpsComponent;database:OpsComponent;keyService:OpsComponent;storage:OpsComponent;processingFailureCount:number|null;stuckDocumentCount:number|null;attentionSubmissionCount:number|null;dataObservations:{section:string;status:string;message:string}[]}
 export const opSummary=()=>roleApi<OpSummary>('/api/v1/operations/summary','platform')
 
 export const itCreateSource=(body:{sourceKey:string;displayName:string;authType:ItSource['authType'];credentialReference:string;status?:ItSource['status'];limits?:ItSource['limits']})=>roleApi<ItSource>('/api/v1/admin/ingestion-sources','tenantIt',{method:'POST',body:JSON.stringify(body)})
@@ -296,6 +297,12 @@ export type MyRequest = { requestId: string; kind: AccessRequestKind; scope: 'DO
   /** Task 0114b: the Business admin's reason, when it was declined (none for declines made before it). */ declineReason?: string | null }
 /** The caller's own requests only. Stewards, and (task 0118) whoever may redact; anyone else is refused with SDV-APR-015, so the screens don't ask. */
 export const myRequests = () => roleApi<MyRequest[]>('/api/v1/business/access-requests', 'business')
+/** Task 0125: what this person has been told about their own requests, kept on the server (made on the first read). */
+export type RequestReadState = { noticedUpTo: string | null; viewed: Record<string, string> }
+export const requestReadState = () => roleApi<RequestReadState>('/api/v1/business/access-requests/read-state', 'business')
+/** Marks this person's own requests read (at most 100) and/or moves the pop-up's time; answers the new state (SDV-APR-019 if bad). */
+export const markRequestReadState = (change: { viewed?: { requestId: string; state: string }[]; noticedUpTo?: string }) =>
+  roleApi<RequestReadState>('/api/v1/business/access-requests/read-state', 'business', { method: 'POST', body: JSON.stringify(change) })
 /** A Restricted Steward asks to print or download one Highly Confidential document once. */
 export const requestPrintOrDownload = (documentId: string, kind: 'PRINT' | 'DOWNLOAD', reason: string) =>
   roleApi<MyRequest>('/api/v1/business/documents/' + encodeURIComponent(documentId) + '/access-requests', 'business', { method: 'POST', body: JSON.stringify({ kind, reason }) })

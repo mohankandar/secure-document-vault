@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 058-request-read-state
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/058-request-read-state.sql
+            relativeToChangelogFile: false
