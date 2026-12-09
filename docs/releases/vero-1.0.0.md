@@ -1,4 +1,6 @@
-# Vero 1.0.0 (release candidate 1.0.0-rc.1)
+# Vero 1.0.0 (release candidate 1.0.0-rc.2)
+
+Since 1.0.0-rc.1: the v2 screens and the approved roles (`docs/product/ROLES-AND-ACCESS.md`; tasks 0110 to 0128).
 
 Vero keeps the redacted documents that your other systems send it, and lets the people you choose find, open and, where
 allowed, correct them. Every action is recorded. This is the first release: there is nothing to upgrade from.

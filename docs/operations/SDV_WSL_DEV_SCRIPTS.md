@@ -1,6 +1,6 @@
 # SDV DEV on Ubuntu / WSL2
 
-This guide applies only to the existing SDV DEV checkout on branch release/vero-r7.
+This guide applies only to the existing SDV DEV checkout on branch main (release/vero-r7 before task 0129).
 Do not use these commands to create an SDV DEMO or production environment.
 
 ## Separation

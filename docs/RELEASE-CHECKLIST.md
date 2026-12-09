@@ -1,6 +1,8 @@
 # Vero 1.0.0: release readiness
 
-Release candidate `1.0.0-rc.1` (task 0103). No tag and no GitHub release: the owner decides the first release.
+Release candidate `1.0.0-rc.2` (task 0129): the v2 screens and roles (tasks 0110 to 0128), on `main`, tagged
+`vero-v1.0.0-rc.2`. `1.0.0-rc.1` (task 0103) was the r7 candidate; it was never tagged. No GitHub release: the owner
+decides the first release.
 Status: **Done**, **Open (owner)** (only the owner can do it), **Open** (work left for us), **Accepted** (a known limit, said in
 the release notes).
 
@@ -22,8 +24,8 @@ the release notes).
 | 7 | Release licence signing key | Open (owner): the scripts are ready, the key isn't made | `docs/work/0093-report.md`; `docs/operations/SDV_OWNER_RUNBOOK.md`, "Release licence keys" |
 | 8 | Backups and restore | Done: restored to a second database, erase replay, document opened | `docs/operations/SDV_BACKUP_RESTORE_HA_RUNBOOK.md`; `docs/work/0097-install-log.md`, row 21 |
 | 8a | A full restore drill on a new server | Open | Backlog |
-| 9 | CI green (`ci-passed`) on the release candidate | Done when the 0097 + 0103 PR merges | That PR's `ci-passed` run (`docs/work/0103-report.md`) |
+| 9 | CI green (`ci-passed`) on the release candidate | Done: rc.1 on the 0097 + 0103 PR; rc.2 on the 0129 PR | `docs/work/0103-report.md`, `docs/work/0129-report.md` |
 | 10 | Advisories check (OSV for shipped Maven libraries, `npm audit` for the screens) | Done: 0 advisories, nothing suppressed; it runs in every CI run | `.github/ci/advisories.mjs`, `docs/work/0102-report.md` |
 | 11 | Full local proof set on the final head | Done | `docs/work/0103-report.md` |
-| 12 | Version `1.0.0-rc.1` shown (About, monitoring, jars, package) | Done | `docs/work/0103-report.md` |
+| 12 | Version shown (About, monitoring, jars, package) | Done: `1.0.0-rc.1` in 0103, `1.0.0-rc.2` in 0129 | `docs/work/0103-report.md`, `docs/work/0129-report.md` |
 | 13 | Release notes | Done | `docs/releases/vero-1.0.0.md` |

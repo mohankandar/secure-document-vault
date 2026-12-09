@@ -22,7 +22,7 @@ R3 includes:
 
 Vero is independent of other products: they may act only as external producers through Vero's published APIs.
 
-The approved v2 screen design (tasks 0111–0117, branch `release/vero-v2`): [docs/design/vero-v2/SPEC.md](docs/design/vero-v2/SPEC.md) and its boards. How today's screens work: [docs/architecture/SCREENS-MAP.md](docs/architecture/SCREENS-MAP.md).
+The approved v2 screen design (tasks 0111–0117, built on `release/vero-v2`, now on `main`): [docs/design/vero-v2/SPEC.md](docs/design/vero-v2/SPEC.md) and its boards. How today's screens work: [docs/architecture/SCREENS-MAP.md](docs/architecture/SCREENS-MAP.md).
 
 ## Local ports
 
@@ -57,7 +57,8 @@ From the repository root on Windows PowerShell:
 token with `read:packages` in the environment variable `GITHUB_PACKAGES_TOKEN` and a `github-platform-core` server
 in `~/.m2/settings.xml` (outside every repository). See [docs/install/PLATFORM_PACKAGES.md](docs/install/PLATFORM_PACKAGES.md).
 
-CI (GitHub Actions, `.github/workflows/ci.yml`) runs on every pull request to `release/vero-r7` and `main`, and on every push to `main` (task 0103: not again after a merge into `release/vero-r7`):
+Work goes to `main`, the integration branch (task 0129); `release/vero-v2` and `release/vero-r7` are kept as markers.
+CI (GitHub Actions, `.github/workflows/ci.yml`) runs on every pull request to `main`, `release/vero-v2` and `release/vero-r7`, and on every push to `main` (task 0103: not again after a merge into a release branch):
 the full backend build with all tests (PostgreSQL-only tests included), the frontend typecheck and build, and the
 product-name guard (`ProductNameGuardTest`: no other product's name in code, SQL, JSON, YAML, scripts or install
 guides; exceptions only in `backend/sdv-web/src/test/resources/product-name-guard/exceptions.txt` with a reason).

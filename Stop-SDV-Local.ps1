@@ -15,7 +15,7 @@ $Root = $PSScriptRoot
 $OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if (-not $OnWindows) { . (Join-Path $Root 'scripts/local/SdvUnix.ps1') }
 $Runtime = Join-Path $Root '.runtime'
-$Jar = Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar'
+$Jar = Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.2.jar'
 
 function Get-SdvOwnedProcess {
     param(

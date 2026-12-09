@@ -10,7 +10,7 @@ import org.springframework.boot.info.BuildProperties;
 class VeroVersionTest {
     @Test
     void theManifestVersionWhenThereIsNoBuildInfo() {
-        assertEquals("1.0.0-rc.1", VeroMonitoringConfiguration.veroVersion(null, "1.0.0-rc.1"));
+        assertEquals("1.0.0-rc.2", VeroMonitoringConfiguration.veroVersion(null, "1.0.0-rc.2"));
     }
 
     @Test
@@ -22,6 +22,6 @@ class VeroVersionTest {
     void buildInfoFirstWhenThereIsOne() {
         Properties p = new Properties();
         p.setProperty("version", "2.0.0");
-        assertEquals("2.0.0", VeroMonitoringConfiguration.veroVersion(new BuildProperties(p), "1.0.0-rc.1"));
+        assertEquals("2.0.0", VeroMonitoringConfiguration.veroVersion(new BuildProperties(p), "1.0.0-rc.2"));
     }
 }

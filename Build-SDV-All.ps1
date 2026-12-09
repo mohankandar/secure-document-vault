@@ -7,7 +7,7 @@ param(
     # modules that use them, and build the frontend only if it changed. Maven runs in parallel (-T 1C), tests only: no
     # jar. Not a replacement for the full build; anything it can't place in a module runs the full build instead.
     [switch]$Quick,
-    [string]$Base = 'origin/release/vero-r7'
+    [string]$Base = 'origin/main'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -157,5 +157,5 @@ if ($null -ne $plan) {
 }
 Write-Host "BUILD SUCCESS"
 if (-not $Release) { Write-Host "DEVELOPMENT BUILD: it trusts the demo licence. Not for customers (use -Release)." }
-Write-Host "Backend jar: backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar"
+Write-Host "Backend jar: backend\sdv-web\target\sdv-web-1.0.0-rc.2.jar"
 Write-Host "Frontend dist: frontend\sdv-ui\dist"
