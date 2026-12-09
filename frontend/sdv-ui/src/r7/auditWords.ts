@@ -158,6 +158,11 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   FIELD_LIST_IMPORTED: (w, _f, d) => `${w} imported a field list${n(d.created) != null ? ` (${n(d.created)} new)` : ''}`,
   USAGE_EXPORTED: (w, _f, d) => `${w} exported the usage file${d.startedAgain === true ? ' and started a new series' : ''}`,
   DIAGNOSTIC_BUNDLE_DOWNLOADED: (w) => `${w} downloaded the diagnostic bundle for support`,
+  // Task 0133: the sealed audit chain; the export says the same (AuditSentences.java).
+  AUDIT_CHAIN_STARTED: (w, _f, d) => `${w} started sealing the audit (${Number(d.earlierRows ?? 0)} earlier records counted)`,
+  AUDIT_INTEGRITY_CHECKED: (w, _f, d) => (Number(d.findings ?? 0) === 0 ? `${w} checked the audit: no problem found` : `${w} checked the audit: ${Number(d.findings)} problem(s) found`),
+  AUDIT_INTEGRITY_FAILED: (w, _f, d) => `${w} found a problem in the audit (${String(d.kind ?? '')}, ${String(d.where ?? '')})`,
+  AUDIT_INTEGRITY_ACKNOWLEDGED: (w, _f, d) => `${w} acknowledged an audit check finding (${String(d.kind ?? '')}, ${String(d.where ?? '')})`,
   ROLE_CAPABILITIES_UPDATE_REFUSED: (w) => `${w} tried to change what a role may do; ${PRODUCT_NAME} refused it`,
   ROLE_CONFLICT_DETECTED: (w) => `${w} signed in with roles that can't be held together; ${PRODUCT_NAME} gave neither`,
   ROLE_CONFLICT_ENDED: (w) => `${w} signed in with roles that no longer conflict`,

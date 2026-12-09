@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 060-audit-integrity
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/060-audit-integrity.sql
+            relativeToChangelogFile: false
+        # The triggers and the revokes hold a dollar-quoted body, so they are sent as one statement.
+        - sqlFile:
+            path: db/changelog/060-audit-integrity-append-only.sql
+            relativeToChangelogFile: false
+            splitStatements: false

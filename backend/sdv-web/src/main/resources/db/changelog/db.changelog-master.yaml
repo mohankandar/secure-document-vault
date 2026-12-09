@@ -169,3 +169,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/059-quarantine-release-request-key.yaml
+
+  - include:
+      file: db/changelog/060-audit-integrity.yaml

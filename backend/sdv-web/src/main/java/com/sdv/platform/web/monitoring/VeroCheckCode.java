@@ -16,7 +16,11 @@ public enum VeroCheckCode implements PlatformCode {
     INTAKE_ATTEMPTS(SdvErrorCode.SYS_020, "Intake requests in the last hour that no sending system could be found for: {count}.", "See Problems, Unidentified intake attempts: check the sending system's sign-in, or who is calling."),
     ERASE_LOG(SdvErrorCode.ERS_001, "The erase log stops all work ({code}).", "Runbook, Restore and Erase log. After a restore: run the erase replay."),
     ERASE_PENDING(SdvErrorCode.ERS_003, "Entry {seq} of the erase log can't be finished ({code}): {kind}, {record}. Nothing after it is erased.", "Fix what the code says (a folder or share, or its rights). The next erasure or cleanup goes on by itself."),
-    KEY_SERVICE(SdvErrorCode.KEY_001, "The key service does not work or isn't set up ({state}).", "Check the key service: reachable, unsealed, and Vero's login accepted.");
+    KEY_SERVICE(SdvErrorCode.KEY_001, "The key service does not work or isn't set up ({state}).", "Check the key service: reachable, unsealed, and Vero's login accepted."),
+    /** Task 0133: findings of the audit integrity check (docs/design/AUDIT-INTEGRITY.md). */
+    AUDIT_INTEGRITY(SdvErrorCode.AUD_018, "The audit check found {count} problem(s): {kinds}.", "Change nothing in the database. If a database backup was restored, IT acknowledges it on IT, Status; otherwise treat it as a security incident (error-codes.md, SDV-AUD-018)."),
+    /** Task 0133: the audit is sealed, but part of the protection is off: anchors (no folder) or the key (no key service). */
+    AUDIT_PARTLY_GUARDED(SdvErrorCode.AUD_018, "The audit is only partly guarded: anchors {anchors}, key service {keyed}.", "Set SDV_AUDIT_ANCHOR_FOLDER (install guide) and run with the key service, then start Vero again.");
 
     private final SdvErrorCode code;
     private final String cause;

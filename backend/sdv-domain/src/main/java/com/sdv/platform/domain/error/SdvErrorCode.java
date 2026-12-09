@@ -154,6 +154,14 @@ public enum SdvErrorCode {
     AUD_016("SDV-AUD-016"),
     /** Task 0050: the database refused changing or removing an audit row or a report: they are append-only (500). */
     AUD_017("SDV-AUD-017"),
+    /** Task 0133: the audit integrity check found the audit changed, deleted, added to, re-ordered or cut off (docs/design/AUDIT-INTEGRITY.md); a problem for IT. */
+    AUD_018("SDV-AUD-018", true),
+    /** Task 0133: an audit row could not be sealed (the entity's audit key can't be had, or the chain can't be read), so the action did not happen (503). */
+    AUD_019("SDV-AUD-019", true),
+    /** Task 0133: acknowledging an audit integrity finding was refused: no such open finding, or no reason (400). */
+    AUD_020("SDV-AUD-020"),
+    /** Task 0133: the audit anchor folder (SDV_AUDIT_ANCHOR_FOLDER) is inside a document volume or the erase log folder, or can't be written; start refused. */
+    AUD_021("SDV-AUD-021", true),
     /** Task 0027: finding, placing, releasing or listing legal holds needs MANAGE_LEGAL_HOLD (Business Admin) (403). */
     HLD_001("SDV-HLD-001"),
     /** Task 0027: a legal hold's reason is missing, shorter than 3 or longer than 500 characters (400). */

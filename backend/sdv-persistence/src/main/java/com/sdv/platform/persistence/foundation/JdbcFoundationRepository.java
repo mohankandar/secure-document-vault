@@ -22,6 +22,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import com.sdv.platform.application.port.AuditSealer;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,9 +30,20 @@ import java.util.UUID;
 public class JdbcFoundationRepository implements TenantRepository, IngestionSourceRepository, AuditEventPort {
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final AuditSealer sealer;
 
+    /**
+     * Without a chain: tests, and the install's demo step (its one row is for an entity it has just made, which has no
+     * chain yet, so the chain's start marker counts it). The running app uses the other constructor (task 0133).
+     */
     public JdbcFoundationRepository(NamedParameterJdbcTemplate jdbc) {
+        this(jdbc, AuditSealer.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public JdbcFoundationRepository(NamedParameterJdbcTemplate jdbc, AuditSealer sealer) {
         this.jdbc = jdbc;
+        this.sealer = sealer;
     }
 
     @Override
@@ -143,15 +155,21 @@ public class JdbcFoundationRepository implements TenantRepository, IngestionSour
 
     @Override
     public void append(AuditEvent event) {
-        jdbc.update(INSERT_AUDIT, auditParameters(event));
+        sealer.inTransaction(() -> {
+            jdbc.update(INSERT_AUDIT, auditParameters(event));
+            sealer.written(event.tenantId(), event.auditEventId());
+        });
     }
 
-    /** Task 0052: one batched insert for many events (the same statement and values as {@link #append}). */
+    /** Task 0052: one batched insert for many events (the same statement and values as {@link #append}). Task 0133: sealed in order. */
     @Override
     public void appendAll(java.util.List<AuditEvent> events) {
         if (events == null || events.isEmpty()) return;
-        jdbc.batchUpdate(INSERT_AUDIT, events.stream().map(JdbcFoundationRepository::auditParameters)
-                .toArray(MapSqlParameterSource[]::new));
+        sealer.inTransaction(() -> {
+            jdbc.batchUpdate(INSERT_AUDIT, events.stream().map(JdbcFoundationRepository::auditParameters)
+                    .toArray(MapSqlParameterSource[]::new));
+            for (AuditEvent event : events) sealer.written(event.tenantId(), event.auditEventId());
+        });
     }
 
     private static final String INSERT_AUDIT = """
