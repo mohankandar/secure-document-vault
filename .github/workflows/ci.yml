@@ -1,5 +1,6 @@
-# Vero CI (task 0042). Runs on every pull request to main, release/vero-v2 (task 0110) and release/vero-r7, and on
-# every push to main. Task 0129: main is the integration branch; the two release branches are kept as markers.
+# Vero CI (task 0042). Runs on every pull request to staging, main, release/vero-v2 (task 0110) and release/vero-r7,
+# and on every push to staging and main. Task 0135: staging is the integration branch (every task merges there); main
+# takes only staging, after the owner's approval. The two release branches are kept as markers.
 # Task 0103: no run on a push to release/vero-r7 (or release/vero-v2). A merge there brings only what its pull request's run already checked,
 # so a second run after the merge checked the same code again.
 #
@@ -19,9 +20,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [staging, main]
   pull_request:
-    branches: [release/vero-r7, release/vero-v2, main]
+    branches: [staging, release/vero-r7, release/vero-v2, main]
   workflow_dispatch:
 
 permissions:
@@ -331,6 +332,26 @@ jobs:
           if [ -z "$report" ] || grep -q 'tests="0"' "$report" || grep -q 'skipped="[1-9]' "$report"; then
             echo "::error::SenderProfileContractTest did not run"; exit 1
           fi
+
+  main-source:
+    # Task 0135: main takes only staging. A pull request into main from any other branch fails this check, which the
+    # owner makes required on main. Every other run passes it at once. The branch names reach the script as variables,
+    # never as text inside it.
+    name: main-source
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: A pull request into main comes from staging
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$BASE" = "main" ] && [ "$HEAD" != "staging" ]; then
+            echo "::error::main takes only staging (this pull request comes from '$HEAD'). Open it into staging instead."
+            exit 1
+          fi
+          echo "ok: $EVENT into '${BASE:-none}' from '${HEAD:-none}'"
 
   ci-passed:
     name: ci-passed
