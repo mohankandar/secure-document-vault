@@ -31,8 +31,9 @@ const CAPABILITY_WORDS: Record<string, string> = {
 }
 
 type Sentence = (who: string, file: string, d: Record<string, unknown>, e: OpsAuditEvent) => string
-/** Task 0043: why a download failed, by its code (docs/api/error-codes.md). */
-const DOWNLOAD_FAILURE_WORDS: Record<string, string> = {
+/** Task 0043: why a download failed, by its code (docs/api/error-codes.md). Task 0124 (Q-23): AuditSentences.java
+ *  (the CSV export) has the same table; auditWords.test.ts fails when the two differ. */
+export const DOWNLOAD_FAILURE_WORDS: Record<string, string> = {
   'SDV-DOC-007': `${PRODUCT_NAME} couldn’t verify it, so nothing was sent`,
   'SDV-DOC-008': 'it had just been changed',
   'SDV-DOC-009': 'it stopped part-way',

@@ -690,7 +690,11 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 .vw-fold-rail.right { border-right: 0; border-left: 1px solid var(--line); }
 .vw-panel { display: flex; flex-direction: column; width: 360px; flex: none; background: var(--surface); border-left: 1px solid var(--line); min-height: 0; }
 .vw-info-head { display: flex; align-items: flex-end; gap: 4px; padding-right: 8px; border-bottom: 1px solid var(--line); }
-.vw-info-head .v-tabs { flex: 1; min-width: 0; margin-top: 0; padding: 0 12px; height: 48px; align-items: flex-end; overflow-x: auto; border-bottom: 0; }
+/* Task 0124: the details tabs sit closer (no gap, 6 px sides) so four fit; when they still don't (1180 px with a
+   steward's Requests), the row scrolls sideways and fades out at its right end, and its end padding lets the last
+   tab scroll clear of the fade, so no tab looks cut off. */
+.vw-info-head .v-tabs { flex: 1; min-width: 0; margin-top: 0; gap: 0; padding: 0 24px 0 4px; height: 48px; align-items: flex-end; overflow-x: auto; border-bottom: 0; mask-image: linear-gradient(to right, var(--ink) calc(100% - 24px), transparent); } /* a mask uses only the alpha: any opaque token */
+.vw-info-head .v-tab { padding: 0 6px; }
 .vw-info-head .vw-fold { margin-bottom: 6px; }
 .vw-panel .v-tab { height: 47px; font-weight: 400; }
 .vw-panel .v-tab[aria-selected='true'] { font-weight: 600; }
@@ -748,7 +752,8 @@ html.r7-html, html.r7-html body { margin: 0; background: var(--bg); color: var(-
 @media (min-width: 640px) { .vw-label { display: inline; } .vw-hide-sm { display: inline-flex !important; } }
 @media (min-width: 1024px) {
   .vw-canvas { padding: 24px 24px 104px; }
-  .vw-bar { gap: 14px; padding: 0 16px; }
+  /* Task 0124: the header keeps a 24 px gutter on the right ("Let IT look" touched the edge at 1180). */
+  .vw-bar { gap: 14px; padding: 0 24px 0 16px; }
 }
 @media (max-width: 899px) {
   /* iPad and phones: 44 px targets in the bars. */
