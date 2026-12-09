@@ -195,7 +195,7 @@ public class NotificationsController {
         List<NotificationSettingsService.Destination> webhooks = channels.destinations().stream()
                 .filter(d -> !"EMAIL".equals(d.channel()))
                 // The Business Admin picks channels by name; the secrets' paths and the health details are IT's.
-                .map(d -> new NotificationSettingsService.Destination(d.id(), d.channel(), null, d.state(), null, null, null)).toList();
+                .map(d -> new NotificationSettingsService.Destination(d.id(), d.channel(), null, d.state(), null, null)).toList();
         EntityTimeZone zone = zones.zone(s.person().tenantId()).orElse(null);
         return new BusinessView(service.events(s.tenant(), s.entity()), webhooks, channels.connected(),
                 zone == null || zone.own() == null ? null : zone.own().getId(), customerZone(s));

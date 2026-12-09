@@ -26,7 +26,7 @@ Shared screen parts: `frontend/sdv-ui/src/r7/NotificationParts.tsx`, `frontend/s
 
 | What it does (plain words) | Where | Endpoint | Tables | Audit event |
 |---|---|---|---|---|
-| Show the channels (mail, Teams, Slack from the install config, by secret path), their health, the app address and whether they are connected | `NotificationsController.it` › `NotificationSettingsService.channels`; `NotificationsIt.tsx` (`itNotifications`) | `GET /api/v1/admin/notifications/it` | platform-core `notif_` settings tables | none |
+| Show the channels (mail, Teams, Slack from the install config, by secret path), their health, the app address and whether they are connected. Task 0126: a destination's last failure is its code only (the module's `reason` sentence stays on the server); the screen says why in its words, by code and channel (`notificationWords.ts` `DESTINATION_FAILURE_WORDS`, `destinationFailureWords`) | `NotificationsController.it` › `NotificationSettingsService.channels`; `NotificationsIt.tsx` (`itNotifications`) | `GET /api/v1/admin/notifications/it` | platform-core `notif_` settings tables | none |
 | Connect the channels under the install's app address (`sdv.public-url`); no address is read from the request | `NotificationsController.connect` › `NotificationSettingsService.connect`; `NotificationsIt.tsx` (`connectChannels`) | `PUT /api/v1/admin/notifications/it` | platform-core settings | `NOTIFICATION_CHANNELS_CONNECTED` |
 | At start, move a customer connected under another address to the install's address | `VeroNotificationsConfiguration.veroAlignAppAddress` › `NotificationSettingsService.align` | none | platform-core settings | none (WARN log) |
 | List and change technical events (on, how often, e-mail, channels) | `NotificationsController.technical` › `NotificationSettingsService.events`, `change`; `NotificationsIt.tsx`, `NotificationParts.tsx` (`EventsTable`) | `GET /api/v1/admin/notifications/it/events`, `PUT /api/v1/admin/notifications/it/events/{eventId}` | platform-core settings | `NOTIFICATION_SETTING_CHANGED` (level `CUSTOMER`) |
@@ -71,6 +71,7 @@ Shared screen parts: `frontend/sdv-ui/src/r7/NotificationParts.tsx`, `frontend/s
 
 | Rule | Enforced in |
 |---|---|
+| Task 0126: a destination carries the failure's code, never the module's sentence; every `FailureCode` has words on the screen, naming no value but `{channel}` | `NotificationSettingsService.Destination`; `notificationWords.ts`; `CodedWordsTest` (backend, `web/operations`) |
 | IT endpoints need role `IT_ADMIN`, business endpoints role `BUSINESS_ADMIN` (by role name, not a capability): else 403 `SDV-NTF-001` | `NotificationsController.scope` |
 | Notifications switched off, or the entity not set up in identity: 409 `SDV-NTF-007`; the screens show "switched off" | `NotificationsController.service`, `scope`; `ApprovalLinkController.look`; `NotificationParts.tsx` (`isSwitchedOff`) |
 | List role: entity lists take `BUSINESS_USER`, `DOCUMENT_STEWARD`, `RESTRICTED_STEWARD`, `BUSINESS_ADMIN`; the customer list only `IT_ADMIN`; else 400 `SDV-NTF-002` (database: `ck_notification_recipients_scope`) | `RecipientListService.role`; changeset `049-notifications.sql` |
@@ -113,7 +114,7 @@ Shared screen parts: `frontend/sdv-ui/src/r7/NotificationParts.tsx`, `frontend/s
 
 ## Tests
 
-- Backend: `RecipientListServiceTest`, `RoleHolderServiceTest`, `ListRecipientsTest`, `RoleHolderFilterTest`, `RoleHoldersPostgresTest`, `NotificationSettingsTest`, `NotificationContentTest`, `MailSinkTest`, `PublicUrlTest`, `VaultSecretsTest` (also covers `VeroSecretsCheck`), `SignedInApproverTest`, `ApprovalLinkControllerTest`, `ApprovalLinksTest` (also `LinkAudit`), `StewardNoticeServiceTest`; helper `NotificationKit`.
+- Backend: `RecipientListServiceTest`, `RoleHolderServiceTest`, `ListRecipientsTest`, `RoleHolderFilterTest`, `RoleHoldersPostgresTest`, `NotificationSettingsTest`, `NotificationContentTest`, `MailSinkTest`, `PublicUrlTest`, `VaultSecretsTest` (also covers `VeroSecretsCheck`), `SignedInApproverTest`, `ApprovalLinkControllerTest`, `ApprovalLinksTest` (also `LinkAudit`), `StewardNoticeServiceTest`; `CodedWordsTest` (task 0126: destination failure words for every code); helper `NotificationKit`.
 - Frontend: `frontend/sdv-ui/src/r7/notificationWords.test.ts`; `forYouOwn.test.tsx` (task 0118: a Business user's notices, mark as read per person).
 - `TechnicalWatchTest` (task 0108): the work gate and the first window. No test found for `NotificationsController` or `VeroEvent`/`VeroNotice` on their own (covered only through `NotificationContentTest`).
 

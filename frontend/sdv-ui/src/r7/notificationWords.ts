@@ -4,7 +4,7 @@ import { PRODUCT_NAME } from './brand'
 
 export type NotificationChannel = 'EMAIL' | 'TEAMS' | 'SLACK'
 export type Frequency = 'IMMEDIATELY' | 'EVERY_HOUR' | 'EVERY_4_HOURS' | 'ONCE_A_DAY'
-export type Destination = { id: string; channel: NotificationChannel; secretPath: string | null; state: string; code: string | null; reason: string | null; lastAttempt: string | null }
+export type Destination = { id: string; channel: NotificationChannel; secretPath: string | null; state: string; code: string | null; lastAttempt: string | null }
 export type Channels = { appAddress: string | null; connected: boolean; mailConfigured: boolean; mailAuth: 'PASSWORD' | 'OAUTH2_MICROSOFT' | null; mailSecretPath: string | null; destinations: Destination[] }
 export type EventRow = { id: string; name: string; critical: boolean; continuous: boolean; enabled: boolean; frequency: Frequency; dailyAt: string | null; email: boolean; channels: string[]; withIdentifier: boolean }
 export type EventChange = { enabled?: boolean; frequency?: Frequency; dailyAt?: string | null; email?: boolean; channels?: string[] }
@@ -24,6 +24,60 @@ export const allowedFrequencies = (critical: boolean): Frequency[] => (critical 
 
 const CHANNEL_NAME: Record<string, string> = { EMAIL: 'E-mail', TEAMS: 'Teams', SLACK: 'Slack' }
 export const channelWords = (channel: string) => CHANNEL_NAME[channel] ?? channel
+
+// Task 0126: why a destination's last delivery failed, picked here by the failure code (the server sends only the code
+// and the destination's channel, never the module's sentence). One code a line: a backend test (CodedWordsTest)
+// fails when a delivery failure code has no words here, or when the words name another value than {channel}.
+export const DESTINATION_FAILURE_WORDS: Record<string, string> = {
+  MAIL_SERVER_UNREACHABLE: `The mail server could not be reached.`,
+  MAIL_TIMEOUT: `The mail server did not answer in time.`,
+  MAIL_TLS_FAILED: `The secure connection (TLS) to the mail server failed.`,
+  MAIL_LOGIN_REFUSED: `The mail server refused the login.`,
+  MAIL_RECIPIENT_REFUSED: `The mail server refused a recipient address.`,
+  MAIL_TEMPORARILY_REFUSED: `The mail server refused the message for now.`,
+  MAIL_MESSAGE_REJECTED: `The mail server rejected the message.`,
+  MAIL_OAUTH_TOKEN_UNREACHABLE: `Microsoft sign-in (the token endpoint) could not be reached or had a temporary fault.`,
+  MAIL_OAUTH_CREDENTIAL_REFUSED: `Microsoft refused the app credential (a wrong or expired client secret or certificate).`,
+  MAIL_OAUTH_APP_UNKNOWN: `Microsoft doesn’t know the directory (tenant) ID or the application (client) ID.`,
+  MAIL_OAUTH_CREDENTIAL_INVALID: `The app credential in the secret store is not a usable certificate with its private key.`,
+  MAIL_OAUTH_TOKEN_REFUSED: `Microsoft refused to issue a token for sending mail.`,
+  MAIL_OAUTH_UNEXPECTED_REPLY: `Microsoft sign-in replied in an unexpected way.`,
+  MAIL_OUTBOUND_REFUSED: `The outbound settings refused the call to Microsoft sign-in (address blocked, proxy sign-in refused or TLS failed).`,
+  MAIL_OAUTH_SEND_AS_NOT_ALLOWED: `The app may not send as the sender mailbox (the Exchange permission is missing).`,
+  MAIL_SMTP_AUTH_DISABLED: `SMTP AUTH is switched off for the sender mailbox.`,
+  WEBHOOK_ADDRESS_INVALID: `The {channel} webhook address is no longer valid.`,
+  WEBHOOK_REJECTED: `{channel} refused the webhook request (not authorised).`,
+  WEBHOOK_PAYLOAD_REJECTED: `{channel} rejected the message format.`,
+  WEBHOOK_RATE_LIMITED: `{channel} asked to slow down (rate limit).`,
+  WEBHOOK_TIMEOUT: `{channel} did not answer in time.`,
+  WEBHOOK_UNREACHABLE: `{channel} could not be reached.`,
+  WEBHOOK_SERVER_ERROR: `{channel} had a temporary fault.`,
+  WEBHOOK_UNEXPECTED_REPLY: `{channel} replied in an unexpected way.`,
+  WEBHOOK_CONNECTOR_RETIRED: `The address is a retired Office 365 connector; use a Teams Workflows webhook.`,
+  WEBHOOK_ADDRESS_NOT_SECURE: `The {channel} webhook address must use https.`,
+  WEBHOOK_OUTBOUND_REFUSED: `The outbound settings refused the call to {channel} (address blocked, proxy sign-in refused or TLS failed).`,
+  DESTINATION_NOT_CONFIGURED: `No {channel} server or webhook is set up for the destination.`,
+  SECRET_NOT_FOUND: `The {channel} secret is not in the secret store.`,
+  SECRET_UNAVAILABLE: `The secret store could not be reached.`,
+  DESTINATION_NOT_CONNECTED: `The destination is no longer connected for this entity.`,
+  CHANNEL_NOT_AVAILABLE: `No sender is installed for {channel}.`,
+  NO_RECIPIENTS: `No one holds the recipient roles.`,
+  RECIPIENTS_UNAVAILABLE: `The holders of the recipient roles could not be looked up.`,
+  SENDER_FAILED: `The {channel} sender stopped with an unexpected fault.`,
+  ACTION_REQUEST_CLOSED: `The request was decided or expired before the message went out.`,
+  ACTION_LINKS_NOT_AVAILABLE: `No maker of approval links is installed.`,
+  ACTION_KEY_NOT_FOUND: `The approval link key is not in the secret store.`,
+  ACTION_KEY_INVALID: `The approval link key in the secret store is too short (at least 32 characters).`,
+}
+
+/** Why the destination's last delivery failed, in words; null when nothing failed. */
+export function destinationFailureWords(code: string | null | undefined, channel: string): string | null {
+  if (!code) return null
+  const words = DESTINATION_FAILURE_WORDS[code]
+  if (!words) return `${PRODUCT_NAME} has no words for this code yet.`
+  // "E-mail" leads a sentence; inside one it is "e-mail".
+  return words.replace(/\{channel\}/g, (_: string, at: number) => (at === 0 ? channelWords(channel) : channelWords(channel).replace(/^E-mail$/, 'e-mail')))
+}
 /** The Teams and Slack destinations an event can go to. */
 export const chatDestinations = (list: Destination[]) => list.filter((d) => d.channel === 'TEAMS' || d.channel === 'SLACK')
 export const mailAuthWords = (auth: Channels['mailAuth']) => (auth === 'PASSWORD' ? 'User name and password' : auth === 'OAUTH2_MICROSOFT' ? 'Microsoft 365' : '—')

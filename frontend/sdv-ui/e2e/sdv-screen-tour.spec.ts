@@ -688,6 +688,9 @@ async function checksChecks(page: Page, headers: Record<string, string>) {
   const business = { ...headers, 'X-SDV-Subject': 'local-business-user', 'X-SDV-Roles': 'BUSINESS_USER' }
   expect((await page.request.get('/api/v1/operations/checks', { headers: business })).status()).toBe(403)
   expect((await page.request.get('/api/v1/operations/diagnostic-bundle', { headers: business })).status()).toBe(403)
+  // Task 0126: a code and its values, never the server's sentence; the screen picks the words.
+  const answer = await (await page.request.get('/api/v1/operations/checks', { headers: IT_HEADERS })).json() as { checks: Record<string, unknown>[] }
+  for (const c of answer.checks) expect(Object.keys(c).sort()).toEqual(['checkedAt', 'code', 'group', 'name', 'state', 'values'])
   const api = process.env.SDV_API_TARGET ?? 'http://127.0.0.1:8280'
   // Task 0119: the actuator's check list is IT's only since task 0110b (application.yml, roles: IT_ADMIN); Platform
   // operations sees the checks through /api/v1/operations inside a session.

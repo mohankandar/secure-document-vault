@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
+import { DESTINATION_FAILURE_WORDS, destinationFailureWords,
   allowedFrequencies, byRole, changeOf, channelWords, chatDestinations, draftProblem, entityZoneWords, frequencyWords, hasChange, roleListWords, stateTone,
   appAddressNote, confirmedWords, validDailyAt, validEmail, validZone, zoneSourceWords, type Destination, type EventRow, type Recipient,
 } from './notificationWords'
 
 const row: EventRow = { id: 'APPROVAL_WAITING', name: 'A request is waiting', critical: false, continuous: false, enabled: true, frequency: 'EVERY_HOUR', dailyAt: null, email: true, channels: [], withIdentifier: false }
-const dest = (id: string, channel: Destination['channel']): Destination => ({ id, channel, secretPath: 'notify/' + id, state: 'Working', code: null, reason: null, lastAttempt: null })
+const dest = (id: string, channel: Destination['channel']): Destination => ({ id, channel, secretPath: 'notify/' + id, state: 'Working', code: null, lastAttempt: null })
 const person = (recipientId: string, role: string): Recipient => ({ recipientId, role, userId: 'u-' + recipientId, email: recipientId + '@example.com', addedBy: 'admin', addedAt: '2026-11-01T10:00:00Z' })
 
 describe('how often, in words (task 0081)', () => {
@@ -100,5 +100,17 @@ describe('who gets e-mail', () => {
     expect(validEmail('kim@example.com')).toBe(true)
     expect(validEmail('kim@example')).toBe(false)
     expect(validEmail('kim example.com')).toBe(false)
+  })
+  // Task 0126: a destination's failure in words, by code and channel; the server sends no sentence.
+  it('says why a delivery failed from its code and the channel', () => {
+    expect(destinationFailureWords(null, 'TEAMS')).toBeNull()
+    expect(destinationFailureWords('WEBHOOK_TIMEOUT', 'TEAMS')).toBe('Teams did not answer in time.')
+    expect(destinationFailureWords('WEBHOOK_ADDRESS_INVALID', 'SLACK')).toBe('The Slack webhook address is no longer valid.')
+    expect(destinationFailureWords('SECRET_NOT_FOUND', 'EMAIL')).toBe('The e-mail secret is not in the secret store.')
+    expect(destinationFailureWords('MAIL_TIMEOUT', 'EMAIL')).toBe('The mail server did not answer in time.')
+    expect(destinationFailureWords('SOMETHING_NEW', 'TEAMS')).toBe('Vero has no words for this code yet.')
+  })
+  it('has no {placeholder} left but the channel', () => {
+    for (const [code, words] of Object.entries(DESTINATION_FAILURE_WORDS)) expect(words.replace(/\{channel\}/g, ''), code).not.toMatch(/\{/)
   })
 })

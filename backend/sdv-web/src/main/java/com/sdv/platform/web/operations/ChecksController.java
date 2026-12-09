@@ -23,6 +23,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -48,8 +49,11 @@ public class ChecksController {
         this.audit = audit;
     }
 
-    /** cause and fix: plain words for IT; null while the check is working. */
-    public record Check(String name, String group, String state, String code, String cause, String fix, Instant checkedAt) { }
+    /**
+     * Task 0126: a code and its values, never a sentence; the screen picks the words for the code (checkWords.ts).
+     * values: null while the check is working; empty when the check's sentence didn't follow its code's template.
+     */
+    public record Check(String name, String group, String state, String code, Map<String, String> values, Instant checkedAt) { }
 
     public record Checks(List<Check> checks) { }
 
@@ -58,7 +62,8 @@ public class ChecksController {
         requireTechnicalView();
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(new Checks(status.results().stream().map(r -> {
             boolean working = r.state() == CheckState.WORKING;
-            return new Check(r.name(), r.group(), r.state().name(), r.code().code(), working ? null : r.cause(), working ? null : r.fix(), r.checkedAt());
+            return new Check(r.name(), r.group(), r.state().name(), r.code().code(),
+                    working ? null : SentenceValues.of(r.code().cause(), r.cause(), r.code().fix(), r.fix()), r.checkedAt());
         }).toList()));
     }
 

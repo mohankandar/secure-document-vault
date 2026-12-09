@@ -465,7 +465,7 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
 
 ### Notifications (IT) (`NotificationsIt.tsx`)
 
-- **Shows:** Channels (mail, Teams and Slack from the install configuration; where each secret is kept, never a secret), "Nothing is sent yet" while the channels aren't connected, the app address and Connect, the destinations table (rows below 900 px), Customer time zone, Technical notifications, IT Admins who get e-mail.
+- **Shows:** Channels (mail, Teams and Slack from the install configuration; where each secret is kept, never a secret), "Nothing is sent yet" while the channels aren't connected, the app address and Connect, the destinations table (rows below 900 px; task 0126: a failed delivery reads in this screen's words for its code and channel, `destinationFailureWords`, with the code), Customer time zone, Technical notifications, IT Admins who get e-mail.
 - **Loading:** `SkeletonRows`.
 - **Calls:**
   - `GET /api/v1/admin/notifications/it`
@@ -552,7 +552,7 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
 ### Checks (`Checks.tsx`, `checkWords.ts`)
 
 - **Who:** Platform operations (tab Checks) and IT (IT › Status).
-- **Shows:** check, state, why, what to do and code (the server's cause and fix sentences of each check); Check again; Download diagnostic bundle with its note.
+- **Shows:** check, state, why, what to do and code; Check again; Download diagnostic bundle with its note. Task 0126: why and what to do are this screen's words for the check's code (`CHECK_WORDS`, `checkSentences`), filled with the server's values; a value not given reads "(not known)"; a code without words says so.
 - **Calls:**
   - `GET /api/v1/operations/checks` (Check again reads it again)
   - Download diagnostic bundle: `GET /api/v1/operations/diagnostic-bundle` (audited)
@@ -708,7 +708,6 @@ File paths are relative to `frontend/sdv-ui/src/`.
 | `r7/Sensitivity.tsx:239` | doc-code gap | The request text says "within 24 hours" as a fixed value. |
 | `r7/EntityChoice.tsx:72` | unused | Tells a Business Admin they can activate further entities, but no screen calls `POST /api/v1/admin/entities/{slotId}/activate`. |
 | `r7/Notices.tsx:143` | doc-code gap | The `IntakeNotices` pop-up shows the server's notice `message` text (For you's Updates uses its own words, `sentAgainLine`). |
-| `r7/NotificationsIt.tsx:78` | doc-code gap | Shows the server's `reason` text next to the code. |
 | `r7/topbar/TopBar.tsx:21` | unused | The `extra` prop is never passed by `Shell`. |
 | `r7/topbar/AccountMenu.tsx:18` | unused | `AccountPerson.entity` is never set. |
 | `r7/liveApi.ts:254` | unused | `recordLevelHistory` has no caller. |
