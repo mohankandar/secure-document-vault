@@ -9,8 +9,8 @@ the release notes).
 | # | Item | Status | Evidence |
 |---|---|---|---|
 | 1 | First independent security review (0061): 0 Critical, 0 High, 10 Medium, 17 Low, 8 Info | Done | PR #38; findings and fixes: `docs/work/security-findings.md` |
-| 1a | Its fixes | Done, except VSEC-14 | PRs #34, #36, #37, #39, #43, #44, #59, #61 (`docs/work/security-findings.md`); VSEC-10 and VSEC-27 closed in `docs/work/security-findings-2.md` |
-| 1b | VSEC-14: the sealed report and the audit trail have no signature and no chain | Open (owner decides: fix before release, or accept with the stated mitigation) | `docs/work/security-findings.md`; release notes, "Known limits" |
+| 1a | Its fixes | Done | PRs #34, #36, #37, #39, #43, #44, #59, #61 (`docs/work/security-findings.md`); VSEC-10 and VSEC-27 closed in `docs/work/security-findings-2.md` |
+| 1b | VSEC-14: the sealed report and the audit trail have no signature and no chain | Done: fixed in task 0133 (sealed chain, anchor folder, check), PRs #125, #126 | `docs/work/security-findings.md`; `docs/architecture/AUDIT-INTEGRITY.md`; release notes, "Known limits" |
 | 1c | VSEC-4 (separate render process), VSEC-20 (malware-scan hook); VSEC-30, 31, 34 (information only) | Accepted for 1.0.0 | `docs/work/security-findings.md` |
 | 2 | Second independent security review (0096): 0 Critical, 0 High, 2 Medium, 5 Low, 3 Info | Done | PR #75, `docs/work/0096-report.md`, `docs/work/security-findings-2.md` |
 | 2a | Its fixes | Done (VSEC-210 by design) | PRs #76 (0100), #77 (0101), #78 and #79 (0102) |
