@@ -195,3 +195,11 @@ describe('the filter count comes first', () => {
     expect(renderToStaticMarkup(<FilterCount notYet={null} counting={false} countProblem={null} count={{ count: 0 }} all={false} onAll={noop} />)).toContain('No document matches this filter')
   })
 })
+
+describe('task 0131 (#8): the incident panel keeps the server\'s order', () => {
+  it('does not re-sort a page by received date', () => {
+    const html = body(incident({ documents: [doc('300000000201', { receivedAt: '2026-12-05T10:00:00Z' }), doc('300000000202', { receivedAt: '2026-11-01T10:00:00Z' })] }))
+    expect(html.indexOf('300000000201')).toBeLessThan(html.indexOf('300000000202'))
+  })
+})
+

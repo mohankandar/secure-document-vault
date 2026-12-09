@@ -307,8 +307,12 @@ class InMemoryQuarantineRepository implements QuarantineRepository {
     private static final Comparator<DocumentFacts> RECEIVED = Comparator.comparing(DocumentFacts::receivedAt)
             .thenComparing(DocumentFacts::documentId);
 
+    /** Task 0131 (#6): when set, the next preparation batch fails with it (once). */
+    RuntimeException failNextPrepare;
+
     @Override public Batch prepareBatch(Preparation p, int size, String by, String byName, Instant at,
                                         java.util.function.Function<List<DocumentFacts>, Map<UUID, SensitivityLevel>> levels) {
+        if (failNextPrepare != null) { RuntimeException ex = failNextPrepare; failNextPrepare = null; throw ex; }
         DocumentFacts cursor = p.cursorDocumentId() == null ? null
                 : new DocumentFacts(p.cursorDocumentId(), null, null, null, null, p.cursorReceivedAt(), null, null, null);
         List<Doc> scanned = documents.values().stream()

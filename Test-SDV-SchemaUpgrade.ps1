@@ -83,7 +83,7 @@ param(
     [string]$Jar,
     # The first changeset the upgrade applies; the scratch database is built up to the one before it.
     # Task 0078: earlier ones are no longer offered: 048 replaces the record key and drops the field tables they check.
-    [ValidateSet('048', '049', '050', '051', '052', '053', '054', '055', '056', '057', '058')]
+    [ValidateSet('048', '049', '050', '051', '052', '053', '054', '055', '056', '057', '058', '059')]
     [string]$From = '052',
     # Task 0052: documents in QuarantineScalePostgresTest's one incident (250,000 as in CI; 1,000,000 for the local run).
     [ValidateRange(1000, 5000000)]
@@ -115,7 +115,7 @@ $db = 'sdv_schema_test'
 $owner = 'sdv_schema_owner'
 $hostUrl = 'jdbc:postgresql://localhost:5433/' + $db
 # In order. The upgrade applies every changeset from -From on.
-$checked = @('022-retention-policy-creator-name', '023-document-sensitivity-level', '024-record-sensitivity-levels', '025-role-separation', '026-legal-holds', '027-access-requests', '028-sensitivity-level-changes', '029-document-duplicate-receipts', '030-tenant-time-zone', '031-intake-report-indexes', '032-steward-notices', '033-unidentified-intake-attempts', '034-unidentified-intake-attempt-counts', '035-drop-old-identity', '036-quarantine', '037-sealed-audit', '038-quarantine-filter-blocking', '039-quarantine-scale', '040-report-storage', '041-report-activity', '042-restrictions-indexes', '043-held-redaction', '044-hold-release', '045-usage-export-anchor', '046-usage-named-seats', '047-document-object-version', '048-records', '049-notifications', '050-approval-links', '051-role-holders', '052-first-start-attempts', '053-redaction-history', '054-usage-active-seats', '055-it-look-support-sessions', '056-decline-reasons', '057-support-session-end-by-support', '058-request-read-state')
+$checked = @('022-retention-policy-creator-name', '023-document-sensitivity-level', '024-record-sensitivity-levels', '025-role-separation', '026-legal-holds', '027-access-requests', '028-sensitivity-level-changes', '029-document-duplicate-receipts', '030-tenant-time-zone', '031-intake-report-indexes', '032-steward-notices', '033-unidentified-intake-attempts', '034-unidentified-intake-attempt-counts', '035-drop-old-identity', '036-quarantine', '037-sealed-audit', '038-quarantine-filter-blocking', '039-quarantine-scale', '040-report-storage', '041-report-activity', '042-restrictions-indexes', '043-held-redaction', '044-hold-release', '045-usage-export-anchor', '046-usage-named-seats', '047-document-object-version', '048-records', '049-notifications', '050-approval-links', '051-role-holders', '052-first-start-attempts', '053-redaction-history', '054-usage-active-seats', '055-it-look-support-sessions', '056-decline-reasons', '057-support-session-end-by-support', '058-request-read-state', '059-quarantine-release-request-key')
 $start = [array]::IndexOf(($checked | ForEach-Object { $_.Substring(0, 3) }), $From)
 $newChangesets = @($checked[$start..($checked.Count - 1)])
 $newChangeset = $newChangesets[0]
@@ -209,6 +209,8 @@ $has056 = $newChangesets -contains '056-decline-reasons'
 $has057 = $newChangesets -contains '057-support-session-end-by-support'
 # Task 0125 (backlog 7): 058 adds access_request_reads and access_request_notice_marks (a requester's read state on the server).
 $has058 = $newChangesets -contains '058-request-read-state'
+# Task 0131 (#62): 059 adds the release-request key on quarantined_documents (no row changes).
+$has059 = $newChangesets -contains '059-quarantine-release-request-key'
 $hasRecordsSql = "select count(*) from information_schema.tables where table_name='records';"
 $oldFieldTablesSql = "select count(*) from information_schema.tables where table_name in ('metadata_field_definitions', 'business_metadata_values', 'metadata_field_display_order', 'record_title_fields');"
 $submissionsOldColumnsSql = "select count(*) || ':' || md5(string_agg((to_jsonb(x) - 'record_id')::text, '|' order by x.submission_id)) from submissions x;"
@@ -608,6 +610,7 @@ insert into unidentified_intake_attempts(attempt_id, tenant_id, occurred_at, cal
     if ($has055) { Assert-That ($upgradeText.Contains('create table it_look_grants') -and $upgradeText.Contains('create table support_sessions')) 'the reviewable SQL lacks 055' }
     if ($has056) { Assert-That ($upgradeText.Contains('alter table access_requests add column decline_reason') -and $upgradeText.Contains('alter table quarantine_release_requests add column decline_reason')) 'the reviewable SQL lacks 056' }
     if ($has057) { Assert-That ($upgradeText.Contains('drop constraint support_sessions_end_reason_check') -and $upgradeText.Contains('add constraint ck_support_session_end_reason')) 'the reviewable SQL lacks 057' }
+    if ($has059) { Assert-That ($upgradeText.Contains('add constraint fk_quarantined_documents_release_request')) 'the reviewable SQL lacks 059' }
     if ($has058) { Assert-That ($upgradeText.Contains('create table access_request_reads') -and $upgradeText.Contains('create table access_request_notice_marks')) 'the reviewable SQL lacks 058' }
     if ($has053) { Assert-That ($upgradeText.Contains('create table document_redaction_history') -and $upgradeText.Contains('add column retention_previous_status')) 'the reviewable SQL lacks 053' }
     if ($has049) { Assert-That ($upgradeText.Contains('create table notification_recipients') -and $upgradeText.Contains('drop column time_zone') -and $upgradeText.Contains('notif_schema_version')) 'the reviewable SQL lacks 049 or the notifications run' }
@@ -1086,6 +1089,11 @@ rollback;
         Assert-That ((Get-Value "select count(*) from pg_constraint where conname in ('ck_access_request_reads_state', 'ck_access_request_reads_subject', 'ck_access_request_notice_marks_subject');") -eq '3') 'the read-state checks should be there'
         Assert-That ((Get-Value "select count(*) from information_schema.columns where table_name in ('access_request_reads', 'access_request_notice_marks') and data_type in ('text', 'character varying') and column_name not in ('subject', 'read_state');") -eq '0') 'IDs, state codes and times only, never text'
         Write-Step '4zj. After 058: read state on the server' $w.Elapsed.TotalSeconds 'two tables and their checks there, empty (rows: RequestReadStatePostgresTest)'
+        $w = [System.Diagnostics.Stopwatch]::StartNew()
+    }
+    if ($has059) {
+        Assert-That ((Get-Value "select count(*) from pg_constraint where conname = 'fk_quarantined_documents_release_request' and contype = 'f';") -eq '1') 'the release-request key on quarantined_documents should be there (task 0131)'
+        Write-Step '4zk. After 059: quarantined documents name a real release request' $w.Elapsed.TotalSeconds 'the key is there; no row changed (rows: QuarantinePostgresTest)'
         $w = [System.Diagnostics.Stopwatch]::StartNew()
     }
     if ($has053) {
