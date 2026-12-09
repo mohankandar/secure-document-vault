@@ -42,7 +42,7 @@ health and system info (see the operations map).
 | Trust only the licence keys of the chosen build (`release` default, `development` for local) | `backend/licence-build/<build>/META-INF/platform/licence-keys.json` and `licence-build.properties`, copied into `sdv-setup` and `sdv-web` by `backend/pom.xml` property `licence.build` | none | none | none |
 | Demo step: activate the demo entity slots of a development licence and create their entity rows (development build only) | `WEB/install/DemoStep.main`, `apply` (platform-core `SlotActivation`; `JdbcFoundationRepository.createEntity`) | none | `tenants`, `retention_policy_versions`, platform-core licensing tables, `audit_events` | `ENTITY_ACTIVATED` (actor `vero-demo-step`, type `SYSTEM`) |
 | Build the customer package (folder and zip, `VERSION.txt`, `SHA256SUMS.txt`), refusing a development build, test sign-in, demo seed, key, token, licence, login file or computer name | `New-SDV-Package.ps1` | none | none | none |
-| Owner licence steps | `New-SDV-Licence.ps1`, `New-SDV-ReleaseLicenceKey.ps1` (both use `tools/licence/`) | none | none | none |
+| Owner licence steps (Windows PowerShell 5.1; PowerShell 7.4 on macOS and Linux, task 0134) | `New-SDV-Licence.ps1`, `New-SDV-ReleaseLicenceKey.ps1` (both use `tools/licence/LicenceScripts.ps1` and `VeroLicenceTool.java`); checked by `Test-SDV-ReleaseLicenceKey.ps1`, also in CI on Linux | none | none | none |
 | Set up the key service for Vero | `Setup-SDV-VaultTransit.ps1` | none | none | none |
 | Backup, restore and recovery manifest | `docs/operations/SDV_BACKUP_RESTORE_HA_RUNBOOK.md`; `tools/recovery/Export-SdvRecoveryManifest.ps1`, `Test-SdvRecoveryManifest.ps1` | none | whole database, storage folders, erase log | none |
 
@@ -77,6 +77,7 @@ health and system info (see the operations map).
 | A release build trusts only the release licence keys; the demo licence works only in a development build | `backend/pom.xml` `licence.build`; `backend/licence-build/`; `ReleaseLicenceKeyTest` |
 | The setup wrapper never reads or prints the database settings (`PLATFORM_SETUP_DB_URL`, `PLATFORM_SETUP_DB_USER`, `PLATFORM_SETUP_DB_PASSWORD`) | `setup.ps1` |
 | The package must hold no development build, test sign-in, demo seed, key, token, licence, login file or computer name | `New-SDV-Package.ps1` |
+| The release key folder: a full path, no link, outside every repository, network drive and cloud-copied folder (Windows: OneDrive; macOS: iCloud Drive, Desktop, Documents, `~/Library/CloudStorage`, Dropbox, OneDrive); on macOS and Linux also yours alone (mode 700), and the private key file is made with mode 600 before the key is written | `tools/licence/LicenceScripts.ps1` (`Assert-SafeFolder`, `New-OwnerOnlyUnixFile`); `Test-SDV-ReleaseLicenceKey.ps1` |
 | On restore, the erase log is restored first | `docs/operations/SDV_BACKUP_RESTORE_HA_RUNBOOK.md` |
 
 ## Settings

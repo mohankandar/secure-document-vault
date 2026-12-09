@@ -135,6 +135,11 @@ jobs:
               echo "::error::$jar trusts a development key"; exit 1
             fi
           done
+      - name: The release licence key scripts, with throwaway keys (task 0134)
+        env:
+          # Read by Maven itself: the check's own mvn call uses the same settings as this job.
+          MAVEN_ARGS: -B -ntp -s ${{ github.workspace }}/.github/maven-settings.xml
+        run: pwsh -NoProfile -File ./Test-SDV-ReleaseLicenceKey.ps1
       - name: Check the PostgreSQL-only tests ran
         working-directory: backend
         run: |

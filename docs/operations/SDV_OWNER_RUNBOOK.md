@@ -6,21 +6,43 @@ For the owner only; never in a customer's package (task 0097 moved these section
 
 For the owner; a customer never sees this. A release build starts only with a licence signed with a key it trusts (tasks 0073
 and 0075). The signing key is made and used by the owner alone, on the owner's computer: **no coding session runs these two
-scripts with a real key, opens its folder or sees the key.** Windows PowerShell 5.1, after Vero was built once on this computer.
+scripts with a real key, opens its folder or sees the key.** On Windows: Windows PowerShell 5.1. On a Mac (task 0134):
+PowerShell 7.4 or later (`pwsh`), Terminal in the repository folder. Either way after Vero was built once on this computer.
+The commands are the same on both; only the folder names differ.
 
-1. Make a folder outside every repository and outside folders that are copied to the cloud (OneDrive), on an encrypted drive
-   (BitLocker): `New-Item -ItemType Directory D:\vero-licence-keys`.
+1. Make a folder outside every repository and outside folders that are copied to the cloud, on an encrypted disk.
+   - **Windows:** on a BitLocker drive, not in OneDrive: `New-Item -ItemType Directory D:\vero-licence-keys`.
+   - **Mac:** an encrypted disk image, used only for this key.
+     1. Disk Utility › File › New Image › Blank Image. Name `VeroKeys`, size 100 MB, format APFS, encryption 256-bit AES
+        (APFS (Encrypted)), image format "read/write disk image". Save it outside iCloud Drive, Desktop and Documents (for
+        example in your home folder). Choose a new password, kept apart from the Mac (not in iCloud Keychain); untick
+        "Remember password".
+     2. The image opens as `/Volumes/VeroKeys`. In Terminal: `mkdir -m 700 /Volumes/VeroKeys/keys`.
+   - The scripts refuse a folder inside a repository, a link, a network drive or a folder copied to the cloud. On a Mac they
+     also refuse iCloud Drive, Desktop, Documents, `~/Library/CloudStorage` (OneDrive, Dropbox, Google Drive), and a folder
+     that isn't yours or that others may read (`chmod 700` fixes that).
 2. Make the key, in the checkout of a new branch from `staging`:
 
    ```powershell
    .\New-SDV-ReleaseLicenceKey.ps1 -KeyFolder D:\vero-licence-keys -KeyId vero-release-2026
    ```
 
-   It writes `vero-release-2026.private-key` (this Windows user only) and `vero-release-2026.public.json` to the folder, and the
-   public key to `backend\licence-build\release`. It never replaces a key and prints nothing secret.
-3. **Offline copy, at once:** copy the private key file to two encrypted USB sticks (BitLocker To Go), kept in two places, with
-   the stick's password kept apart from it. Not by e-mail, not in a chat, a ticket, a cloud folder or a repository. Compare the
-   copy: `Get-FileHash` of both files shows the same value.
+   ```sh
+   pwsh ./New-SDV-ReleaseLicenceKey.ps1 -KeyFolder /Volumes/VeroKeys/keys -KeyId vero-release-2026
+   ```
+
+   It writes `vero-release-2026.private-key` (Windows: this Windows user only; Mac: you alone, mode 600, from the moment the file
+   is made) and `vero-release-2026.public.json` to the folder, and the public key to `backend/licence-build/release`. It never
+   replaces a key and prints nothing secret.
+3. **Offline copy, at once:** copy the private key file to two encrypted USB sticks, kept in two places, with the stick's
+   password kept apart from it. Not by e-mail, not in a chat, a ticket, a cloud folder or a repository.
+   - **Windows:** BitLocker To Go sticks. Compare the copy: `Get-FileHash` of both files shows the same value.
+   - **Mac:** in Disk Utility, erase each stick as APFS (Encrypted) (this deletes what is on it), named `VeroKey1` and
+     `VeroKey2`. Copy: `cp -p /Volumes/VeroKeys/keys/vero-release-2026.private-key /Volumes/VeroKey1/`. Compare:
+     `shasum -a 256 /Volumes/VeroKeys/keys/vero-release-2026.private-key /Volumes/VeroKey1/vero-release-2026.private-key`
+     shows the same value twice. Eject the stick (`diskutil eject /Volumes/VeroKey1`). Do the same for `VeroKey2`.
+   - **Mac:** eject the key's disk image when you are done (`hdiutil detach /Volumes/VeroKeys`); open it again by
+     double-clicking the image file and typing its password.
 4. Commit `backend\licence-build\release` (two files, public only) and have it merged. From the next release build on, licences
    of this key are accepted.
 5. Sign a licence. Copy `dev\licence\licence-input.example.json` to a folder outside the repository and fill it in: customer,
@@ -29,6 +51,12 @@ scripts with a real key, opens its folder or sees the key.** Windows PowerShell 
    ```powershell
    .\New-SDV-Licence.ps1 -KeyFolder D:\vero-licence-keys -KeyId vero-release-2026 -InputFile D:\licences\acme-1.json -OutFile D:\licences\acme-1.licence.json
    ```
+
+   ```sh
+   pwsh ./New-SDV-Licence.ps1 -KeyFolder /Volumes/VeroKeys/keys -KeyId vero-release-2026 -InputFile ~/vero-licences/acme-1.json -OutFile ~/vero-licences/acme-1.licence.json
+   ```
+
+   On a Mac the licence folder (`mkdir ~/vero-licences`) must also be outside iCloud Drive, Desktop and Documents.
 
    `"tenantId": "new"` (version 1) and `"slotId": "new"` make the IDs, which it shows: write them into the input file and keep
    it. A renewal is the same file with the same IDs, the next `version` and new dates. `kind`: `PRODUCTION`, `NON_PRODUCTION`
@@ -45,7 +73,8 @@ scripts with a real key, opens its folder or sees the key.** Windows PowerShell 
 out of the release build while a licence signed with it is in use. **Somebody else may have the key:** make a new one, ship a
 release without the old one, and sign every customer's licence again, as its next version, before they install that release.
 
-`.\Test-SDV-ReleaseLicenceKey.ps1` checks both scripts with throwaway keys in a temporary folder.
+`.\Test-SDV-ReleaseLicenceKey.ps1` (Mac: `pwsh ./Test-SDV-ReleaseLicenceKey.ps1`) checks both scripts with throwaway keys in a
+temporary folder. CI runs it on Linux on every pull request.
 
 
 ## Remote testers
