@@ -24,13 +24,22 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 
 @Configuration
 public class SecurityConfiguration {
+    /**
+     * Task 0131 (#38): {@code sdv.auth.mode} as every reader takes it: trimmed and in lower case; unset is "disabled".
+     * The sign-in filters and the code that acts on the kind of sign-in must agree on it.
+     */
+    public static String authMode(String value) {
+        // A blank value stays blank, so the start still refuses it (SDV-SYS-005).
+        return value == null ? "disabled" : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
     @Bean
     SecurityFilterChain sdvSecurityFilterChain(HttpSecurity http,
                                                ObjectProvider<LocalSignInFilter> localFilterProvider,
                                                ObjectProvider<OidcJwtAuthenticationConverter> oidcJwtConverterProvider,
                                                ObjectProvider<ActiveTenantCache> tenantCheckProvider,
                                                @Value("${sdv.auth.mode:disabled}") String authMode) throws Exception {
-        String mode = authMode == null ? "disabled" : authMode.trim().toLowerCase(java.util.Locale.ROOT);
+        String mode = authMode(authMode);
         // Task 0039: every signed-in request checks that its tenant is active (SDV-AUT-009). A sign-in mode without the
         // check would let a suspended tenant through, so Vero doesn't start without it.
         ActiveTenantCache tenantCheck = tenantCheckProvider.getIfAvailable();

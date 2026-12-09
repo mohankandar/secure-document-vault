@@ -50,7 +50,8 @@ public class LoginConnectionAdminController {
         this.connections = connections;
         this.tester = tester;
         // Only an OIDC sign-in's Authorization header is a token of the login system; the local test sign-in has none.
-        this.tokenSignIn = "enterprise-jwt".equals(authMode);
+        // Task 0131 (#38): the mode read as the sign-in filters read it (a value such as "Enterprise-JWT" is OIDC there too).
+        this.tokenSignIn = "enterprise-jwt".equals(com.sdv.platform.security.config.SecurityConfiguration.authMode(authMode));
     }
 
     public record ConnectionView(UUID connectionId, String providerId, String providerType, String issuerUri,
