@@ -19,7 +19,7 @@ public final class AuditSentences {
     private static final Map<String, String> CAPABILITY_WORDS = Map.ofEntries(
             Map.entry("SEARCH_RECORDS", "search records"),
             Map.entry("VIEW_PDF", "open a document"),
-            Map.entry("DOWNLOAD_PDF", "download a document"),
+            Map.entry("DOWNLOAD_CURRENT_PDF", "download a document"), // task 0131 (#33): the capability's real name
             Map.entry("PRINT_DOCUMENT", "print a document"),
             Map.entry("ADD_DOCUMENT_TAG", "tag a document"),
             Map.entry("ADD_DOCUMENT_COMMENT", "comment on a document"),

@@ -554,6 +554,30 @@ export function registeredNote(reference: string | null, fingerprint: string | n
  * Audit page; Highly Confidential approvals. Counts only: never content, file names, titles, record identifiers or
  * reasons. The CSV carries a reference and its SHA-256 fingerprint, and the export is in the audit.
  */
+/**
+ * The Activity report's "Opened, printed and downloaded" table. Task 0131 (#36): events recorded without a level (before
+ * the level was written in the audit) have their own column when there are any, so each row's columns add up to All.
+ */
+export function AccessTable({ report, hint, loading = false }: { report: Pick<ActivityReport, 'access' | 'accessTotals'>; hint: string; loading?: boolean }) {
+  const unknown = report.accessTotals.some((t) => t.levelNotRecorded > 0)
+  const columns = unknown ? 7 : 6
+  return <section className="v-panel flush rpt-card" aria-label="Opened, printed and downloaded" aria-busy={loading}>
+    <div className="rpt-ch">Opened, printed and downloaded <span>{hint}, by role and level</span></div>
+    <table className="rpt-tbl">
+      <thead><tr><th>What</th><th>Role</th><th className="r">Standard</th><th className="r">Confidential</th><th className="r">Highly Confidential</th>{unknown && <th className="r">Level not recorded</th>}<th className="r">All</th></tr></thead>
+      <tbody>
+        {report.accessTotals.every((t) => t.total === 0) && <tr><td colSpan={columns} className="faint">Nothing was opened, printed or downloaded {hint === 'the last 7 days' ? 'in the last 7 days' : 'in this period'}.</td></tr>}
+        {report.accessTotals.filter((t) => t.total > 0).map((t) => <Fragment key={t.kind}>
+          {report.access.filter((r) => r.kind === t.kind).map((r, i) => <tr key={t.kind + r.roles.join(',')}>
+            <td>{i === 0 ? accessWords(t.kind) : ''}</td><td title={r.roles.length ? undefined : `Recorded before ${PRODUCT_NAME} wrote the role in the audit (task 0054)`}>{attemptRoleWords(r.roles)}</td>
+            <td className="r">{n(r.standard)}</td><td className="r">{n(r.confidential)}</td><td className="r">{n(r.highlyConfidential)}</td>{unknown && <td className="r">{n(r.levelNotRecorded)}</td>}<td className="r">{n(r.total)}</td></tr>)}
+          <tr><td></td><td><b>Every role</b></td><td className="r"><b>{n(t.standard)}</b></td><td className="r"><b>{n(t.confidential)}</b></td><td className="r"><b>{n(t.highlyConfidential)}</b></td>{unknown && <td className="r"><b>{n(t.levelNotRecorded)}</b></td>}<td className="r"><b>{n(t.total)}</b></td></tr>
+        </Fragment>)}
+      </tbody>
+    </table>
+  </section>
+}
+
 function ActivityReportView({ tabs }: { tabs: ReactNode }) {
   const [filter, setFilter] = useState<{ from?: string; to?: string }>({})
   const [report, setReport] = useState<ActivityReport | null>(null)
@@ -609,21 +633,7 @@ function ActivityReportView({ tabs }: { tabs: ReactNode }) {
     {loading && !report && !failure && <section className="v-panel flush"><SkeletonRows rows={5} columns={5} label="Loading the Activity report" /></section>}
 
     {report && a && <>
-      <section className="v-panel flush rpt-card" aria-label="Opened, printed and downloaded" aria-busy={loading}>
-        <div className="rpt-ch">Opened, printed and downloaded <span>{hint}, by role and level</span></div>
-        <table className="rpt-tbl">
-          <thead><tr><th>What</th><th>Role</th><th className="r">Standard</th><th className="r">Confidential</th><th className="r">Highly Confidential</th><th className="r">All</th></tr></thead>
-          <tbody>
-            {report.accessTotals.every((t) => t.total === 0) && <tr><td colSpan={6} className="faint">Nothing was opened, printed or downloaded {hint === 'the last 7 days' ? 'in the last 7 days' : 'in this period'}.</td></tr>}
-            {report.accessTotals.filter((t) => t.total > 0).map((t) => <Fragment key={t.kind}>
-              {report.access.filter((r) => r.kind === t.kind).map((r, i) => <tr key={t.kind + r.roles.join(',')}>
-                <td>{i === 0 ? accessWords(t.kind) : ''}</td><td title={r.roles.length ? undefined : `Recorded before ${PRODUCT_NAME} wrote the role in the audit (task 0054)`}>{attemptRoleWords(r.roles)}</td>
-                <td className="r">{n(r.standard)}</td><td className="r">{n(r.confidential)}</td><td className="r">{n(r.highlyConfidential)}</td><td className="r">{n(r.total)}</td></tr>)}
-              <tr><td></td><td><b>Every role</b></td><td className="r"><b>{n(t.standard)}</b></td><td className="r"><b>{n(t.confidential)}</b></td><td className="r"><b>{n(t.highlyConfidential)}</b></td><td className="r"><b>{n(t.total)}</b></td></tr>
-            </Fragment>)}
-          </tbody>
-        </table>
-      </section>
+      <AccessTable report={report} hint={hint} loading={loading} />
       <div className="rpt-grid">
         <section className="v-panel flush rpt-card" aria-label="Opens refused">
           <div className="rpt-ch">Opens refused <span>{hint}, by role</span></div>

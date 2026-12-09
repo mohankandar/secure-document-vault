@@ -62,7 +62,7 @@ class AuditExportTest {
     void theFileHasTheScreensSentencesAndTheExportIsRecordedWithItsFiltersAndRowCount() throws Exception {
         when(query.findRows(eq(TENANT), any(), anyInt())).thenReturn(List.of(
                 row("DOCUMENT_DOWNLOADED", "local-document-steward", "Dana Steward", null, "300000000076", 9, AuditOutcome.SUCCESS),
-                row("AUTHORIZATION_DENIED", "old-subject", null, "{\"capability\":\"DOWNLOAD_PDF\"}", "300000000076", null, AuditOutcome.DENIED)));
+                row("AUTHORIZATION_DENIED", "old-subject", null, "{\"capability\":\"DOWNLOAD_CURRENT_PDF\"}", "300000000076", null, AuditOutcome.DENIED)));
 
         var export = service.export(TENANT, "local-platform-operations-admin", new AuditQueryService.ExportRequest(
                 search(null, " 300000000076 "), List.of("DOCUMENT_DOWNLOADED", "AUTHORIZATION_DENIED"),

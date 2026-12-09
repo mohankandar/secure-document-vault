@@ -55,8 +55,19 @@ public final class SealedAuditCsv {
         if (filters.containsKey("action")) parts.add("Action code: " + filters.get("action"));
         if (filters.containsKey("outcome")) parts.add("Result: " + AuditSentences.resultWords(filters.get("outcome")));
         if (filters.containsKey("recordNumber")) parts.add("Record: " + filters.get("recordNumber"));
-        if (filters.containsKey("sensitivityLevel")) parts.add("Level: " + filters.get("sensitivityLevel"));
+        // Task 0131 (#34): the level in words, as the screen writes the filter and says it matches this stamp.
+        if (filters.containsKey("sensitivityLevel")) parts.add("Level: " + levelName(filters.get("sensitivityLevel")));
         return String.join("; ", parts);
+    }
+
+    /** The screen's words for a level (auditReportWords.ts LEVEL_WORDS); an unknown value as it is. */
+    static String levelName(String level) {
+        return switch (level == null ? "" : level) {
+            case "STANDARD" -> "Standard";
+            case "CONFIDENTIAL" -> "Confidential";
+            case "HIGHLY_CONFIDENTIAL" -> "Highly Confidential";
+            default -> level;
+        };
     }
 
     private static void line(StringBuilder out, String name, String value) {

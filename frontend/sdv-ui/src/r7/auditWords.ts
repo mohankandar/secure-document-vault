@@ -22,7 +22,7 @@ function ruleWords(d: Record<string, unknown>): string {
 }
 /** What a refused permission would have allowed, in words. */
 const CAPABILITY_WORDS: Record<string, string> = {
-  SEARCH_RECORDS: 'search records', VIEW_PDF: 'open a document', DOWNLOAD_PDF: 'download a document', PRINT_DOCUMENT: 'print a document',
+  SEARCH_RECORDS: 'search records', VIEW_PDF: 'open a document', DOWNLOAD_CURRENT_PDF: 'download a document', PRINT_DOCUMENT: 'print a document',
   ADD_DOCUMENT_TAG: 'tag a document', ADD_DOCUMENT_COMMENT: 'comment on a document', PERMANENT_REDACTION: 'permanently redact a document',
   CONFIGURE_ROLE_PERMISSIONS: 'change roles & permissions', CONFIGURE_RETENTION: 'change how long documents are kept',
   CONFIGURE_METADATA_SEARCH: 'change search fields', CONFIGURE_INGESTION_SOURCES: 'change sending systems',
