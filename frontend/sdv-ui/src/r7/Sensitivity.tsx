@@ -4,6 +4,7 @@ import type { SensitivityLevel } from '../api'
 import { failureText } from './CardError'
 import { useStore } from './store'
 import type { Doc, RecordItem } from './model'
+import { useFocusInside } from './ui'
 import { askToLowerLevel, raiseLevel, requestPrintOrDownload, LEVEL_NAMES, type LevelChangeResult, type LevelScope, type MyRequest } from './liveApi'
 
 /**
@@ -113,6 +114,8 @@ export function LevelDialog({ record, doc, initialScope, inline, onClose, onChan
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  // Task 0127: Tab stays in the dialog and focus goes back to the opener; the effect below then picks the first field.
+  const keepFocus = useFocusInside(box)
   useEffect(() => { box.current?.querySelector<HTMLElement>('input:checked, input')?.focus() }, [])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
@@ -160,7 +163,7 @@ export function LevelDialog({ record, doc, initialScope, inline, onClose, onChan
   }
 
   const dialog = (
-    <div ref={box} className="v-lvl-dlg" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <div ref={box} className="v-lvl-dlg" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={keepFocus}>
       <div className="row between"><span id={titleId} className="v-lvl-dlg-title">Change sensitivity level</span>
         <button type="button" className="v-btn quiet" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
       <div className="stack" style={{ gap: 6 }}>

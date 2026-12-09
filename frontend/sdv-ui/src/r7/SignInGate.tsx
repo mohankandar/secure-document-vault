@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   OIDC_SESSION_EXPIRED_EVENT, RESTART_EVENT, SignInProblem, completeSignIn, hasSignIn, isLocalSecurityMode, shouldStay, startSignIn, stayHere,
 } from '../auth'
 import { PRODUCT_NAME } from './brand'
 import { signInProblemWords } from './signInWords'
 import { Loading } from './Mark'
-import { CenterCard } from './ui'
+import { CenterCard, useFocusInside } from './ui'
 
 /**
  * Task 0065: nothing of the app starts before the person is signed in. Local test sign-in (development builds) passes
@@ -65,13 +65,20 @@ export function SignInGate({ children }: { children: (epoch: number) => ReactNod
     {children(epoch)}
     {ended && <div className="r7">
       <div className="v-scrim v-dialog-scrim" aria-hidden />
-      <div className="v-dialog" role="alertdialog" aria-modal="true" aria-label="Your sign-in has ended">
+      <EndedDialog>
         <header className="v-drawer-head"><h2 className="grow">{ended.fresh ? 'Your sign-in was not accepted' : 'Your sign-in has ended'}</h2></header>
         <div className="v-drawer-body"><p>{ended.fresh
           ? `Your company sign-in worked, but ${PRODUCT_NAME} did not accept it. If it happens again, tell your IT team. (SDV-AUT-003)`
           : 'Sign in again to go on. You come back to this page; what you typed and did not save is lost then.'}</p></div>
         <footer className="v-drawer-foot"><button type="button" className="v-btn primary" onClick={again}>Sign in again</button></footer>
-      </div>
+      </EndedDialog>
     </div>}
   </>
+}
+
+/** Task 0127: the sign-in-ended dialog keeps focus inside (its one button) and gives it back when it closes. */
+function EndedDialog({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const onKey = useFocusInside(ref)
+  return <div ref={ref} className="v-dialog" role="alertdialog" aria-modal="true" aria-label="Your sign-in has ended" onKeyDown={onKey}>{children}</div>
 }
