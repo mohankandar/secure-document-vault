@@ -74,7 +74,7 @@ class QuarantineScalePostgresTest {
     private final Map<String, Long> times = new LinkedHashMap<>();
 
     private QuarantineService service() {
-        return new QuarantineService(repository, guard, new com.sdv.platform.persistence.fields.PlatformFieldRepository(jdbc.getJdbcTemplate().getDataSource()), foundation, ApprovalSettings.defaults(), tx, com.sdv.platform.application.port.RecordValuesPort.NONE);
+        return new QuarantineService(repository, guard, new com.sdv.platform.persistence.fields.PlatformFieldRepository(jdbc.getJdbcTemplate().getDataSource()), foundation, ApprovalSettings.defaults(), tx, com.sdv.platform.application.port.RecordValuesPort.NONE, com.sdv.platform.application.port.NotificationPort.NONE);
     }
 
     private void sql(String statement) {

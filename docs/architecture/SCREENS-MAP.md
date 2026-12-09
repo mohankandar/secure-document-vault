@@ -722,10 +722,4 @@ File paths are relative to `frontend/sdv-ui/src/`.
 | `r7/Sensitivity.tsx:239` | fixed | The request text says "within 24 hours" as a fixed value. **Fixed in task 0132.** |
 | `r7/EntityChoice.tsx:72` | unused | Tells a Business Admin they can activate further entities, but no screen calls `POST /api/v1/admin/entities/{slotId}/activate`. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `r7/Notices.tsx:143` | doc-code gap | The `IntakeNotices` pop-up shows the server's notice `message` text (For you's Updates uses its own words, `sentAgainLine`). |
-| `r7/topbar/TopBar.tsx:21` | unused | The `extra` prop is never passed by `Shell`. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `r7/topbar/AccountMenu.tsx:18` | unused | `AccountPerson.entity` is never set. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `r7/liveApi.ts:254` | unused | `recordLevelHistory` has no caller. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `r7/opsWords.ts:146` | unused | `setOnPurpose` has no caller. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `r7/notificationWords.ts:20` | unused | `frequencyWords` is used only by tests. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `api.ts:6` | unused | `LOCAL_ISOLATION_ENTITY_ID` is used only by tests. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `r7/liveApi.ts` (no line) | unused | No screen calls these endpoints (see `API-MAP.md`): `role-conflicts`, `grant-history`, `foundation/context`, `capacity-banner`, `GET storage-volumes/{volumeId}`, `placement-preview`, `GET ingestion-sources/{sourceId}`, `PUT ingestion-sources/{sourceId}/metadata-fields/{fieldKey}`, `.../metadata-fields/{fieldKey}/history`, `POST /api/v1/admin/entities/{slotId}/activate`. Listed in `docs/work/0132-unused.md` (task 0132). |
+| `r7/liveApi.ts` (no line) | unused | No screen calls these endpoints (see `API-MAP.md`): `role-conflicts`, `grant-history`, `placement-preview`, `POST /api/v1/admin/entities/{slotId}/activate`; kept by the owner until BACKLOG item 9 decides their screens (task 0136). The others were deleted in task 0136. |

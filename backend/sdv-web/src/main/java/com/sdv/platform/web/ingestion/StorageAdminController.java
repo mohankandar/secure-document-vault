@@ -55,12 +55,6 @@ public class StorageAdminController {
 
     public record FolderCheckRequest(String rootPath) { }
 
-    @GetMapping("/{volumeId}")
-    public Object get(@PathVariable UUID volumeId) {
-        SdvPrincipal principal = requireAdmin();
-        return storage.get(principal.tenantId(), volumeId);
-    }
-
     @PutMapping("/{volumeId}")
     public Object update(@PathVariable UUID volumeId, @RequestBody UpdateStorageVolumeRequest request) {
         SdvPrincipal principal = requireAdmin();

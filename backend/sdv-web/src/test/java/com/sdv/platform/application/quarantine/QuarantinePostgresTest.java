@@ -68,7 +68,7 @@ class QuarantinePostgresTest {
     private final DocumentAccessGuard guard = new DocumentAccessGuard(new JdbcBusinessRecordRepository(jdbc), foundation,
             com.sdv.platform.application.access.SensitiveAccessGrants.NONE, repository);
     private final QuarantineService quarantine = new QuarantineService(repository, guard,
-            new com.sdv.platform.persistence.fields.PlatformFieldRepository(jdbc.getJdbcTemplate().getDataSource()), foundation, ApprovalSettings.defaults(), tx, com.sdv.platform.application.port.RecordValuesPort.NONE);
+            new com.sdv.platform.persistence.fields.PlatformFieldRepository(jdbc.getJdbcTemplate().getDataSource()), foundation, ApprovalSettings.defaults(), tx, com.sdv.platform.application.port.RecordValuesPort.NONE, com.sdv.platform.application.port.NotificationPort.NONE);
     private final JdbcSecureIngestionRepository ingestion = new JdbcSecureIngestionRepository(jdbc);
     private final com.sdv.platform.web.erase.EraseKit erase = new com.sdv.platform.web.erase.EraseKit(dataSource, tx, List.of());
     private final RetentionDeletionService retention = new RetentionDeletionService(

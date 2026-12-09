@@ -196,7 +196,7 @@ class LegalHoldPostgresTest {
         assertEquals("SDV-HLD-004", assertThrows(CodedRefusal.NotFound.class,
                 () -> holds.place(T2, "admin2", null, A.toString(), "Not mine", "c")).errorCode().code());
         assertEquals("SDV-HLD-007", assertThrows(CodedRefusal.NotFound.class,
-                () -> holds.release(T2, "admin2", null, holdA.holdId().toString(), "c")).errorCode().code());
+                () -> release(T2, "admin2", null, holdA.holdId(), "c")).errorCode().code());
         assertTrue(holds.active(T2, null).items().isEmpty());
         assertEquals(2, holds.active(T1, null).items().size());
         assertEquals(2, holds.active(T1, null).total());
@@ -208,10 +208,9 @@ class LegalHoldPostgresTest {
         assertEquals(1, count("select count(*) from legal_holds where document_id='" + C + "' and released_at is null"));
 
         // 6. Released: deleted on the next run. The hold stays as history.
-        LegalHoldService.LegalHoldView released = holds.release(T1, "admin", "Ari Admin", holdA.holdId().toString(), "corr-r");
-        assertNotNull(released.releasedAt());
+        release(T1, "admin", "Ari Admin", holdA.holdId(), "corr-r");
         assertEquals("SDV-HLD-008", assertThrows(CodedRefusal.Conflict.class,
-                () -> holds.release(T1, "admin", "Ari Admin", holdA.holdId().toString(), "c")).errorCode().code());
+                () -> release(T1, "admin", "Ari Admin", holdA.holdId(), "c")).errorCode().code());
         RetentionDeletionService.SweepResult second = retention.sweep(100);
         assertEquals("EXPIRED_DELETED", status(A), "after release it is deleted on the next run");
         assertEquals(1, second.heldSkipped(), "D is still held");
@@ -226,7 +225,7 @@ class LegalHoldPostgresTest {
         assertEquals(0, count("select count(*) from audit_events where tenant_id='" + T2 + "' and action like 'LEGAL_HOLD_%'"));
 
         // 8. Task 0037: two Business Admins release C's hold at the same moment. One release happens; the other is
-        // refused with 409 SDV-HLD-008 and audited as LEGAL_HOLD_RELEASE_REFUSED. Never a 500.
+        // refused with 409 SDV-HLD-008. Never a 500. (Task 0136: through the approved release, the only one left.)
         UUID holdC = jdbc.queryForObject("select hold_id from legal_holds where document_id='" + C + "' and released_at is null",
                 new org.springframework.jdbc.core.namedparam.MapSqlParameterSource(), UUID.class);
         java.util.concurrent.CyclicBarrier together = new java.util.concurrent.CyclicBarrier(2);
@@ -237,7 +236,7 @@ class LegalHoldPostgresTest {
                 outcomes.add(two.submit(() -> {
                     together.await();
                     try {
-                        holds.release(T1, admin, null, holdC.toString(), "corr-race-" + admin);
+                        release(T1, admin, null, holdC, "corr-race-" + admin);
                         return "RELEASED";
                     } catch (RuntimeException ex) {
                         return ex instanceof CodedRefusal coded ? coded.errorCode().code() : ex.toString();
@@ -252,8 +251,12 @@ class LegalHoldPostgresTest {
             two.shutdownNow();
         }
         assertEquals(1, count("select count(*) from audit_events where tenant_id='" + T1 + "' and action='LEGAL_HOLD_RELEASED' and target_id='" + C + "'"));
-        assertEquals(1, count("select count(*) from audit_events where tenant_id='" + T1 + "' and action='LEGAL_HOLD_RELEASE_REFUSED' "
-                + "and outcome='DENIED' and target_id='" + C + "' and correlation_id like 'corr-race-%' and safe_details::text like '%SDV-HLD-008%'"));
+    }
+
+    /** Task 0136: a release as an approved request makes it (AccessRequestService runs it in its transaction). */
+    private void release(UUID tenant, String actor, String name, UUID hold, String correlationId) {
+        new TransactionTemplate(tx).executeWithoutResult(status -> holds.releaseApproved(tenant, hold, UUID.randomUUID(), "requester",
+                actor, name, java.time.Instant.now(), correlationId));
     }
 
     /**

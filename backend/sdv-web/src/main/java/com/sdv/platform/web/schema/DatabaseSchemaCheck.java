@@ -236,9 +236,6 @@ public class DatabaseSchemaCheck {
 
     public SchemaVersion.Status status() { return status; }
 
-    /** True when this start migrated with Liquibase (local profile) instead of checking. */
-    public boolean localMode() { return local; }
-
     @PreDestroy
     void stop() {
         if (retries != null) retries.shutdownNow();

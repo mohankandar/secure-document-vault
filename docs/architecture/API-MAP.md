@@ -24,8 +24,6 @@ Every HTTP address Vero answers, grouped by controller. All controllers live in 
    - `SystemInfoController` `GET /api/v1/system/info`: `requirePrincipal()` only; profiles and schema details only with `VIEW_TECHNICAL_FAILURES` (`AuthorizationService.has`, no audit; task 0110b: so Platform Operations only in a support session).
    - `SupportSessionController` `GET /api/v1/support-session`: the `PLATFORM_OPERATIONS_ADMIN` role (it has no capability outside a session), else `require(CONFIGURE_TENANT_AUTH)`. Task 0118: `POST /api/v1/support-session/{sessionId}/end`: the `PLATFORM_OPERATIONS_ADMIN` role (else `SDV-SUP-003`), then `require(VIEW_TECHNICAL_FAILURES)`, which Platform Operations passes only while the entity's session is open (the gate).
    - `ItLookController` `/api/v1/it/it-look/**`: the `IT_ADMIN` **role** (else `SDV-ITL-004`); the look itself is the permission (`ItLookService.open`).
-   - `FoundationAdminController` `GET /api/v1/admin/foundation/context`: `requirePrincipal()` only.
-   - `OperationsController` `GET /api/v1/operations/capacity-banner`: `requirePrincipal()` only.
    - `NotificationsController` (all 15 endpoints): `requirePrincipal()` then a **role** check, not a capability: `/it/**` needs `IT_ADMIN`, `/business/**` needs `BUSINESS_ADMIN` (`SDV-NTF-001`).
    - `LicenceController` `GET /api/v1/admin/licence`: `requireAny(CONFIGURE_TENANT_AUTH, VIEW_RESTRICTIONS)` (IT Admin or Business Admin; task 0131: one refusal naming both).
    - `CaseFieldController` (one read): either `CONFIGURE_INGESTION_SOURCES` or `CONFIGURE_METADATA_SEARCH`.
@@ -69,7 +67,6 @@ In the tables, "Sending system" means a sign-in that is an `IngestionSourcePrinc
 | GET | `/api/v1/admin/storage-volumes` | `CONFIGURE_STORAGE_KEY_PROVIDER` (IT Admin) | Lists the entity's storage volumes with space used. | `StorageVolumeAdminService.list` | none |
 | POST | `/api/v1/admin/storage-volumes` | same | Adds a volume (folder, state, priority, warning and stop percentages). | `StorageVolumeAdminService.create` | `STORAGE_VOLUME_CREATED` |
 | POST | `/api/v1/admin/storage-volumes/check` | same | Checks a folder before it is added: writable, free space. | `StorageVolumeAdminService.checkFolder` | `STORAGE_FOLDER_CHECKED` |
-| GET | `/api/v1/admin/storage-volumes/{volumeId}` | same | Reads one volume. | `StorageVolumeAdminService.get` | none |
 | PUT | `/api/v1/admin/storage-volumes/{volumeId}` | same | Changes a volume's name, state, priority, percentages. | `StorageVolumeAdminService.update` | `STORAGE_VOLUME_UPDATED` |
 | GET | `/api/v1/admin/storage-volumes/placement-preview?requiredBytes=` | same | Says which volume a file of this size would go to. | `StorageVolumeAdminService.previewPlacement` | none |
 
@@ -130,12 +127,10 @@ In the tables, "Sending system" means a sign-in that is an `IngestionSourcePrinc
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/foundation/context` | Signed in (no capability check) | Entity ID, subject, roles and default capabilities of the person. | `RoleCapabilities.capabilities` | none |
 | GET | `/api/v1/admin/ingestion-sources` | `CONFIGURE_INGESTION_SOURCES` (IT Admin) | Lists the sending systems. | `IngestionSourceAdminService.list` | none |
 | GET | `/api/v1/admin/metadata-sources` | `CONFIGURE_METADATA_SEARCH` (Business Admin) | Lists the sending systems (ID, key, name, status) for the field screens. | `IngestionSourceAdminService.list` | none |
 | POST | `/api/v1/admin/ingestion-sources` | `CONFIGURE_INGESTION_SOURCES` | Adds a sending system (key, name, sign-in type, credential reference, limits). | `IngestionSourceAdminService.create` | `INGESTION_SOURCE_CREATED` |
 | GET | `/api/v1/admin/ingestion-sources/standard-limits` | `CONFIGURE_INGESTION_SOURCES` | The limits used when a sending system sets none. | `IngestionSourceAdminService.standardLimits` | none |
-| GET | `/api/v1/admin/ingestion-sources/{sourceId}` | `CONFIGURE_INGESTION_SOURCES` | Reads one sending system. | `IngestionSourceAdminService.get` | none |
 | PUT | `/api/v1/admin/ingestion-sources/{sourceId}` | `CONFIGURE_INGESTION_SOURCES` | Changes a sending system (name, status, sign-in, limits). | `IngestionSourceAdminService.update` | `INGESTION_SOURCE_UPDATED` |
 | GET | `/api/v1/admin/ingestion-sources/{sourceId}/operations` | `CONFIGURE_INGESTION_SOURCES` | Counts and last activity of one sending system. | `SourceOperationsService.summarize` | none |
 | GET | `/api/v1/admin/metadata-sources/{sourceId}/display-order` | `CONFIGURE_METADATA_SEARCH` | The order fields are shown in. | `MetadataFieldAdminService.displayOrder` | none |
@@ -146,8 +141,6 @@ In the tables, "Sending system" means a sign-in that is an `IngestionSourcePrinc
 | GET | `/api/v1/admin/ingestion-sources/{sourceId}/source-fields` | `CONFIGURE_INGESTION_SOURCES` | The same list for IT. | `MetadataFieldAdminService.listCurrent` | none |
 | PUT | `/api/v1/admin/ingestion-sources/{sourceId}/source-fields/{fieldKey}` | `CONFIGURE_INGESTION_SOURCES` | Defines or revises a field's contract (label, type, required, normalisation, rules). | `MetadataFieldAdminService.createOrReviseSourceField` | `SOURCE_FIELD_DEFINED` / `SOURCE_FIELD_REVISED` |
 | PUT | `/api/v1/admin/metadata-sources/{sourceId}/fields/{fieldKey}` | `CONFIGURE_METADATA_SEARCH` | Revises a field's business behaviour (label, identifier, searchable, search mode). | `MetadataFieldAdminService.reviseBusinessBehavior` | `METADATA_BEHAVIOR_REVISED` |
-| PUT | `/api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}` | `CONFIGURE_METADATA_SEARCH` | Creates or revises a field with contract and behaviour together. | `MetadataFieldAdminService.createOrRevise` | `METADATA_FIELD_CREATED` / `METADATA_FIELD_REVISED` |
-| GET | `/api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}/history` | `CONFIGURE_METADATA_SEARCH` | A field's revisions. | `MetadataFieldAdminService.history` | none |
 
 ## CaseFieldController (`WEB/fields`)
 
@@ -352,7 +345,6 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Scre
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
-| GET | `/api/v1/operations/capacity-banner` | Signed in (no capability check) | Whether storage space needs a banner. | `OperationsService.capacityBanner` | none |
 | GET | `/api/v1/operations/summary` | `VIEW_TECHNICAL_FAILURES` (IT Admin; Platform operations only in a support session) | Health of application, database, key service and storage (task 0125: each `{component, status, message, observedAt, responseTimeMs, lastCheckedAt}`; `responseTimeMs` null when not measured); failure and stuck counts. | `OperationsService.summary` | none |
 | GET | `/api/v1/operations/retention-status` | same | State of the retention sweep. | `RetentionSweepMonitor.status` | none |
 | GET | `/api/v1/operations/documents/{documentId}` | same | Task 0110b: the technical view of one document of the entity, whatever its level: status, sending system, type, size, pages, dates, attempts and error code, storage volume, quarantined. Never content (no file name, title, identifiers, fields, tags, comments, pages). | `TechnicalDocumentService.view` | `DOCUMENT_TECHNICAL_VIEWED` |
@@ -445,13 +437,7 @@ Checked by searching `frontend/sdv-ui/src` (non-test files) for each path. Inges
 
 - `GET /api/v1/admin/role-conflicts`
 - `GET /api/v1/admin/grant-history`
-- `GET /api/v1/admin/foundation/context`
-- `GET /api/v1/operations/capacity-banner`
-- `GET /api/v1/admin/storage-volumes/{volumeId}`
 - `GET /api/v1/admin/storage-volumes/placement-preview`
-- `GET /api/v1/admin/ingestion-sources/{sourceId}`
-- `PUT /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}`
-- `GET /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}/history`
 - `POST /api/v1/admin/entities/{slotId}/activate`
 - the actuator addresses (used by probes, not screens)
 
@@ -527,20 +513,13 @@ Checked by searching `frontend/sdv-ui/src` (non-test files) for each path. Inges
 
 | File:line | Kind | One sentence |
 |---|---|---|
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:51` | unused | `GET /api/v1/admin/foundation/context` has no capability check, no screen calls it, and it reports default capabilities from `RoleCapabilities` instead of the entity's overrides that `GET /api/v1/session` gives. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/operations/OperationsController.java:45` | unused | `GET /api/v1/operations/capacity-banner` is open to any signed-in person without a capability check, and no screen calls it. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleGovernanceAdminController.java:50` | unused | `GET /api/v1/admin/role-conflicts` (IT Admin) has no screen calling it. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleGovernanceAdminController.java:61` | unused | `GET /api/v1/admin/grant-history` (Business Admin) has no screen calling it. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/StorageAdminController.java:56` | unused | `GET /api/v1/admin/storage-volumes/{volumeId}` has no screen calling it. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/ingestion/StorageAdminController.java:68` | unused | `GET /api/v1/admin/storage-volumes/placement-preview` has no screen calling it (only `docs/api/error-codes.md` names it). Listed in `docs/work/0132-unused.md` (task 0132). |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:89` | unused | `GET /api/v1/admin/ingestion-sources/{sourceId}` has no screen calling it; the screens use the list. Listed in `docs/work/0132-unused.md` (task 0132). |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:169` | later | `PUT …/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}` does what the two split addresses (`source-fields/{fieldKey}` for IT, `metadata-sources/{sourceId}/fields/{fieldKey}` for the Business Admin) do, and no screen calls it. **Later (task 0132):** BACKLOG item 9. |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/FoundationAdminController.java:178` | unused | `GET …/metadata-fields/{fieldKey}/history` has no screen calling it. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/EntityActivationController.java:31` | unused | `POST /api/v1/admin/entities/{slotId}/activate` says "the screen is a later UI task" and no screen calls it; only `/api/v1/first-start/activate` is used. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/notifications/NotificationsController.java:269` | later | Access is checked by role name (`IT_ADMIN`, `BUSINESS_ADMIN`), not by capability through `AuthorizationService`, so a refusal writes no `AUTHORIZATION_DENIED` event, unlike the other admin addresses. **Later (task 0132):** BACKLOG item 9. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/LicenceController.java:59` | fixed | Mixes a static `RoleCapabilities.has(…, CONFIGURE_TENANT_AUTH)` (ignores entity overrides, no audit) with `authorization.require(…, VIEW_RESTRICTIONS)`, so a refused person is audited as lacking `VIEW_RESTRICTIONS`, not the licence view. `authorization.requireAny(person, CONFIGURE_TENANT_AUTH, VIEW_RESTRICTIONS)`: one refusal event naming both (`anyOf`), read as "tried to change the sign-in settings or see the Restrictions page"; SDV-ROL-006 names both. Who gets in is unchanged (neither capability can be overridden per entity) (RequireAnyCapabilityTest, CapabilityWordsTest, auditWords.test.ts). |
 | `backend/sdv-security/src/main/java/com/sdv/platform/security/auth/ActiveTenantFilter.java:21` | fixed | The comment says system information has no sign-in, but `/api/v1/system/info` is not in `permitAll` and `SystemInfoController` requires a person (task 0071). **Fixed in task 0132.** |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/business/SealedOriginalController.java:22` | fixed | Says "Restricted Stewards only", but the controller checks only `VIEW_PDF`; the restriction is in `DocumentAccessGuard.requireSealedOpenable`, so the refusal is `DOCUMENT_ACCESS_REFUSED`, not a capability refusal. **Fixed in task 0132.** |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/legalhold/LegalHoldService.java:142` | unused | `LegalHoldService.release` (direct release) is called only by `LegalHoldPostgresTest`; the HTTP address goes through `AccessRequestService.requestHoldRelease` and a second Business Admin. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/business/AccessRequestController.java:62` | later | "Steward" is tested through `CHANGE_SENSITIVITY_LEVEL` here and in `IntakeNoticeController.java:84`, so a future override of that capability would also change who sees requests and intake notices. **Later (task 0132):** BACKLOG item 9. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/RoleCapabilityAdminController.java:49` | fixed | **Fixed in task 0107 item 2** for this controller (`SDV-ROL-007`); **task 0131:** `StorageAdminController` answers `SDV-STO-005` and `CaseFieldController` `SDV-FLD-001`. Was: A body without `roles`, or an unknown role name (line 99), throws `IllegalArgumentException`, which `FoundationExceptionHandler` answers as a generic 400 `BAD_REQUEST` with no `SDV-` code; the same happens at `StorageAdminController.java:50` and `CaseFieldController.java:48`. |

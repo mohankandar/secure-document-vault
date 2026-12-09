@@ -132,8 +132,6 @@ health and system info (see the operations map).
 `Update-SDV-Schema.ps1`
 `update-sdv-schema.sh`
 `New-SDV-Package.ps1`
-`New-SDV-V1-ReleasePackage.ps1` (old)
-`New-SDV-V1-GAPackage.ps1` (old)
 `New-SDV-Licence.ps1`
 `New-SDV-ReleaseLicenceKey.ps1`
 `Setup-SDV-VaultTransit.ps1`
@@ -164,9 +162,6 @@ health and system info (see the operations map).
 | `backend/sdv-web/src/main/resources/application.yml:22` | fixed | The comment names only identity and licensing schema runs. **Fixed in task 0132.** |
 | `Test-SDV-CleanInstall.ps1:18` | fixed | The help text names only identity and licensing runs. **Fixed in task 0132.** |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/DatabaseSchemaCheck.java:29` | fixed | The class comment says a local start migrates the database; no start migrates any more. **Fixed in task 0132.** |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/DatabaseSchemaCheck.java:240` | unused | `localMode()` is used only by a test. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/licence-build/README.md:8` | fixed | The README describes `release/META-INF/platform/` as an empty folder every build uses, but the folder is not in the repository at all (only `.gitignore` allows it), so a release build has no licence-key file until the owner adds one. **Fixed in task 0132.** |
 | `docs/operations/SDV_V1_RELEASE_READINESS_RUNBOOK.md:8` | fixed | It says the latest migration is `010`; the changesets reach `059`. **Fixed in task 0132.** |
-| `New-SDV-V1-ReleasePackage.ps1:26` | defect | It requires `docs/development/V1_ACCEPTANCE_RELEASE_BASELINE_UNIT25.md`, which does not exist, so it cannot run (replaced by `New-SDV-Package.ps1`). |
-| `New-SDV-V1-GAPackage.ps1:34` | defect | It requires `docs/release/SDV_V1_GA_BASELINE.json` (also `:35`, `:45`), which does not exist, so it cannot run. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/install/DemoStep.java` | later | The audit event of the setup command itself is written by platform-core; which events it writes is not found in Vero code or docs. **Later (task 0132):** BACKLOG item 9. |

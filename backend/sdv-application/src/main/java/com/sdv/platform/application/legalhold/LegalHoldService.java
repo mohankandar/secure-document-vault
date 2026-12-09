@@ -24,7 +24,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,8 +45,6 @@ import java.util.UUID;
 public class LegalHoldService implements com.sdv.platform.application.approvals.HoldReleases {
     public static final String PLACED_ACTION = "LEGAL_HOLD_PLACED";
     public static final String RELEASED_ACTION = "LEGAL_HOLD_RELEASED";
-    /** Task 0037: a release refused because the hold was already released (SDV-HLD-008). */
-    public static final String RELEASE_REFUSED_ACTION = "LEGAL_HOLD_RELEASE_REFUSED";
     public static final int REASON_MIN = 3;
     public static final int REASON_MAX = 500;
     public static final int IDENTIFIER_MAX = 300;
@@ -176,24 +173,6 @@ public class LegalHoldService implements com.sdv.platform.application.approvals.
         });
     }
 
-    public LegalHoldView release(UUID tenantId, String actorId, String actorDisplayName, String holdReference,
-                                 String correlationId) {
-        requireTenant(tenantId);
-        requireActor(actorId);
-        UUID holdId = parse(holdReference, SdvErrorCode.HLD_007, NO_HOLD);
-        Instant now = clock.instant();
-        AtomicReference<UUID> heldDocument = new AtomicReference<>();
-        try {
-            return transactions.execute(status -> releaseLocked(tenantId, actorId, actorDisplayName, holdId, now,
-                    correlationId, heldDocument));
-        } catch (CodedRefusal.Conflict ex) {
-            if (ex.errorCode() == SdvErrorCode.HLD_008) {
-                releaseRefused(tenantId, actorId, actorDisplayName, holdId, heldDocument.get(), ex, correlationId);
-            }
-            throw ex;
-        }
-    }
-
     // ---- Task 0071: a release is a request that another Business Admin decides (AccessRequestService) ----
 
     @Override
@@ -211,20 +190,13 @@ public class LegalHoldService implements com.sdv.platform.application.approvals.
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("accessRequestId", accessRequestId.toString());
         extra.put("requestedBy", requestedBy);
-        releaseLocked(tenantId, actorId, actorName, holdId, at, correlationId, new AtomicReference<>(), extra);
+        releaseLocked(tenantId, actorId, actorName, holdId, at, correlationId, extra);
     }
 
     private LegalHoldView releaseLocked(UUID tenantId, String actorId, String actorDisplayName, UUID holdId, Instant now,
-                                        String correlationId, AtomicReference<UUID> heldDocument) {
-        return releaseLocked(tenantId, actorId, actorDisplayName, holdId, now, correlationId, heldDocument, Map.of());
-    }
-
-    private LegalHoldView releaseLocked(UUID tenantId, String actorId, String actorDisplayName, UUID holdId, Instant now,
-                                        String correlationId, AtomicReference<UUID> heldDocument,
-                                        Map<String, Object> extra) {
+                                        String correlationId, Map<String, Object> extra) {
         LegalHold hold = holds.lockHold(tenantId, holdId)
                 .orElseThrow(() -> new CodedRefusal.NotFound(SdvErrorCode.HLD_007, NO_HOLD));
-        heldDocument.set(hold.documentId());
         if (!hold.active()) {
             throw new CodedRefusal.Conflict(SdvErrorCode.HLD_008, "This legal hold was already released.");
         }
@@ -252,25 +224,6 @@ public class LegalHoldService implements com.sdv.platform.application.approvals.
     /** Task 0081: after the commit; the e-mail names the record only when its level is known and not Highly Confidential. */
     private void tell(VeroEvent event, UUID tenantId, LegalHoldView view) {
         notifications.publish(VeroNotice.of(event, tenantId).record(view.primaryIdentifier(), view.sensitivityLevel()).build());
-    }
-
-    /**
-     * Task 0037: a release refused with SDV-HLD-008 is audited on its own (the release itself was rolled back), as
-     * LEGAL_HOLD_RELEASE_REFUSED. It never stops the refusal.
-     */
-    private void releaseRefused(UUID tenantId, String actorId, String actorDisplayName, UUID holdId, UUID documentId,
-                                CodedRefusal refusal, String correlationId) {
-        try {
-            Map<String, Object> details = new LinkedHashMap<>();
-            details.put("holdId", holdId.toString());
-            details.put("code", refusal.errorCode().code());
-            String safe = json.writeValueAsString(details);
-            audit.append(new AuditEvent(UUID.randomUUID(), tenantId, "USER", actorId, RELEASE_REFUSED_ACTION,
-                    documentId == null ? "LEGAL_HOLD" : "DOCUMENT", documentId == null ? holdId.toString() : documentId.toString(),
-                    clock.instant(), correlationId, AuditOutcome.DENIED, safe, actorDisplayName));
-        } catch (RuntimeException ignored) {
-            // The refusal stands even when the audit store is unavailable.
-        }
     }
 
     private static final String NO_DOCUMENT = "No document has this reference.";

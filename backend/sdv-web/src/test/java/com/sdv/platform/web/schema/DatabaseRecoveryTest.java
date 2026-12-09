@@ -178,6 +178,5 @@ class DatabaseRecoveryTest {
         DatabaseSchemaCheck check = new DatabaseSchemaCheck(true, () -> { throw new SQLException("never read"); }, "x",
                 Duration.ofSeconds(2), Duration.ofMinutes(1), null);
         assertTrue(check.current());
-        assertTrue(check.localMode());
     }
 }

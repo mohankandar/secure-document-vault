@@ -396,7 +396,7 @@ Sent by the Business Admin's legal-hold endpoints, `/api/v1/admin/legal-holds` (
 ### SDV-HLD-008: legal hold already released
 
 - **HTTP status:** 409. Sent by ask to release a hold (`POST /api/v1/admin/legal-holds/{holdId}/release`) and, task 0071, by the approval of that request.
-- **Meaning:** the hold was already released (perhaps by someone else a moment earlier). Nothing was changed. Task 0037: when two Business Admins release the same hold at the same moment, the second gets this code with "This hold was already released." (it used to be 500 SDV-SYS-016). Every HLD-008 refusal is audited as `LEGAL_HOLD_RELEASE_REFUSED` (outcome DENIED, with the code).
+- **Meaning:** the hold was already released (perhaps by someone else a moment earlier). Nothing was changed. Task 0037: when two Business Admins release the same hold at the same moment, the second gets this code with "This hold was already released." (it used to be 500 SDV-SYS-016). Since task 0136 a hold is released only through an approved request, and a refusal is not audited on its own; `LEGAL_HOLD_RELEASE_REFUSED` rows written before still read in the audit.
 - **What the user should do:** nothing; the hold is no longer in place. Reload the list of holds.
 - **What support should tell the customer:** the hold was already released; the audit shows who released it and when (`LEGAL_HOLD_RELEASED`). The document will be deleted at the next daily cleanup if its retention date has passed.
 
@@ -1768,7 +1768,7 @@ Task 0034 went through the code flow by flow and listed every point where someth
 #### SDV-SYS-016 (released in task 0036): internal check failed
 - **Released:** now sent; its section is under "Server (SYS)" above. The notes below are what task 0034 found, kept for the list of lines.
 - **Where:** checks that "can't happen". Today they are `IllegalStateException` (sent as **409 `CONFLICT` with developer text**), `UnsupportedOperationException`, or a bare `orElseThrow()` (sent as **404 "No value present"**).
-  - SHA-256: `BusinessExperienceService.java:873`, `RecordKey.java:51`, `:112`, `BusinessRecordRefCodec.java:38`, `ValidatedPdfInputStream.java:28`, `SubmissionService.java:433`, `StorageVolumeAdminService.java:153`, `CorrectiveRedactionService.java:412`, `:459`.
+  - SHA-256: `BusinessExperienceService.java:873`, `BusinessRecordRefCodec.java:38`, `ValidatedPdfInputStream.java:28`, `SubmissionService.java:433`, `StorageVolumeAdminService.java:153`, `CorrectiveRedactionService.java:412`, `:459`.
   - Row counts:
     - `JdbcAccessRequestRepository.java:101`, `:263`;
     - `JdbcRecordSensitivityRepository.java:75`, `:92`;
@@ -2432,7 +2432,7 @@ The watch folder and polling intake are **not in this repository**. Sending syst
 
 #### SDV-SCH-002 (released in task 0043): record not found or link not valid
 - **Released:** now sent; its section is under "Viewing, print and download (DOC)" or "Search (SCH)" above. The notes below are what task 0034 found, kept for the list of lines.
-- **Where:** `BusinessExperienceService.java:462`; `BusinessRecordRefCodec.java:44`, `:48`, `:55`, `:63`, `:70`, `:79-80`, `:87`; `RecordReferences.java:37` (swallowed into "not found"); `RecordKey.java:32`, `:34`, `:42`, `:57`, `:84`, `:88`, `:91`, `:95`, `:99`, `:101-102`.
+- **Where:** `BusinessExperienceService.java:462`; `BusinessRecordRefCodec.java:44`, `:48`, `:55`, `:63`, `:70`, `:79-80`, `:87`; `RecordReferences.java:37` (swallowed into "not found").
 - **Trigger:** a record reference that is malformed, from another tenant, or no longer has documents.
 - **Today:** 404 `NOT_FOUND` "Business record not found.", or 400 `BAD_REQUEST` "Business-record reference is invalid." Generic: yes.
 - **Kind:** not found.

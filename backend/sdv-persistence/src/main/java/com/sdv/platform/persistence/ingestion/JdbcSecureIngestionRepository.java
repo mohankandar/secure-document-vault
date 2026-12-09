@@ -224,15 +224,6 @@ public class JdbcSecureIngestionRepository implements SubmissionRepository, Stor
     }
 
     @Override
-    public long countDocuments(UUID tenantId, UUID submissionId) {
-        Long count = jdbc.queryForObject(
-                "select count(*) from documents where tenant_id=:tenantId and submission_id=:submissionId",
-                new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("submissionId", submissionId),
-                Long.class);
-        return count == null ? 0L : count;
-    }
-
-    @Override
     public long sumContentBytes(UUID tenantId, UUID submissionId) {
         Long total = jdbc.queryForObject(
                 "select coalesce(sum(content_size_bytes),0) from documents where tenant_id=:tenantId and submission_id=:submissionId",

@@ -320,7 +320,6 @@ export const requestPrintOrDownload = (documentId: string, kind: 'PRINT' | 'DOWN
 /** Task 0029 (0.4): one level change with its reason, for Stewards and Business admins. from is null for a record's first level. */
 export type LevelHistoryEntry = { changeId: string; scope: 'DOCUMENT' | 'RECORD'; direction: 'RAISED' | 'LOWERED'; from: SensitivityLevel | null; to: SensitivityLevel; reason: string; changedBy: string; changedAt: string; accessRequestId: string | null }
 export const documentLevelHistory = (documentId: string) => roleApi<LevelHistoryEntry[]>(levelPath('document', documentId) + '/history', 'business')
-export const recordLevelHistory = (recordRef: string) => roleApi<LevelHistoryEntry[]>(levelPath('record', recordRef) + '/history', 'business')
 
 /**
  * Task 0029 (0.5): the level fields of a waiting request on the approvals list (the Approvals screen is task 0030).

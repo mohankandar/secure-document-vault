@@ -2,8 +2,6 @@ import { bearerHeaders, expireOidcSession, isLocalSecurityMode, isOidcSecurityMo
 
 /** Task 0041: the local demo entity, slot ENT-VERO-DEMO-0001; its UUID is derived from the slot ID (entityIds.test.ts). */
 export const LOCAL_DEMO_ENTITY_ID = 'bd960ee9-9d54-5053-9958-92aaa54893a6'
-/** The demo's second entity, slot ENT-VERO-DEMO-0002. */
-export const LOCAL_ISOLATION_ENTITY_ID = '9b233c00-fe6e-582c-a9de-c1fa46f87254'
 
 /** Task 0041 (owner answer 5): the entity the person works in, kept in this browser. Not sensitive. */
 const ENTITY_KEY = 'sdv.r7.entity'

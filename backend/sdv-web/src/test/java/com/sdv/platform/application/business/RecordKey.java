@@ -13,7 +13,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
-/**
+/** Task 0136: test helper only (the product no longer uses it; changeset 048 dropped the record-key columns).
+ *
  * Task 0024, part 2: a record as one canonical text value, the key of its row in record_sensitivity_levels.
  * <p>
  * A record is the group of a sending system's submissions that share their business-identifier values, compared as

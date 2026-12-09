@@ -25,12 +25,6 @@ Stop:
 .\Stop-SDV-Local.ps1
 ```
 
-R3 UI/static preflight:
-
-```powershell
-.\Test-SDV-UI-ADMIN-R2.ps1 -SkipBuild
-```
-
 Local demo fixture:
 
 ```powershell

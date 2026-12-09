@@ -139,7 +139,7 @@ class LegalHoldControllerTest {
         mvc.perform(post("/api/v1/admin/legal-holds/" + HOLD + "/release").contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Case closed\"}"))
                 .andExpect(status().isAccepted());
         verify(requests).requestHoldRelease(eq(TENANT), eq("person-business_admin"), eq("Pat Person"), eq(HOLD.toString()), eq("Case closed"), any());
-        verify(service, never()).release(any(), any(), any(), any(), any());
+        verify(service, never()).releaseApproved(any(), any(), any(), any(), any(), any(), any(), any());
         verify(audit, never()).append(any());
     }
 

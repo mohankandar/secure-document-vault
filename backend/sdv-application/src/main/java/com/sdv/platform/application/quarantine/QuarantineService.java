@@ -143,13 +143,6 @@ public class QuarantineService {
     /** Task 0081: who is told of an incident opened, a release asked and an incident released. */
     private NotificationPort notifications = NotificationPort.NONE;
 
-    /** Tells nobody (tests). */
-    public QuarantineService(QuarantineRepository quarantine, DocumentAccessGuard access,
-                             MetadataFieldDefinitionRepository definitions, AuditEventPort audit,
-                             ApprovalSettings settings, PlatformTransactionManager transactionManager, RecordValuesPort recordValues) {
-        this(quarantine, access, definitions, audit, settings, transactionManager, recordValues, Clock.systemUTC());
-    }
-
     @Autowired
     public QuarantineService(QuarantineRepository quarantine, DocumentAccessGuard access,
                              MetadataFieldDefinitionRepository definitions, AuditEventPort audit,

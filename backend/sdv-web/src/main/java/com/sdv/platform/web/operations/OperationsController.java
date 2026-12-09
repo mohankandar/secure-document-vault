@@ -47,12 +47,6 @@ public class OperationsController {
         this.retentionSweepMonitor = retentionSweepMonitor;
     }
 
-    @GetMapping("/capacity-banner")
-    public OperationsService.CapacityBanner capacityBanner() {
-        SdvPrincipal principal = security.requirePrincipal();
-        return operations.capacityBanner(principal.tenantId());
-    }
-
     @GetMapping("/summary")
     public OperationsService.OperationsSummary summary() {
         SdvPrincipal principal = requireTechnicalView();

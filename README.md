@@ -85,14 +85,6 @@ Stop with:
 
 Documents past their keep date are deleted once a day at a fixed time, by default 02:00 in the server's time zone. To change it, set `sdv.retention.daily-at` (environment variable `SDV_RETENTION_DAILY_AT`) to a 24-hour `HH:mm` time, for example `23:30`. Health and Overview show the next run from this setting. A time in any other format stops the server at start-up. The old `SDV_RETENTION_INITIAL_DELAY_MS` and `SDV_RETENTION_SWEEP_DELAY_MS` settings are no longer used, and the server refuses to start while either is set. `SDV_RETENTION_CRON` is for the check scripts only.
 
-## Current UI/R3 preflight
-
-```powershell
-.\Test-SDV-UI-ADMIN-R2.ps1 -SkipBuild
-```
-
-The filename is retained for compatibility with the current development workflow; its checks now cover the R3 Business Workspace and admin UI requirements.
-
 ## Demo data for Search / Results / Viewer / Activity validation
 
 With the local backend and Vault running, one command gives a fresh machine the demo data the screen tour (`npm run ui:capture`) and `npm run ui:compare` use:
@@ -140,6 +132,3 @@ Before the next release baseline, update/revalidate release-readiness expectatio
 
 Historical checkpoint, FIX, move-over, handoff, and continuity documents have intentionally been removed from this cleaned source package. The earlier identity checkpoints (before platform-core, task 0041) are kept as history under `docs/verification/`.
 
-
-### Local demo cleanup
-`Cleanup-SDV-Legacy-Demo-Records.ps1` is an opt-in local/demo helper that removes only the three exact pre-R3 `demo-contract-*` fixture submissions. It refuses automatic cleanup if those fixtures contain permanent-redaction operations. Use it only for local demo-data cleanup; it is not a product deletion API.

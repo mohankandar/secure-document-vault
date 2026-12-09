@@ -37,9 +37,7 @@ Screens (task 0112: one Records page replaced Home and the Records workspace; sc
 | Field order for Filters, results and the primary identifier | `MetadataFieldAdminService.updateDisplayOrder`; `PlatformFieldRepository.replaceDisplayOrder`; UI `SearchFields.tsx` drag or arrow keys, read back after save | `GET`/`PUT /api/v1/admin/metadata-sources/{sourceId}/display-order` | `fld_field_extension` (`order`) | `METADATA_DISPLAY_ORDER_UPDATED` |
 | Business Admin changes a field's label, searchable, match, normalization, identifier flag | `MetadataFieldAdminService.reviseBusinessBehavior`; `PlatformFieldRepository.insert`; UI `SearchFields.tsx` `saveField` | `PUT /api/v1/admin/metadata-sources/{sourceId}/fields/{fieldKey}` | `fld_field_definition`, `fld_field_extension` | `METADATA_BEHAVIOR_REVISED` |
 | List a source's current fields (Business Admin / IT) | `MetadataFieldAdminService.listCurrent` | `GET /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields`, `GET .../source-fields` | `fld_field_definition`, `fld_field_extension` | none |
-| Create or revise a full field definition (used by seed and test scripts, no screen) | `MetadataFieldAdminService.createOrRevise` | `PUT /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}` | as above | `METADATA_FIELD_CREATED` / `METADATA_FIELD_REVISED` |
 | IT defines a field a sending system sends (keeps identifier, searchable and match as they were) | `MetadataFieldAdminService.createOrReviseSourceField` (ingestion map has the screen) | `PUT /api/v1/admin/ingestion-sources/{sourceId}/source-fields/{fieldKey}` | as above | `SOURCE_FIELD_DEFINED` / `SOURCE_FIELD_REVISED` |
-| A field's history: current settings, then earlier definition versions | `MetadataFieldAdminService.history`; `PlatformFieldRepository.findHistory` | `GET /api/v1/admin/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}/history` | platform-core field history | none |
 | Entity's case field list: type, primary, sensitive, locked, active | `CaseFieldService.list`; `PlatformFieldRepository.fields` | `GET /api/v1/admin/case-fields` | `fld_field_definition`, `fld_value` (locked = values exist) | none |
 | Mark a field sensitive or not (a sensitive searchable field becomes Exact) | `CaseFieldService.setSensitive`; `PlatformFieldRepository.setSensitive`; UI `SearchFields.tsx` drawer switch | `PUT /api/v1/admin/case-fields/{fieldKey}/sensitive` | `fld_field_definition` | `FIELD_SENSITIVITY_CHANGED` (target `CASE_FIELD`) |
 | Export the field list as a file `vero-field-list.json` | `CaseFieldService.export`; `PlatformFieldRepository.exportFile`; UI `FieldList.tsx` | `GET /api/v1/admin/case-fields/export` | `fld_field_definition` | `FIELD_LIST_EXPORTED` |
@@ -113,7 +111,6 @@ Frontend: `searchRouting.test.ts` (sensitive hints, `panelHint`), `fieldListWord
 `backend/sdv-application/src/main/java/com/sdv/platform/application/business/BusinessExperienceView.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/business/BusinessRecordRefCodec.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/business/PrimaryIdentifierRule.java`
-`backend/sdv-application/src/main/java/com/sdv/platform/application/business/RecordKey.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/business/RecordReferences.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/business/RecordRefusals.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/business/SearchValueNormalizer.java`
@@ -149,7 +146,6 @@ Frontend: `searchRouting.test.ts` (sensitive hints, `panelHint`), `fieldListWord
 `backend/sdv-web/src/main/java/com/sdv/platform/web/business/SecurePdfViewerController.java` (documents)
 `backend/sdv-web/src/main/java/com/sdv/platform/web/business/SensitivityLevelController.java` (sensitivity)
 `backend/sdv-web/src/main/java/com/sdv/platform/web/fields/CaseFieldController.java`
-`backend/sdv-web/src/main/java/com/sdv/platform/web/fields/FieldAdoption.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/fields/RecordValuesConfiguration.java`
 `frontend/sdv-ui/src/r7/FieldList.tsx`
 `frontend/sdv-ui/src/r7/SearchFields.tsx`
@@ -177,12 +173,10 @@ Frontend: `searchRouting.test.ts` (sensitive hints, `panelHint`), `fieldListWord
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/business/BusinessExperienceService.java:928` | fixed | `var tenant = ActiveTenant.require(...)` assigns a variable that is never used (same at `MetadataFieldAdminService.java:266`). **Fixed in task 0132.** |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/business/BusinessExperienceService.java:933` | later | An unknown `sourceId` in search is a plain `NoSuchElementException` (generic `NOT_FOUND`), not an `SDV-SCH-…` code like every other search refusal (same in `MetadataFieldAdminService.java:268`). **Later (task 0132):** BACKLOG item 9. |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/business/BusinessExperienceService.java:400` | fixed | `SearchResponse.truncated` is always the same value as `hasMore`. **Fixed in task 0132.** |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/business/RecordKey.java:17` | unused | Since changeset 048 dropped `record_key`/`record_key_sha256`, no main code calls `RecordKey` (only unused imports in `JdbcRecordSensitivityRepository.java:4` and `JdbcAccessRequestRepository.java:7`); its Javadoc still describes the dropped key column. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/business/JdbcBusinessRecordRepository.java:298` | fixed | Javadoc says the page's levels are read "by the unique (tenant, source, key SHA-256) index", but the query is by `record_id` (the key columns no longer exist). **Fixed in task 0132.** |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/business/JdbcBusinessRecordRepository.java:32` | fixed | Rank constants `RANK_STARTS_WITH`/`RANK_CONTAINS` repeat `BusinessExperienceService.java:59-62`; the two must stay equal by hand. **Fixed in task 0132.** |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/fields/PlatformRecordValues.java:172` | fixed | `sourceFields` is the same query and parse as `PlatformFieldRepository.java:86`. **Fixed in task 0132.** |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/fields/FieldSpecs.java:21` | fixed | Javadoc points to `docs/design/case-fields.md`, which does not exist in the repository. **Fixed in task 0132.** |
-| `backend/sdv-web/src/main/java/com/sdv/platform/web/fields/FieldAdoption.java:4` | unused | Empty class kept only to say it is not used; nothing references it. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-domain/src/main/java/com/sdv/platform/domain/error/SdvErrorCode.java:378` | fixed | `FLD_001` has no description comment, unlike `FLD_002` to `FLD_004`. **Fixed in task 0132.** |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/metadata/CaseFieldService.java:42` | fixed | Audit actions `FIELD_SENSITIVITY_CHANGED`, `FIELD_LIST_EXPORTED`, `FIELD_LIST_IMPORTED` have no wording in `frontend/sdv-ui/src/r7/auditWords.ts` and are not in its "Settings changes" filter group (`auditWords.ts:138`). **Fixed in task 0132.** |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/metadata/MetadataFieldAdminService.java:202` | fixed | No server-side length limit on `displayLabel` was found in Vero's code, while the Search fields drawer limits it to 200 characters (`SearchFields.tsx:220`). **Fixed in task 0132.** |

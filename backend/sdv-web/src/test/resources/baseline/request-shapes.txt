@@ -18,9 +18,6 @@ primitive: BusinessMetadataBehaviorRequest.businessIdentifier boolean
 primitive: BusinessMetadataBehaviorRequest.searchable boolean
 primitive: CreateStorageVolumeRequest.priority int
 primitive: CreateSubmissionRequest.expectedDocumentCount int
-primitive: MetadataFieldRequest.businessIdentifier boolean
-primitive: MetadataFieldRequest.required boolean
-primitive: MetadataFieldRequest.searchable boolean
 primitive: RedactionRequest.confirmed boolean
 primitive: RegionRequest.height double
 primitive: RegionRequest.pageNumber int

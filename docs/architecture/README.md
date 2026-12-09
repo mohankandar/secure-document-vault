@@ -69,7 +69,7 @@ Vero runs for one or more entities (tenants), each under a licence.
 
 platform-core 1.3.0 (`platform.core.version` in `backend/pom.xml`) is a library dependency. Vero never changes platform-core; problems with it go to `~/dev/sdv/queue/PLATFORM-ISSUES.md`.
 
-Module marker classes: `backend/sdv-domain/src/main/java/com/sdv/platform/domain/DomainModule.java`, `backend/sdv-application/src/main/java/com/sdv/platform/application/ApplicationModule.java`, `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/PersistenceModule.java`, `backend/sdv-security/src/main/java/com/sdv/platform/security/SecurityModule.java`; the application starts in `backend/sdv-web/src/main/java/com/sdv/platform/web/SdvApplication.java`.
+Module marker classes: `backend/sdv-domain/src/main/java/com/sdv/platform/domain/DomainModule.java`, `backend/sdv-application/src/main/java/com/sdv/platform/application/ApplicationModule.java`, `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/PersistenceModule.java` (task 0136 deleted the empty `sdv-audit`, `sdv-security` and `sdv-storage` markers); the application starts in `backend/sdv-web/src/main/java/com/sdv/platform/web/SdvApplication.java`.
 
 ## Request path
 

@@ -168,7 +168,7 @@ class RecordSearchScalePostgresTest {
         measured("intake: a delivery to a record there is", INTAKE_MS, () -> delivery("800000000001", "Haddad"));
         JdbcQuarantineRepository quarantined = new JdbcQuarantineRepository(named);
         QuarantineService quarantine = new QuarantineService(quarantined, new DocumentAccessGuard(new JdbcBusinessRecordRepository(named), foundation, SensitiveAccessGrants.NONE, quarantined),
-                fields, foundation, ApprovalSettings.defaults(), new DataSourceTransactionManager(data), values);
+                fields, foundation, ApprovalSettings.defaults(), new DataSourceTransactionManager(data), values, com.sdv.platform.application.port.NotificationPort.NONE);
         QuarantineService.Actor steward = new QuarantineService.Actor(entity, "rita", "Rita", new Clearance(true, true, List.of("RESTRICTED_STEWARD"), true), "c");
         String from = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(3).toString(), to = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
         for (Map.Entry<Map<String, String>, Long> e : Map.of(Map.<String, String>of(), (long) N, Map.of("contractNumber", "700000000500"), 1L, Map.of("lastName", "patel"), (long) N / 1000).entrySet()) {

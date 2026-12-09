@@ -4,7 +4,6 @@ import tools.jackson.databind.JsonNode;
 import com.sdv.platform.application.metadata.BusinessMetadataBehaviorCommand;
 import com.sdv.platform.application.metadata.MetadataFieldAdminService;
 import com.sdv.platform.application.metadata.SourceFieldContractCommand;
-import com.sdv.platform.application.metadata.UpsertMetadataFieldCommand;
 import com.sdv.platform.application.source.CreateIngestionSourceCommand;
 import com.sdv.platform.application.source.IngestionSourceAdminService;
 import com.sdv.platform.application.source.SourceOperationsService;
@@ -16,7 +15,6 @@ import com.sdv.platform.domain.source.IngestionSourceAuthType;
 import com.sdv.platform.domain.source.IngestionSourceStatus;
 import com.sdv.platform.domain.source.SourceLimits;
 import com.sdv.platform.security.Capability;
-import com.sdv.platform.security.RoleCapabilities;
 import com.sdv.platform.security.auth.AuthorizationService;
 import com.sdv.platform.security.auth.SdvPrincipal;
 import com.sdv.platform.security.auth.SecurityContextFacade;
@@ -24,7 +22,6 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -46,16 +43,6 @@ public class FoundationAdminController {
         this.sources = sources;
         this.metadata = metadata;
         this.sourceOperations = sourceOperations;
-    }
-
-    @GetMapping("/foundation/context")
-    public Object context() {
-        SdvPrincipal principal = security.requirePrincipal();
-        return Map.of(
-                "tenantId", principal.tenantId(),
-                "subject", principal.subject(),
-                "roles", principal.roles(),
-                "capabilities", RoleCapabilities.capabilities(principal.roles()));
     }
 
     @GetMapping("/ingestion-sources")
@@ -84,12 +71,6 @@ public class FoundationAdminController {
     public Object standardLimits() {
         SdvPrincipal principal = require(Capability.CONFIGURE_INGESTION_SOURCES);
         return sources.standardLimits(principal.tenantId());
-    }
-
-    @GetMapping("/ingestion-sources/{sourceId}")
-    public Object getSource(@PathVariable UUID sourceId) {
-        SdvPrincipal principal = require(Capability.CONFIGURE_INGESTION_SOURCES);
-        return sources.get(principal.tenantId(), sourceId);
     }
 
     @PutMapping("/ingestion-sources/{sourceId}")
@@ -164,21 +145,6 @@ public class FoundationAdminController {
         SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
         return metadata.reviseBusinessBehavior(principal.tenantId(), sourceId, fieldKey, request.toCommand(),
                 principal.subject(), correlationId());
-    }
-
-    @PutMapping("/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}")
-    public Object createOrReviseMetadataField(@PathVariable UUID sourceId,
-                                               @PathVariable String fieldKey,
-                                               @RequestBody MetadataFieldRequest request) {
-        SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
-        return metadata.createOrRevise(principal.tenantId(), sourceId, fieldKey, request.toCommand(),
-                principal.subject(), correlationId());
-    }
-
-    @GetMapping("/ingestion-sources/{sourceId}/metadata-fields/{fieldKey}/history")
-    public Object metadataHistory(@PathVariable UUID sourceId, @PathVariable String fieldKey) {
-        SdvPrincipal principal = require(Capability.CONFIGURE_METADATA_SEARCH);
-        return metadata.history(principal.tenantId(), sourceId, fieldKey);
     }
 
     private SdvPrincipal require(Capability capability) {
@@ -256,22 +222,6 @@ public class FoundationAdminController {
             MetadataSearchMode searchMode) {
         BusinessMetadataBehaviorCommand toCommand() {
             return new BusinessMetadataBehaviorCommand(displayLabel, businessIdentifier, searchable, normalization, searchMode);
-        }
-    }
-
-    public record MetadataFieldRequest(
-            String displayLabel,
-            MetadataFieldType fieldType,
-            boolean required,
-            boolean businessIdentifier,
-            boolean searchable,
-            MetadataNormalization normalization,
-            MetadataSearchMode searchMode,
-            JsonNode validationRules) {
-        UpsertMetadataFieldCommand toCommand() {
-            return new UpsertMetadataFieldCommand(displayLabel, fieldType, required, businessIdentifier,
-                    searchable, normalization, searchMode,
-                    validationRules == null || validationRules.isNull() ? "{}" : validationRules.toString());
         }
     }
 }

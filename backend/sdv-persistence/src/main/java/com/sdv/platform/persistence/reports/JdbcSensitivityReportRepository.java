@@ -205,14 +205,6 @@ public class JdbcSensitivityReportRepository implements SensitivityReportReposit
         }
     }
 
-    private static String json(Object value) {
-        try {
-            return JSON.writeValueAsString(value);
-        } catch (JacksonException ex) {
-            throw new InternalCheckFailed("The record levels could not be passed to the count.", ex);
-        }
-    }
-
     /** Task 0053: the effective-level part of a query: "with ... submission_levels as (...)", and how many records carry a level. */
     record LevelSql(String with, int recordsWithLevel) { }
 

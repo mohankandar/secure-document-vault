@@ -44,7 +44,6 @@ Screens (all in `frontend/sdv-ui/src/r7/`): `Operations.tsx` (Overview, Storage,
 | Download the diagnostic bundle for support; key-service settings are taken out first | `WEB/operations/ChecksController.bundle`, `KeyServiceSettingsFilter.filter`; `UI/Checks.tsx` | `GET /api/v1/operations/diagnostic-bundle` | `audit_events` (write) | `DIAGNOSTIC_BUNDLE_DOWNLOADED` (target `INSTALLATION`/`vero`, details: bytes) |
 | Operations summary: application, database, key-service and storage health (task 0125: each with `responseTimeMs` and `lastCheckedAt`), storage volumes, problem lists with counts, the record behind each problem, unidentified intake attempts (7 days, 50 rows), busy answers | `APP/operations/OperationsService.summary`, `ProblemRecordResolver.resolve`; `PER/operations/JdbcOperationalRepository`; `WEB/operations/OperationsController.summary`; `UI/Operations.tsx`, `Problems.tsx` | `GET /api/v1/operations/summary` | `documents`, `document_redaction_operations`, `submissions`, `ingestion_sources`, `tenants`, `document_duplicate_receipts` (read) | none |
 | Problems list: could not store (`PROCESSING_FAILED`), stuck (processing over 15 min; redaction or retention delete over 10 min), missing documents (attention hours passed) | `JdbcOperationalRepository.findProcessingFailures`, `findStuckDocuments`, `findAttentionSubmissions`; `UI/Problems.tsx`, `problemWords.ts`, `opsProblemRules.ts` (task 0116: kinds; an unknown state shows as "Other", never dropped) | as above | as above | none |
-| Storage capacity banner (NORMAL, WARNING, CRITICAL, ATTENTION) | `OperationsService.capacityBanner`; `OperationsController.capacityBanner` | `GET /api/v1/operations/capacity-banner` | storage volumes (read) | none |
 | Task 0133 (Q-26 (a)). The audit chain lock's waits for the entity over the last hour, and the busiest second (Health, "Audit chain"); see AUDIT-MAP | `AuditIntegrityController.chainLock`, `PERS/audit/ChainLockWaits`; `UI/Operations.tsx` `ChainLockView` | `GET /api/v1/operations/audit-integrity/chain-lock` | none | none |
 | Last automatic cleanup run and next run | `OperationsController.retentionStatus` (reads `WEB/retention/RetentionSweepMonitor`); `UI/Operations.tsx` Health, `opsWords.cleanupWords` | `GET /api/v1/operations/retention-status` | none | none |
 | Audit search and CSV export for technical roles | `OperationsController.auditEvents`, `exportAuditEvents` (calls `AuditQueryService`); `JdbcOperationalRepository.findRows` (implements `AuditQueryPort`) | `GET /api/v1/operations/audit-events`, `GET /api/v1/operations/audit-events/export` | `audit_events`, `documents` (read) | `AUDIT_VIEWED`, `AUDIT_EXPORTED` (written by `AuditQueryService`; audit map) |
@@ -58,11 +57,10 @@ Screens (all in `frontend/sdv-ui/src/r7/`): `Operations.tsx` (Overview, Storage,
 | Work out the caller's network address, trusting `X-Forwarded-For` only from listed proxies | `WEB/foundation/CallerAddress.of` | used for unidentified intake attempts | none | none |
 | Refuse a start with sign-in or encryption switched off (packaged start), or with the local profile in a release jar | `WEB/startup/SwitchedOffCheck` | none (start) | none | none |
 | Print a start failure as one ERROR block with code, sentence, cause, fix | `WEB/startup/StartupFailureAnalyzer` (registered in `META-INF/spring.factories`); `DOM/error/StartupFailure` | none (start) | none | none |
-| Run start-up work that needs the database once the database matches; stop Vero if it fails | `WEB/startup/DatabaseStartupWorkRunner`; port `APP/port/DatabaseStartupWork` | none (start) | none | none |
 | Serve only health and system information while the database version does not match | `WEB/schema/SchemaGateFilter` (setup map has the schema check itself) | every other request gets 503 | none | none |
 | Switch off third-party usage reporting (Liquibase analytics) before anything loads | `WEB/UsageReporting.switchOff`; called by `WEB/SdvApplication.main`, `SchemaStep.run`, `DemoStep.main` | none | none | none |
 | Shared write side of tenants, sending systems and the audit (used by every area) | `PER/foundation/JdbcFoundationRepository` (implements `TenantRepository`, `IngestionSourceRepository`, `AuditEventPort`) | none of its own | `tenants`, `ingestion_sources`, `audit_events`, `retention_policy_versions` | writes whatever event the caller gives |
-| Sending-system and field admin endpoints and the session context (foundation package, other areas) | `WEB/foundation/FoundationAdminController`; `WEB/foundation/RetentionPolicyController` | `/api/v1/admin/foundation/context`, `/api/v1/admin/ingestion-sources/**`, `/api/v1/admin/metadata-sources/**`, `/api/v1/admin/retention-policy` | through their services | written by their services (ingestion, fields and holds maps) |
+| Sending-system and field admin endpoints (foundation package, other areas) | `WEB/foundation/FoundationAdminController`; `WEB/foundation/RetentionPolicyController` | `/api/v1/admin/ingestion-sources/**`, `/api/v1/admin/metadata-sources/**`, `/api/v1/admin/retention-policy` | through their services | written by their services (ingestion, fields and holds maps) |
 
 Order of Vero's servlet filters (lowest runs first): platform-core `RequestReferenceFilter` (`HIGHEST_PRECEDENCE`),
 `CorrelationIdFilter` (+1), `SchemaGateFilter` (+2), `ReadinessBusyAnswer` (+3), `RequestBodyLimitFilter` (+4), then
@@ -81,7 +79,7 @@ sign-in.
 | Busy is a pool timeout with no cause, PostgreSQL SQL state `53300`, or `BusyFailure` anywhere in the cause chain | `ErrorReplies.isBusy` |
 | `Retry-After` is sent only with `SDV-SYS-018`, and each busy answer is counted | `ErrorReplies.write` |
 | Log level: 5xx ERROR (busy WARN); "needs a person" refusal WARN; INFO/DEBUG/WARN/ERROR as the code says; `SDV-SYS-015` INFO; other refusals not logged | `ErrorReplies.log`, `logCoded`; flags in `SdvErrorCode` |
-| A database failure is logged with exception classes, SQL state and the first Vero method only (no message, it can hold SQL and values) | `ErrorReplies.databaseCause`; `DatabaseStartupWorkRunner.cause` |
+| A database failure is logged with exception classes, SQL state and the first Vero method only (no message, it can hold SQL and values) | `ErrorReplies.databaseCause` |
 | Nothing is written once a response has started (part-way download) | `ErrorReplies.write` |
 | The reference is always Vero's own; a caller's `X-Correlation-Id` is kept only when it matches `[A-Za-z0-9._:-]{1,128}` | `CorrelationIdFilter` |
 | Body limit: `Content-Length` over the limit, or more bytes read than the limit → 413 `SDV-SYS-019`; `POST /api/v1/ingestion/submissions/{id}/documents` is excluded (its PDF limit is `SDV-INT-014`) | `RequestBodyLimitFilter`; `ErrorReplies.springRequestError` |
@@ -91,12 +89,10 @@ sign-in.
 | `sdv.trusted-proxies` must list IP addresses or CIDR ranges; host names, ports, brackets, prefix 0, bits past the prefix, IPv4 in IPv6 form with a prefix stop the start (`SDV-SYS-005`); at most 20 `X-Forwarded-For` hops are read; a non-address ends the walk at the last trusted hop | `CallerAddress.parse`, `range`, `single`, `of` |
 | Packaged start (no `local` profile) refuses `SDV_AUTH_MODE=disabled` (`SDV-SYS-006`) and `SDV_CRYPTO_ENABLED=false` (`SDV-KEY-001`); a local start only warns | `SwitchedOffCheck` |
 | The `local` profile is refused in a jar without the local module (`SDV-SYS-005`) | `SwitchedOffCheck.local` |
-| Start-up work never runs while the database does not match; a failure stops the start, or stops Vero after a late recovery (`SDV-SYS-012`) | `DatabaseStartupWorkRunner.run`, `runLate`, `runAll` |
 | While the database is older or newer, every path except `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/api/v1/system/info`, `/error` gets 503 `SDV-SYS-001`/`-002`; while unreachable 503 `SDV-SYS-014` | `SchemaGateFilter.OPEN`, `code` |
 | Readiness order `down, out-of-service, not-ready, busy, up, unknown`; `NOT_READY` and `BUSY` are 503 in readiness only, ignored by overall health and liveness | `application.yml`; `ReadinessOnly` |
 | Database ping waits at most 2 s; only one ping runs at a time | `DatabaseConnectionHealthIndicator.WAIT`, `ping` |
 | Checks, the bundle, the summary, retention status and audit lists need `VIEW_TECHNICAL_FAILURES` | `ChecksController.requireTechnicalView`; `OperationsController.requireTechnicalView` |
-| The capacity banner needs only a sign-in; summary and banner need an active tenant | `OperationsController.capacityBanner`; `OperationsService.requireActiveTenant` |
 | Problems never show a file name or record title; each document problem carries its effective level (empty when it can't be worked out) | `OperationsService.summary`; `ProblemRecordResolver` |
 | A section of the summary that can't be read is marked `DEGRADED`, never guessed; a failed lookup leaves problems in place | `OperationsService.incidentSection`, `storageStatuses`, `summary` |
 | Overall status: `DOWN` when database or key service is down or a volume is critical; `ATTENTION` when data is degraded, key service not configured, a volume warns or problems exist; else `UP` (the `storage` service below does not change it) | `OperationsService.summaryWithoutLevels` |
@@ -362,12 +358,12 @@ Backend (`backend/sdv-web/src/test/java/...`): `TechnicalDocumentServiceTest`, `
 `ProblemsAndAuditRecordsTest`, `ServiceHealthTimesTest` (task 0125), `CodedWordsTest` (task 0126: codes and values, never sentences; words for every code), `RestrictedNamesInAdminViewsTest`, `PrimaryIdentifierPostgresTest`,
 `RecordTitleSettingTest` (foundation admin), `HealthGroupsTest`, `SchemaGateFilterTest`,
 `DatabaseConnectionHealthIndicatorTest`, `DatabaseSchemaHealthIndicatorTest`, `DatabaseRecoveryTest`,
-`StartupCodesTest`, `SwitchedOffCheckTest`, `DatabaseStartupWorkRunnerTest`.
+`StartupCodesTest`, `SwitchedOffCheckTest`.
 
 Frontend: `frontend/sdv-ui/src/r7/checkWords.test.ts`, `problemWords.test.ts`; `serviceHealthRows.test.tsx` (task 0125: Health rows, `responseTimeWords`, `lastCheckedWords`, storage state).
 
 Not found in tests: a call to `GET /api/v1/operations/checks`, `GET /api/v1/operations/diagnostic-bundle` (the audit
-event `DIAGNOSTIC_BUNDLE_DOWNLOADED`), `GET /api/v1/operations/capacity-banner` or `GET /api/v1/operations/retention-status`
+event `DIAGNOSTIC_BUNDLE_DOWNLOADED`) or `GET /api/v1/operations/retention-status`
 (only `KeyServiceSettingsFilter` is tested directly, in `VeroMonitoringTest`).
 
 ## Source files
@@ -380,7 +376,6 @@ event `DIAGNOSTIC_BUNDLE_DOWNLOADED`), `GET /api/v1/operations/capacity-banner` 
 `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/OperationsService.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/ProblemRecordResolver.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/OperationalRepository.java`
-`backend/sdv-application/src/main/java/com/sdv/platform/application/port/DatabaseStartupWork.java`
 `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/PersistenceModule.java` (empty module marker)
 `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/operations/JdbcOperationalRepository.java`
 `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/foundation/JdbcFoundationRepository.java` (shared)
@@ -413,7 +408,6 @@ event `DIAGNOSTIC_BUNDLE_DOWNLOADED`), `GET /api/v1/operations/capacity-banner` 
 `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/RequestBodyLimitFilter.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/RetentionPolicyController.java` (holds and retention)
 `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/SdvErrorController.java`
-`backend/sdv-web/src/main/java/com/sdv/platform/web/startup/DatabaseStartupWorkRunner.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/startup/StartupFailureAnalyzer.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/startup/SwitchedOffCheck.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/DatabaseConnectionHealthIndicator.java`
@@ -436,14 +430,12 @@ event `DIAGNOSTIC_BUNDLE_DOWNLOADED`), `GET /api/v1/operations/capacity-banner` 
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/operations/JdbcOperationalRepository.java:183` | not a defect | Checked in task 0108 (item 5): `document_redaction_operations` is unique on (`tenant_id`, `document_id`) since changeset 007 (`007-permanent-corrective-redaction.sql:49`), and no later changeset drops it, so the left join gives at most one row per document and the count and the list (line 210) count each document once. The earlier note said the table could hold several rows for one document; it can't. |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/operations/JdbcOperationalRepository.java:231` | fixed | The "missing documents" condition is written twice, in `countAttentionSubmissions` and again in `findAttentionSubmissions` (`:258`). **Fixed in task 0132.** |
 | `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/operations/JdbcOperationalRepository.java:21` | fixed | The operations repository also implements `AuditQueryPort` (the audit search SQL), which its name and package do not say. **Fixed in task 0132.** |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/OperationsService.java:80` | unused | `capacityBanner` and its endpoint `GET /api/v1/operations/capacity-banner` (`OperationsController.java:45`) have no caller in the screens or tests. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-application/src/main/java/com/sdv/platform/application/operations/OperationsService.java:220` | fixed | The local variable `tenant` in `requireActiveTenant` is never used. **Fixed in task 0132.** |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/system/SystemInfoController.java:34` | later | The version falls back to `"development"` here but to `"unknown"` in `VeroMonitoringConfiguration.java:170`, two ways to read the same version. **Later (task 0132):** BACKLOG item 9. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/system/SystemInfoController.java:43` | later | The product name sent is "Secure Document Vault", which About shows under Build, while the product is Vero (`brand.ts`). **Later (task 0132):** BACKLOG item 9. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/monitoring/VeroMonitoringConfiguration.java:50` | fixed | Vero's own checks run every fixed 60 s, while the runbook (`docs/operations/SDV_V1_GA_CLEAN_INSTALL_RUNBOOK.md:291`) says `platform.monitoring.every` sets how often a check runs. **Fixed in task 0132.** |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/operations/KeyServiceSettingsFilter.java:52` | fixed | The new checksum is written by exact text replace of `sha256 <old>  configuration.properties`; if the manifest line is ever written differently, the old checksum stays and nothing fails. When the settings entry changed and the manifest's `sha256 <old>  configuration.properties` line isn't found (or the manifest comes first), the bundle is refused with an IOException, as an unreadable one is; nothing is sent (KeyServiceSettingsFilterTest). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/foundation/ErrorReplies.java:79` | fixed | The comment about a missing storage provider sits above `KEY_002_MESSAGE`; `STO_004_MESSAGE` below it has none. **Fixed in task 0132.** |
-| `backend/sdv-application/src/main/java/com/sdv/platform/application/port/DatabaseStartupWork.java:12` | unused | No class implements `DatabaseStartupWork`, so `DatabaseStartupWorkRunner` always runs an empty list. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-domain/src/main/java/com/sdv/platform/domain/error/SdvErrorCode.java:152` | fixed | `SDV-AUD-016` is documented as sent by `POST /api/v1/audit-reports` (`docs/api/error-codes.md:560`), but the code never uses it: `SealedAuditReportService.java:146` throws `InternalCheckFailed.auditNotWritten` (`SDV-SYS-017`). **Fixed in task 0132.** |
 | `backend/sdv-domain/src/main/java/com/sdv/platform/domain/error/SdvErrorCode.java:154` | unused | `SDV-AUD-017` is never sent by server code. Listed in `docs/work/0132-unused.md` (task 0132). |
 | `backend/sdv-domain/src/main/java/com/sdv/platform/domain/error/StartupFailure.java:57` | unused | The sentence and action for `SDV-SYS-010` (and `:74`, naming `SDV_DEFAULT_TIME_ZONE`) remain although the code is retired and never thrown. Listed in `docs/work/0132-unused.md` (task 0132). |

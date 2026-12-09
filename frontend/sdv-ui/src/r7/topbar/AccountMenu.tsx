@@ -14,8 +14,6 @@ export type AccountPerson = {
   /** The role in plain words, e.g. "Business user". */
   roleLabel: string
   organization: string
-  /** Shown after the organization ("Organization · Entity") when the product has entities. */
-  entity?: string
 }
 export type AccountEntity = { id: string; label: string }
 
@@ -53,7 +51,7 @@ export function AccountMenu({ person, theme, onThemeChange, entities, currentEnt
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
-  const subtitle = person.entity ? `${person.organization} · ${person.entity}` : person.organization
+  const subtitle = person.organization
 
   const close = (restoreFocus = true) => { setOpen(false); if (restoreFocus) buttonRef.current?.focus() }
   const stops = () => [...(panelRef.current?.querySelectorAll<HTMLElement>(STOP) ?? [])]

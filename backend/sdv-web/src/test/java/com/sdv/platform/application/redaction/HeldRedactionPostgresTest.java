@@ -278,7 +278,7 @@ class HeldRedactionPostgresTest {
 
         // 4. While the hold is in place nothing is destroyed; once released it is, with its key, and audited.
         assertEquals(0, sealed.destroyDue(10).destroyed());
-        holds.release(T, "ba", "Bea Admin", hold.holdId().toString(), "c");
+        release(hold.holdId());
         assertEquals(new SealedOriginalService.DestroySweepResult(1, 0), sealed.destroyDue(10));
         assertFalse(files.containsKey(sealedKey));
         assertTrue(files.containsKey(key(HELD)), "the redacted version stays");
@@ -312,7 +312,7 @@ class HeldRedactionPostgresTest {
         decide(byCy, AccessRequestService.Decision.DECLINE);
         // Released otherwise meanwhile: no longer approved.
         UUID stale = approvals.requestHoldRelease(T, "ba", "Bea Admin", third, "Case closed", "c").requestId();
-        holds.release(T, "ba", "Bea Admin", third, "c");
+        release(UUID.fromString(third));
         assertEquals("SDV-HLD-008", code(() -> approvals.decide(T, "cy", "Cy", stale.toString(), AccessRequestService.Decision.APPROVE, null, "c")));
         assertThrows(RuntimeException.class, () -> sql("update access_requests set hold_id=null where request_id='" + stale + "'"));
 
@@ -326,7 +326,7 @@ class HeldRedactionPostgresTest {
 
         // 5b. A hold placed while the redaction is already staged: it completes, and the original is sealed all the same.
         UUID raceHold = UUID.fromString(one("select hold_id::text from legal_holds where document_id='" + RACE + "' and released_at is null"));
-        holds.release(T, "ba", "Bea Admin", raceHold.toString(), "c");
+        release(raceHold);
         failNextOpen = true;
         assertThrows(RedactionFailedException.class, () -> ask(RACE, "Interrupted"));
         assertEquals("REDACTION_PROCESSING", one("select status from documents where document_id='" + RACE + "'"));
@@ -363,5 +363,11 @@ class HeldRedactionPostgresTest {
         assertEquals("EXPIRED_DELETED", one("select status from documents where document_id='" + FREE + "'"));
         assertEquals("0", one("select count(*) from document_redaction_history where document_id='" + FREE + "'"));
         assertEquals("1", one("select count(*) from document_redaction_history where document_id='" + RACE + "'"), "other documents keep theirs");
+    }
+
+    /** Task 0136: a hold is released as an approved request makes it (the direct release is gone). */
+    private void release(UUID hold) {
+        new org.springframework.transaction.support.TransactionTemplate(tx).executeWithoutResult(status ->
+                holds.releaseApproved(T, hold, UUID.randomUUID(), "cy", "ba", "Bea Admin", java.time.Instant.now(), "c"));
     }
 }
