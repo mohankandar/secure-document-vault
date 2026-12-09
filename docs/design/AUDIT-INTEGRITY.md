@@ -216,6 +216,24 @@ The report gives both sets of numbers.
 - **Release documents.** Part 3 closes VSEC-14 in `docs/RELEASE-CHECKLIST.md`, removes the mitigation text from
   `docs/releases/vero-1.0.0.md` (it keeps the "server access" limit above), and updates the security docs.
 
+## What part 2 built differently
+
+Part 2 (task 0133) follows this design except for these points; the code and `AUDIT-MAP.md` are the reference.
+
+- **Anchors are written after each check** (every 5 minutes, `sdv.audit.check-every-ms`, and the nightly full check), and
+  only for an entity with no open finding. There is no separate `sdv.audit.anchor-every` and no anchor when Vero stops: a
+  stop between two checks loses at most the last 5 minutes' anchor, and the next start's check writes one.
+- **The stamp line** of the sealed report comes from an incremental check of the entity when the report is made, not a
+  check of the report's rows alone: "N of M rows sealed, chain numbers a to b; audit check at <time>: no problem found"
+  or "… K problem(s) open (IT, Status)". Checking a held report's rows again (section 7, "Verify") is not built; the
+  report's fingerprint check stays as it was.
+- **Partly guarded has its own code,** `SDV-AUD-022` (a warning: no anchor folder or no key service), so the screen's
+  words follow the code. `SDV-AUD-018` is only "the check found something".
+- **Q-25 answered (a)** (design chat, 2026-12-09): an upgraded database starts without the folder, and IT › Status warns
+  until it is set (`SDV-AUD-022`, what it means and how to set it); a new install doesn't start without it
+  (`SDV-AUD-021`). "New install" is read from the schema step's changelog: changeset 060 applied in the same run as the
+  first changeset (`AuditIntegrityConfiguration.newInstall`). The upgrade guide has the note.
+
 ## Tests part 2 must have
 
 - **Detection** (PostgreSQL, run as the table owner with the triggers disabled, as an attacker would):

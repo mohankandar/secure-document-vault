@@ -44,4 +44,14 @@ class FileAuditAnchorsTest {
         assertThrows(StartupFailure.class, () -> new FileAuditAnchors(folder.resolve("erase").toString(), List.of(), folder.resolve("erase").toString()));
         assertThrows(StartupFailure.class, () -> new FileAuditAnchors(folder.toString(), List.of(), folder.resolve("erase").toString()));
     }
+
+    /** Q-25 (a): a new install without the folder doesn't start; an upgraded database does, with the warning. */
+    @Test
+    void aNewInstallNeedsTheFolderAnUpgradeDoesNot() {
+        StartupFailure missing = assertThrows(StartupFailure.class, () -> AuditIntegrityConfiguration.requireFolderOnNewInstall(" ", true));
+        assertEquals("SDV-AUD-021", missing.errorCode().code());
+        assertThrows(StartupFailure.class, () -> AuditIntegrityConfiguration.requireFolderOnNewInstall(null, true));
+        AuditIntegrityConfiguration.requireFolderOnNewInstall(null, false);
+        AuditIntegrityConfiguration.requireFolderOnNewInstall(folder.toString(), true);
+    }
 }

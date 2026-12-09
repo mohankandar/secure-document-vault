@@ -10,6 +10,7 @@ import com.sdv.platform.application.port.AuditSealKeys;
 import com.sdv.platform.application.port.StorageVolumeRepository;
 import com.sdv.platform.application.port.TenantRepository;
 import com.sdv.platform.domain.error.SdvErrorCode;
+import com.sdv.platform.domain.error.StartupFailure;
 import com.sdv.platform.persistence.audit.JdbcAuditChain;
 import com.sdv.platform.persistence.audit.JdbcAuditSealKeyStore;
 import com.sdv.platform.web.erase.WorkGate;
@@ -35,7 +36,9 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code auditSealer}: every audit writer seals through it ({@link JdbcAuditChain}).</li>
  *   <li>{@code auditSealKeys}: each entity's key, from the key service when {@code platform.crypto.enabled} (else plain SHA-256).</li>
- *   <li>{@code auditAnchors}: {@code sdv.audit.anchor-folder} ({@code SDV_AUDIT_ANCHOR_FOLDER}); blank turns anchors off (a warning).</li>
+ *   <li>{@code auditAnchors}: {@code sdv.audit.anchor-folder} ({@code SDV_AUDIT_ANCHOR_FOLDER}); blank turns anchors off (a warning,
+ *   {@code SDV-AUD-022}) on a database upgraded to changeset 060, and stops the start on a new install ({@code SDV-AUD-021};
+ *   owner answer Q-25 (a)).</li>
  *   <li>At start, before Vero is ready, each active entity's chain is started (key and start marker).</li>
  *   <li>The check: incremental every {@code sdv.audit.check-every-ms} (5 minutes), full at {@code sdv.audit.full-check-cron}
  *   (03:30 every day, the install's time zone). Neither runs while {@link WorkGate} is closed.</li>
@@ -62,13 +65,32 @@ public class AuditIntegrityConfiguration {
 
     @Bean
     AuditAnchors auditAnchors(@Value("${sdv.audit.anchor-folder:}") String folder, @Value("${platform.erase-log.location:}") String eraseLog,
-                              StorageVolumeRepository volumes, DatabaseSchemaCheck schema) {
+                              StorageVolumeRepository volumes, DatabaseSchemaCheck schema, NamedParameterJdbcTemplate jdbc) {
+        requireFolderOnNewInstall(folder, schema.current() && newInstall(jdbc));
         List<String> roots = schema.current()
                 ? volumes.findConfiguredRoots("LOCAL_FILESYSTEM").stream().map(StorageVolumeRepository.ConfiguredRoot::rootPath).toList()
                 : List.of();
         FileAuditAnchors anchors = new FileAuditAnchors(folder, roots, eraseLog);
         if (!anchors.enabled()) log.warn("code={} Audit anchors are off: set SDV_AUDIT_ANCHOR_FOLDER so cutting off the newest audit rows shows.", SdvErrorCode.AUD_022.code());
         return anchors;
+    }
+
+    /** Q-25 (a): a new install needs the folder; an upgraded database starts without it and warns. */
+    static void requireFolderOnNewInstall(String folder, boolean newInstall) {
+        if (newInstall && (folder == null || folder.isBlank())) {
+            throw new StartupFailure(SdvErrorCode.AUD_021, "SDV_AUDIT_ANCHOR_FOLDER is not set, and this is a new install.");
+        }
+    }
+
+    /**
+     * A new install: the schema step applied changeset 060 in the same run as the first changeset. An upgrade applied it
+     * in a later run (another deployment ID). Unknown (no changelog, no 060) counts as an upgrade: the warning, not a stop.
+     */
+    public static boolean newInstall(NamedParameterJdbcTemplate jdbc) {
+        Boolean same = jdbc.getJdbcTemplate().queryForObject("""
+                select (select deployment_id from databasechangelog where id = '060-audit-integrity' limit 1)
+                     = (select deployment_id from databasechangelog order by orderexecuted limit 1)""", Boolean.class);
+        return Boolean.TRUE.equals(same);
     }
 
     @Bean

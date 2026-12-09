@@ -37,6 +37,13 @@ Screens:
 | Check that a print ID is this person's own recent print made with an approval | `JdbcPageViewAuditRepository.isApprovedPrint` (needs `safe_details->>'accessRequestId'`) | none | `audit_events` (read) | reads `DOCUMENT_PRINTED` |
 | List audit events, newest first, 50 per page, with filters (action, result, actor, target, correlation ID, period, record number, level) and a "load older" cursor; each document event shows the record number, document ID, effective level, received date and page count, never a file name | `AuditQueryService.search`; `OperationsController.auditEvents` (Operations map); `JdbcOperationalRepository.findRows` (Operations map); levels via `DocumentAccessGuard.effectiveLevels`; screen `AuditLog.tsx` (`opsAudit`) | `GET /api/v1/operations/audit-events` | `audit_events`, `documents`, `submissions` and the primary identifier join (`PrimaryIdentifierSql`) | `AUDIT_VIEWED` (details: `resultCount`, `filtered`) |
 | Export the filtered list (whole period, not only the loaded pages) as a CSV: When, What happened, Person, Record, Result, Action code, Document ID, Level, Received, Pages | `AuditQueryService.export`, `AuditCsv.write`; `OperationsController.exportAuditEvents`; screen `AuditLog.tsx` › `exportCsv` (`opsAuditExport`, sends the activity group as `actions` and hidden routine events as `excludeActions`) | `GET /api/v1/operations/audit-events/export` | `audit_events` (read) | `AUDIT_EXPORTED` (details: `rowCount`, `format`, `filters`), written before the file is handed back |
+| Task 0133 (VSEC-14, `docs/design/AUDIT-INTEGRITY.md`). Seal and chain every new audit row in the transaction that writes it: rows are collected as they are written and sealed in the transaction's `beforeCommit`, per entity under `pg_advisory_xact_lock(hashtextextended('sdv-audit-chain:'+tenant,0))` (entities in ID order), each with HMAC-SHA256 over "VERO-AUDIT-1", entity, chain number, previous seal and the row as stored; a rollback leaves no seal | `AuditSealer` (port; `NONE` for tests and the demo); `JdbcAuditChain` (`inTransaction`, `written`, the synchronization's own pending list, so a REQUIRES_NEW transaction is sealed on its own); `AuditSeal` (domain: `StoredRow.bytes`, `seal`); called by `JdbcFoundationRepository.append`/`appendAll` and `JdbcPageViewAuditRepository.appendOnce` | none (internal) | `audit_seals`, `audit_chain_heads` (write), `audit_events` (read back as stored) | none (the row sealed is the event) |
+| Task 0133. Each entity's seal key: one data key from the key service per entity (`newDataKey`, wrapped copy kept), read once after a start and kept in memory; without the key service the seal is a plain SHA-256 | `AuditSealKeys` (port); `ChainSealKeys` (WEB/audit; a new key in its own REQUIRES_NEW transaction); `JdbcAuditSealKeyStore` (`forTenant`, `byId`, `insertIfNone`) | none | `audit_seal_keys` | none |
+| Task 0133. Start an entity's chain at the first start after changeset 060 (or the entity's first audit row): chain number 1 is an `AUDIT_CHAIN_STARTED` row that names how many rows came before and their digest | `JdbcAuditChain.start`; `AuditIntegrityConfiguration` (an `ApplicationRunner` for every active entity) | none | `audit_events`, `audit_seals`, `audit_chain_heads` | `AUDIT_CHAIN_STARTED` (details: `earlierRows`, `earlierDigest`, `earlierUntil`) |
+| Task 0133. Check the chain: every row's seal, the numbers without gaps, no seal without its row, the head, the start marker and the earlier rows' digest; the chain against the newest anchor; incremental every 5 minutes, every row nightly. A new finding is written once as `AUDIT_INTEGRITY_FAILED` and logged with `SDV-AUD-018`; an entity with open findings is not anchored | `AuditIntegrityService.check`, `status`, `headWentBack`; `JdbcAuditChainReader` (`heads`, `links`, `unsealed`, `sealsWithoutRow`, `acknowledged`, `reported`); `AuditIntegrityConfiguration.AuditIntegrityRuns` (scheduled, held back by `WorkGate`) | none | `audit_events`, `audit_seals`, `audit_chain_heads`, `audit_seal_keys` (read) | `AUDIT_INTEGRITY_FAILED` (details: `finding`, `kind`, `where`) |
+| Task 0133. Anchor each entity's chain end outside the database: one line per entity and check (`tenant`, `seq`, `seal`, time) with its own HMAC, appended to `vero-audit-anchors.log` in the anchor folder; a folder inside a document volume or the erase log folder stops the start (`SDV-AUD-021`) | `AuditAnchors` (port, `OFF` without a folder); `FileAuditAnchors` (`append`, `readAll`, `newest`; damaged lines are findings) | none | none (a file) | none |
+| Task 0133. IT › Status, "Audit integrity": the last check's result for the person's entity, Check now (a full check), and Acknowledge a finding with a reason (1–500, else `SDV-AUD-020`), which makes the chain's current end the base; the finding and the reason stay in the audit | `AuditIntegrityController` (WEB/audit; `view` keeps the person's entity only); `AuditIntegrityService.checkNow`, `acknowledge`; screen `AuditIntegrity.tsx` (`AuditIntegrityCard`, `IntegrityBody`, `AcknowledgeDialog`), words `auditIntegrityRules.ts`; on `ItStatus.tsx` | `GET /api/v1/operations/audit-integrity` (`VIEW_TECHNICAL_FAILURES`), `POST …/check` (same), `POST …/acknowledge` (`CONFIGURE_TENANT_AUTH`) | `audit_events` and the chain tables (read) | `AUDIT_INTEGRITY_CHECKED` (details: `findings`, `full`), `AUDIT_INTEGRITY_ACKNOWLEDGED` (details: `finding`, `kind`, `where`, `reason`) |
+| Task 0133. The export and the sealed report carry the chain proof: the CSV's last two columns are Chain no. and Seal (hex; empty for rows from before the chain), and the sealed report's stamp has an "Audit chain" line (rows sealed, their numbers, and an incremental check's result for this entity) | `AuditCsv.HEADER` (`HEADER_BEFORE_CHAIN` for reports made before); `JdbcOperationalRepository.findRows` (left join `audit_seals`); `AuditQueryPort.Row`, `AuditQueryService.AuditEntry` (`chainSeq`, `seal`); `SealedAuditReportService.chainWords`, `SealedAuditCsv` (`CHAIN`); `SealedAuditPdf` reads either header | the export and report endpoints above | `audit_seals` (read) | as above |
 | Say each event as a sentence ("Ari opened a document") | server: `AuditSentences.sentence`, `actorName`, `resultWords` (used by the CSVs); screen: `auditWords.ts` › `auditSentence`, `actorName`, `AuditWords` in `AuditLog.tsx`. Task 0124 (Q-23): a failed download's reason by its code is one table on each side (`AuditSentences.DOWNLOAD_FAILURE_WORDS`, `auditWords.ts` `DOWNLOAD_FAILURE_WORDS`); `auditWords.test.ts` reads both and fails when they differ, and `AuditExportTest` asserts each sentence. Task 0132: both sides word the same actions, and `auditWords.test.ts` (with `AuditSentencesWordsTest`) fails when one has an action the other lacks | none | none | none |
 | Hide routine events (`AUDIT_VIEWED`, `BUSINESS_RECENT_RECORDS_LISTED`) unless "Include view events" is ticked; group actions into everyday activities ("Opening and reading", "Refused", ...) | `AuditLog.tsx` (`ROUTINE`, look-back of up to 4 pages), `auditWords.ts` › `ACTIVITY_GROUPS` | none | none | none |
 | The period's days (Today, Last 7 and 30 days, Dates…) start at midnight in the browser's time zone, and the Dates… row says so; the sealed audit report uses UTC days (task 0132) | `AuditLog.tsx` › `periodRange` |
@@ -51,7 +58,7 @@ Screens:
 
 ## Every audit action written by the backend
 
-Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every `*_ACTION` constant, and the helper methods that pass an action on (`DocumentContent.event`, `appendAudit`, `auditRecordLevel` and the like). 106 action codes. "Server sentence" means `AuditSentences` has a sentence for it (the CSV exports and sealed reports); "Screen sentence" means `auditWords.ts` has one (the Audit list). Without one, both fall back to "who · Humanized code".
+Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every `*_ACTION` constant, and the helper methods that pass an action on (`DocumentContent.event`, `appendAudit`, `auditRecordLevel` and the like). 110 action codes (task 0133 added four). "Server sentence" means `AuditSentences` has a sentence for it (the CSV exports and sealed reports); "Screen sentence" means `auditWords.ts` has one (the Audit list). Without one, both fall back to "who · Humanized code".
 
 | Action code | Class that writes it | Server sentence | Screen sentence |
 |---|---|---|---|
@@ -62,7 +69,11 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `ACCESS_REQUEST_EXPIRED` | `SensitiveAccessGrantStore` (APP/approvals) | yes | yes |
 | `ACTIVITY_REPORT_EXPORTED` | `ActivityReportService` (APP/reports) | yes | yes |
 | `APPROVAL_LINK_USED` | `LinkAudit` (WEB/notifications) | no | no |
+| `AUDIT_CHAIN_STARTED` | `JdbcAuditChain` (PERS/audit, task 0133) | yes | yes |
 | `AUDIT_EXPORTED` | `AuditQueryService` (APP/audit) | yes | yes |
+| `AUDIT_INTEGRITY_ACKNOWLEDGED` | `AuditIntegrityService` (APP/audit, task 0133) | yes | yes |
+| `AUDIT_INTEGRITY_CHECKED` | `AuditIntegrityService` | yes | yes |
+| `AUDIT_INTEGRITY_FAILED` | `AuditIntegrityService` | yes | yes |
 | `AUDIT_REPORT_DOWNLOADED` | `SealedAuditReportService` (APP/audit) | yes | yes |
 | `AUDIT_REPORT_GENERATED` | `SealedAuditReportService` | yes | yes |
 | `AUDIT_REPORT_VERIFIED` | `SealedAuditReportService` | yes | yes |
@@ -168,7 +179,10 @@ Actor types written: `USER` (a person), `SOURCE` (a sending system), `SYSTEM` (b
 
 | Rule | Enforced in |
 |---|---|
-| The rows of `audit_events` and `audit_reports` are append-only for the application: changeset `037-sealed-audit-append-only.sql` adds triggers that refuse UPDATE, DELETE and TRUNCATE (`SDV-AUD-017`) and revokes those rights from PUBLIC and from every other role that is not the tables' owner. The tables' owner (Vero's database user) and a database superuser can still drop or disable the triggers; that is outside the application and an operating assumption (restricted database administrator access, backups). Which actions are audited is a separate question: see "Every audit action written by the backend" | `037-sealed-audit-append-only.sql` |
+| The rows of `audit_events` and `audit_reports` are append-only for the application: changeset `037-sealed-audit-append-only.sql` adds triggers that refuse UPDATE, DELETE and TRUNCATE (`SDV-AUD-017`) and revokes those rights from PUBLIC and from every other role that is not the tables' owner. The tables' owner (Vero's database user) and a database superuser can still drop or disable the triggers; that is outside the application. Since task 0133 such a change is found by the audit chain (rule below); the remaining limit is a person with both the database and the server (key service login and anchor folder). Which actions are audited is a separate question: see "Every audit action written by the backend" | `037-sealed-audit-append-only.sql` |
+| Task 0133: `audit_seals` and `audit_seal_keys` are append-only like `audit_events` (changeset `060-audit-integrity-append-only.sql`, the 037 trigger function); `audit_chain_heads` is updated by the sealer only. What the triggers can't stop (the owner switching them off) the chain finds: a changed, deleted, added or re-ordered row, a forged seal without the key, or cut-off newest rows (against the anchors). Findings name chain numbers, IDs and times, never a row's contents; a finding's key never holds the moving head | `060-audit-integrity*.sql`; `AuditIntegrityService.check`; `AuditIntegrityPostgresTest` |
+| Task 0133: a row that can't be sealed (no key, the chain can't be read) rolls the whole transaction back with `SDV-AUD-019` (503): no action without its sealed audit row | `JdbcAuditChain` (`beforeCommit`) |
+| Task 0133: only anchors written after the entity's last acknowledgement count; an entity is anchored only when it has no open findings; an acknowledgement needs an open finding of the person's entity and a reason of 1–500 characters (`SDV-AUD-020`) | `AuditIntegrityService.check`, `acknowledge` |
 | A display name is added only when the event's actor is the person or sending system signed in for this request (same tenant and subject); background work and events about someone else get none; a failed sending-system lookup still writes the event without a name | `SessionNamedAuditEventPort.withName` |
 | The caller's reference is added as `callerReference` only when the details are a JSON object that does not already have one | `SessionNamedAuditEventPort.withCallerReference` |
 | Task 0114b: a decline's reason is never in the audit; `ACCESS_REQUEST_DECLINED` and `QUARANTINE_RELEASE_DECLINED` carry only `declineReasonGiven: true` (the text is kept on the request for the requester) | `AccessRequestService.decideOne`, `QuarantineService.decide` |
@@ -200,36 +214,58 @@ Actor types written: `USER` (a person), `SOURCE` (a sending system), `SYSTEM` (b
 
 ## Settings
 
-No property changes this area's behaviour. The limits (50/200 per page, 10,000 rows, 80 action codes, 200 reports in the register) are constants in `AuditQueryService` and `SealedAuditReportService`.
+The limits (50/200 per page, 10,000 rows, 80 action codes, 200 reports in the register) are constants in `AuditQueryService` and `SealedAuditReportService`. Task 0133, `AuditIntegrityConfiguration`:
+
+| Property (environment) | Default | What it does |
+|---|---|---|
+| `sdv.audit.anchor-folder` (`SDV_AUDIT_ANCHOR_FOLDER`) | blank: on a new install the start is refused (`SDV-AUD-021`, Q-25 (a): changeset 060 applied in the schema step's first run, `AuditIntegrityConfiguration.newInstall`); on an upgraded database anchors are off (warning `SDV-AUD-022`) | the folder of `vero-audit-anchors.log`; apart from the documents and the database backup, shared by every Vero of the installation |
+| `sdv.audit.first-check-delay-ms` | `60000` | the first incremental check after a start |
+| `sdv.audit.check-every-ms` | `300000` | the incremental check (new rows) |
+| `sdv.audit.full-check-cron` | `0 30 3 * * *` | the full check (every row) |
 
 ## Tests
 
-Backend (all in `backend/sdv-web/src/test`): `AuditExportTest`, `AuditLevelFilterTest`, `AuditReportControllerTest`, `AuditRolesTest`, `JdbcAuditActionFilterSqlTest`, `JdbcPageViewAuditRepositorySqlTest`, `ProblemsAndAuditRecordsTest`, `RecordOpenAuditTest`, `RestrictedNamesInAdminViewsTest`, `SealedAuditPostgresTest`, `SealedAuditReportServiceTest`, `SessionNamedAuditEventPortTest`, `DocumentViewerServicePageViewTest`, `DocumentViewerServicePreviewsTest`, `DocumentViewerCodesTest`, `StoredJsonBaselineTest`.
+Backend (all in `backend/sdv-web/src/test`): `AuditExportTest`, `AuditLevelFilterTest`, `AuditReportControllerTest`, `AuditRolesTest`, `JdbcAuditActionFilterSqlTest`, `JdbcPageViewAuditRepositorySqlTest`, `ProblemsAndAuditRecordsTest`, `RecordOpenAuditTest`, `RestrictedNamesInAdminViewsTest`, `SealedAuditPostgresTest`, `SealedAuditReportServiceTest`, `SessionNamedAuditEventPortTest`, task 0133: `AuditIntegrityPostgresTest` (edit, delete, insert, forge, re-order, cut-off with acknowledge, earlier rows, rollback, page views, key service down), `AuditWritePerfPostgresTest` (the write's cost with and without sealing), `AuditSealTest`, `FileAuditAnchorsTest`, `AuditIntegrityControllerTest`, `VeroMonitoringTest`, `DocumentViewerServicePageViewTest`, `DocumentViewerServicePreviewsTest`, `DocumentViewerCodesTest`, `StoredJsonBaselineTest`.
 
-Frontend: `frontend/sdv-ui/src/r7/auditReportWords.test.ts`; the screen tour `frontend/sdv-ui/e2e/sdv-screen-tour.spec.ts` visits the Audit screens. No unit test covers `auditWords.ts`.
+Frontend: `frontend/sdv-ui/src/r7/auditReportWords.test.ts`, `auditIntegrity.test.tsx` (task 0133); the screen tour `frontend/sdv-ui/e2e/sdv-screen-tour.spec.ts` visits the Audit screens. No unit test covers `auditWords.ts`.
 
 ## Source files
 
 `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditCsv.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditIntegrityService.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditQueryService.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/AuditSentences.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditCsv.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditPdf.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/audit/SealedAuditReportService.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditAnchors.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditChainReader.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditEventPort.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditQueryPort.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditReportRepository.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditSealKeys.java`
+`backend/sdv-application/src/main/java/com/sdv/platform/application/port/AuditSealer.java`
 `backend/sdv-application/src/main/java/com/sdv/platform/application/port/PageViewAuditPort.java`
 `backend/sdv-audit/src/main/java/com/sdv/platform/audit/AuditModule.java`
 `backend/sdv-domain/src/main/java/com/sdv/platform/domain/audit/AuditEvent.java`
 `backend/sdv-domain/src/main/java/com/sdv/platform/domain/audit/AuditOutcome.java`
+`backend/sdv-domain/src/main/java/com/sdv/platform/domain/audit/AuditSeal.java`
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/audit/JdbcAuditChain.java`
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/audit/JdbcAuditChainReader.java`
 `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/audit/JdbcAuditReportRepository.java`
+`backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/audit/JdbcAuditSealKeyStore.java`
 `backend/sdv-persistence/src/main/java/com/sdv/platform/persistence/business/JdbcPageViewAuditRepository.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/admin/AuditReportController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/audit/AuditIntegrityConfiguration.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/audit/AuditIntegrityController.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/audit/ChainSealKeys.java`
+`backend/sdv-web/src/main/java/com/sdv/platform/web/audit/FileAuditAnchors.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/security/SessionNamedAuditEventPort.java`
 `backend/sdv-web/src/main/java/com/sdv/platform/web/security/SessionNamedPageViewAuditPort.java`
+`frontend/sdv-ui/src/r7/AuditIntegrity.tsx`
 `frontend/sdv-ui/src/r7/AuditLog.tsx`
 `frontend/sdv-ui/src/r7/AuditReports.tsx`
+`frontend/sdv-ui/src/r7/auditIntegrityRules.ts`
 `frontend/sdv-ui/src/r7/auditReportWords.ts`
 `frontend/sdv-ui/src/r7/auditWords.ts`
 

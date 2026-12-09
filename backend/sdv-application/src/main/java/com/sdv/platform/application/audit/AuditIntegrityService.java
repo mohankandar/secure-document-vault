@@ -119,7 +119,12 @@ public class AuditIntegrityService {
             long[] back = wentBack.get(tenant);
             if (back != null) found.add(new Finding(tenant, Kind.HEAD_WENT_BACK, Long.toString(back[1])));
             List<Finding> unacknowledged = found.stream().filter(f -> !acks.containsKey(f.key())).toList();
-            report(tenant, unacknowledged);
+            try {
+                report(tenant, unacknowledged);
+            } catch (RuntimeException e) {
+                // The entity's own audit can't take the event (its key can't be read, say): its findings stay open on
+                // IT, Status and are written at the next check that can; the other entities are still checked.
+            }
             open.addAll(unacknowledged);
             if (unacknowledged.isEmpty()) anchor(head, now);
         }
@@ -133,7 +138,8 @@ public class AuditIntegrityService {
         Verified from = full ? null : verified.get(tenant);
         long expected = from == null ? 1 : from.seq() + 1;
         byte[] previous = from == null ? AuditSeal.NONE : from.seal();
-        Map<UUID, AuditSealKeys.SealKey> keyCache = new HashMap<>();
+        // A key that can't be read is asked for once per check, not once per row (a null is kept as "unknown").
+        Map<UUID, java.util.Optional<AuditSealKeys.SealKey>> keyCache = new HashMap<>();
         Map<Long, byte[]> sealAt = new HashMap<>();
         Set<Long> wanted = new java.util.HashSet<>();
         Instant lastAck = acks.values().stream().max(Instant::compareTo).orElse(Instant.MIN);
@@ -159,7 +165,7 @@ public class AuditIntegrityService {
                     broken = true;
                     continue;
                 }
-                AuditSealKeys.SealKey key = keyCache.computeIfAbsent(link.keyId(), id -> keyOrNull(tenant, id));
+                AuditSealKeys.SealKey key = keyCache.computeIfAbsent(link.keyId(), id -> java.util.Optional.ofNullable(keyOrNull(tenant, id))).orElse(null);
                 if (key == null) {
                     found.add(new Finding(tenant, Kind.UNKNOWN_KEY, Long.toString(link.chainSeq())));
                     previous = link.seal();

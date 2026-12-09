@@ -51,9 +51,12 @@ export function integrityHeadline(s: AuditIntegrity): { tone: 'g' | 'y' | 'r'; t
     return { tone: 'r', title: `The audit was changed outside ${PRODUCT_NAME}`, text: `${n} finding${n === 1 ? '' : 's'}. Change nothing in the database. If a database backup was restored, acknowledge it with the reason; otherwise treat it as a security incident.` }
   }
   if (s.state === 'NOT_CHECKED') return { tone: 'y', title: 'Not checked yet', text: `The first check runs a minute after ${PRODUCT_NAME} starts.` }
-  if (!s.anchorsOn || !s.keyed) {
-    const off = [!s.anchorsOn && 'anchors are off (no anchor folder)', !s.keyed && 'there is no key service'].filter(Boolean).join(' and ')
-    return { tone: 'y', title: 'Sealed, but only partly guarded', text: `Every audit row is sealed and chained, but ${off}. See the install guide, “Audit anchor folder”.` }
+  // Q-25 (a): what it means in one line, and how to set it.
+  if (!s.anchorsOn) {
+    return { tone: 'y', title: 'Sealed, but only partly guarded', text: `Anchors are off: cutting off the newest audit rows, or restoring an old database, would not show. Set SDV_AUDIT_ANCHOR_FOLDER to a folder of its own (install guide, “Audit anchor folder”) and start ${PRODUCT_NAME} again.${s.keyed ? '' : ' There is no key service either: someone with the database could recompute the seals.'}` }
+  }
+  if (!s.keyed) {
+    return { tone: 'y', title: 'Sealed, but only partly guarded', text: `There is no key service: someone with the database could recompute the seals. Run ${PRODUCT_NAME} with the key service.` }
   }
   return { tone: 'g', title: 'Every audit row is sealed and unchanged', text: 'Sealed with the key service and anchored outside the database.' }
 }

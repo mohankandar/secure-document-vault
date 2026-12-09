@@ -427,6 +427,29 @@ When the log stops work, every request but health is `503 SDV-ERS-001`, the jobs
 An entry that can't be finished (a share that is away) shows on Platform operations, Health, with its number and ID
 (`SDV-ERS-003`); later erasures wait for it.
 
+### Audit anchor folder: `SDV_AUDIT_ANCHOR_FOLDER`
+
+Every audit row is sealed with the entity's key from the key service and chained to the one before it (task 0133). Vero
+also writes each entity's chain end to `vero-audit-anchors.log` in this folder, outside the database, so that cutting off
+the newest audit rows, or restoring an old database, shows too. The audit check runs on new rows every 5 minutes and on every
+row at 03:30; what it finds is on IT › Status ("Audit integrity") and in Operations, Checks (`audit-integrity`).
+
+| Setting | Default | Value |
+|---|---|---|
+| `SDV_AUDIT_ANCHOR_FOLDER` | none. A new install doesn't start without it (`SDV-AUD-021`); a database upgraded from an earlier version starts with anchors off and a warning (`SDV-AUD-022`) until it is set | An absolute path |
+
+- **Not in a document volume and not the erase log folder**, nor one of them inside it (`SDV-AUD-021` stops the start).
+  **Not on the database's storage**, not in the database's backup: a restore must not bring old anchors back with it.
+- **The same folder for every Vero of one installation.** Backed up on its own.
+- Only the service account may write there; give it the same rights as the erase log folder above (Windows `icacls`, Linux
+  `install -d -o vero -g vero -m 700 /var/lib/vero/audit-anchors`). Nobody edits the file: a changed line is a finding.
+- **Moving it:** stop every Vero, move the file, change the setting, start.
+- **After a restore of the database alone** the check says the chain ends before the newest anchor (`SDV-AUD-018`). That is
+  expected: an IT admin acknowledges it on IT › Status with the reason, and the current end becomes the base. Any other
+  finding means the audit was changed outside Vero: [error codes](../api/error-codes.md), `SDV-AUD-018`.
+- An upgrade from a version before this one starts every entity's chain at the first start (a sealed `AUDIT_CHAIN_STARTED`
+  row that records how many rows came before, and their digest). Rows from before stay unsealed.
+
 ### How large a request may be
 
 | Setting | Default | Value |
@@ -540,6 +563,7 @@ section 5; those with a section of their own above are not repeated.
 | `SDV_TENANT_STATUS_CACHE_SECONDS` | `30` | How soon a suspended entity is refused, 0 to 60 |
 | `SDV_INTAKE_REQUESTS_PER_MINUTE` | `6000` | Intake requests a minute from one sending system, for each Vero process, 60 to 1,000,000. Above it: `SDV-SYS-018` with `Retry-After` |
 | `SDV_ERASE_LOG_FOLDER`, `SDV_BACKUP_RETENTION_DAYS` | none, `35` | "The erase log" above. The folder is required |
+| `SDV_AUDIT_ANCHOR_FOLDER` | none | "Audit anchor folder" above. Required on a new install; after an upgrade, a warning until it is set |
 | `SDV_RETENTION_DAILY_AT` | `02:00` | The daily cleanup, HH:mm in the server's time zone |
 | `SDV_RETENTION_CRON` | empty | For check scripts only. Leave empty |
 | `SDV_NOTIFICATIONS_ENABLED` | `true` | Notifications by e-mail, Teams and Slack ("Notifications" below). `false` switches them off; the schema step makes their tables either way |
@@ -846,7 +870,7 @@ After the schema step and setup. Unless `SDV_TENANT_FILE` and `SDV_VAULT_LOGIN_F
 folder**. Without `SDV_STORAGE_ALLOWED_ROOTS`, documents may be kept only in `data` there.
 
 Linux, as a service. `/etc/vero/vero.env` (owner root, mode 600) holds `SDV_DB_URL`, `SDV_DB_USERNAME`, `SDV_DB_PASSWORD`,
-`SDV_ERASE_LOG_FOLDER`, `SDV_KEY_SERVICE_ADDRESS`, `SDV_AUTH_MODE=enterprise-jwt`, the `SDV_AUTH_JWT_*` settings, `SDV_PUBLIC_URL`,
+`SDV_ERASE_LOG_FOLDER`, `SDV_AUDIT_ANCHOR_FOLDER`, `SDV_KEY_SERVICE_ADDRESS`, `SDV_AUTH_MODE=enterprise-jwt`, the `SDV_AUTH_JWT_*` settings, `SDV_PUBLIC_URL`,
 `SDV_OUTBOUND_ALLOW_INTERNAL_ADDRESSES=true` when the login system has an internal address (Vero reads its discovery document),
 and `JAVA_TOOL_OPTIONS` and `PLATFORM_OUTBOUND_PRIVATE_CA_FILE` if your own authority signed its certificate. The package's
 `service/vero.env.example` lists them. Then the service file (also in the package, `service/vero.service`):

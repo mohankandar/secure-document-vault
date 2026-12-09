@@ -110,25 +110,40 @@ public class JdbcAuditChain implements AuditSealer {
         });
     }
 
+    /**
+     * Seals what the transaction wrote. The chain's lock is held from here to the commit, so only what needs it runs
+     * under it: the rows are read back first; then per entity one SELECT ... FOR UPDATE of the head (the lock and the
+     * read) and one statement that inserts the seals and moves the head. The advisory lock is only for an entity
+     * without a chain yet (two first writers must not both start one).
+     */
     private void seal(Map<UUID, List<UUID>> pending) {
+        List<UUID> all = new ArrayList<>();
+        for (List<UUID> ids : pending.values()) all.addAll(ids);
+        Map<UUID, AuditSeal.StoredRow> stored = rows(all);
         List<UUID> tenants = new ArrayList<>(pending.keySet());
         tenants.sort(Comparator.comparing(UUID::toString));
         for (UUID tenant : tenants) {
             List<UUID> ids = pending.get(tenant);
             if (ids.isEmpty()) continue;
-            lock(tenant);
-            Head head = head(tenant);
-            if (head == null) head = startChain(tenant, ids);
+            Head head = lockedHead(tenant);
+            if (head == null) {
+                lock(tenant);
+                head = lockedHead(tenant);
+                if (head == null) head = startChain(tenant, ids);
+            }
             Long seen = lastSeen.get(tenant);
             if (seen != null && head.lastSeq < seen) headWentBack.accept(tenant, new long[]{head.lastSeq, seen});
-            Head end = sealRows(tenant, head, ids);
-            jdbc.update("""
-                    update audit_chain_heads set last_seq = :seq, last_seal = :seal, updated_at = now()
-                     where tenant_id = :tenant
-                    """, new MapSqlParameterSource("seq", end.lastSeq).addValue("seal", end.lastSeal).addValue("tenant", tenant));
+            Head end = sealRows(tenant, head, ids, stored);
             lastSeen.merge(tenant, end.lastSeq, Math::max);
         }
         pending.clear();
+    }
+
+    private Head lockedHead(UUID tenant) {
+        List<Head> rows = jdbc.query("select last_seq, last_seal, key_id from audit_chain_heads where tenant_id = :tenant for update",
+                new MapSqlParameterSource("tenant", tenant),
+                (rs, n) -> new Head(rs.getLong(1), rs.getBytes(2), rs.getObject(3, UUID.class)));
+        return rows.isEmpty() ? null : rows.get(0);
     }
 
     private void lock(UUID tenant) {
@@ -184,9 +199,8 @@ public class JdbcAuditChain implements AuditSealer {
 
     private record Sealed(UUID auditEventId, long seq, byte[] seal) { }
 
-    private Head sealRows(UUID tenant, Head head, List<UUID> ids) {
+    private Head sealRows(UUID tenant, Head head, List<UUID> ids, Map<UUID, AuditSeal.StoredRow> stored) {
         AuditSealKeys.SealKey key = keys.byId(tenant, head.keyId);
-        Map<UUID, AuditSeal.StoredRow> stored = rows(ids);
         List<Sealed> sealed = new ArrayList<>(ids.size());
         long seq = head.lastSeq;
         byte[] previous = head.lastSeal;
@@ -199,7 +213,21 @@ public class JdbcAuditChain implements AuditSealer {
             previous = AuditSeal.seal(key.secret(), tenant, seq, previous, row);
             sealed.add(new Sealed(id, seq, previous));
         }
-        insertSeals(tenant, key.keyId(), sealed);
+        // All but the last part on their own, the last part with the head's move: one statement for a usual write.
+        int last = Math.max(0, sealed.size() - CHUNK);
+        if (last > 0) insertSeals(tenant, key.keyId(), sealed.subList(0, last));
+        List<Sealed> rest = sealed.subList(last, sealed.size());
+        StringBuilder values = new StringBuilder();
+        MapSqlParameterSource p = new MapSqlParameterSource("tenant", tenant).addValue("key", key.keyId())
+                .addValue("seq", seq).addValue("seal", previous);
+        for (int i = 0; i < rest.size(); i++) {
+            if (i > 0) values.append(", ");
+            values.append("(:id").append(i).append(", :tenant, :seq").append(i).append(", :key, :seal").append(i).append(')');
+            p.addValue("id" + i, rest.get(i).auditEventId()).addValue("seq" + i, rest.get(i).seq()).addValue("seal" + i, rest.get(i).seal());
+        }
+        int moved = jdbc.update("with sealed as (insert into audit_seals(audit_event_id, tenant_id, chain_seq, key_id, seal) values "
+                + values + ") update audit_chain_heads set last_seq = :seq, last_seal = :seal, updated_at = now() where tenant_id = :tenant", p);
+        if (moved != 1) throw new InternalCheckFailed("The entity's audit chain head could not be moved.");
         return new Head(seq, previous, head.keyId);
     }
 

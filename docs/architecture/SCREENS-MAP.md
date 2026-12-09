@@ -402,6 +402,9 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
   - Calls: `GET /api/v1/admin/storage-volumes`, `GET /api/v1/admin/ingestion-sources`, `GET .../{id}/operations` (at most 20), `GET /api/v1/admin/login-connection`; the Problems tile reads the summary below. A part that didn't load says so on its tile; "Checking…" while it loads.
 - **Problems by kind:** `ProblemsBlock` with `role="tenantIt"` (see Platform operations › Problems), without the code column. Check again reads the summary, the tiles and the checks again.
 - **Checks:** `Checks` with `role="tenantIt"` (see Platform operations › Checks), with the diagnostic bundle.
+- **Audit integrity** (`AuditIntegrity.tsx`, words `auditIntegrityRules.ts`; task 0133, after the checks): a dot and headline ("Every audit row is sealed and unchanged", "Sealed, but only partly guarded" with what is off, "Not checked yet", or "The audit was changed outside Vero" with the count); each finding in words ("An audit row was changed", "The newest audit rows are gone (…)") with its place ("chain no. 7", "chain no. 5 to 9", "chain no. 13, anchored <time>"), a cut-off end adding "usually a restore of the database alone"; "Last checked <time> (every row | new rows)" and Check now.
+  - **Acknowledge…** (only with `CONFIGURE_TENANT_AUTH`): a dialog naming the finding, saying to acknowledge only what can be explained, a Reason (1–500, counter); toast "Finding acknowledged".
+  - **Calls:** `GET /api/v1/operations/audit-integrity`, `POST …/check`, `POST …/acknowledge` (`SDV-AUD-020`). **Loading:** `SkeletonRows`. **Error:** `ErrorCard` "The audit check didn't load."; a refused acknowledgement in a callout.
 - **Access granted to you and to support** (`ItAccess.tsx`; tasks 0113 and 0116; board ItAdmin "Status", IpadV2):
   - **Let IT look:** each open look given to this IT admin: "Let IT look · a document · Granted by … · “reason” · N min left", Open read-only. None: "Let IT look: nobody has let you look at a document right now." The server's list carries no document name, so the row can't name it; the opened look does.
   - **Support session** (only with `CONFIGURE_TENANT_AUTH` in the session): open: "Support session · open · Granted by … · “reason” · 3 h 12 min left" and End now (a dialog "End the support session now?", Keep it / End now; toast "Support session ended"). None: "Support session: none active" and "Grant support a session…".
@@ -696,6 +699,8 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
 - `frontend/sdv-ui/src/r7/viewerRules.ts`
 - `frontend/sdv-ui/src/r7/ItLook.tsx`
 - `frontend/sdv-ui/src/r7/itLookRules.ts`
+- `frontend/sdv-ui/src/r7/AuditIntegrity.tsx`
+- `frontend/sdv-ui/src/r7/auditIntegrityRules.ts`
 - `frontend/sdv-ui/src/r7/ItAccess.tsx`
 - `frontend/sdv-ui/src/r7/ItStatus.tsx`
 - `frontend/sdv-ui/src/r7/itStatusRules.ts`

@@ -226,6 +226,19 @@ sdv:
   busy:
     retry-after-seconds: ${SDV_BUSY_RETRY_AFTER_SECONDS:5}
 
+  # Task 0133 (VSEC-14, docs/design/AUDIT-INTEGRITY.md): the sealed audit chain. anchor-folder holds vero-audit-anchors.log,
+  # the chain ends written outside the database; it must be apart from the document volumes, the erase log folder and the
+  # database backup, and shared by every Vero of the installation. Blank on a new install: Vero does not start
+  # (SDV-AUD-021). Blank on an upgraded database: anchors off (a warning, SDV-AUD-022), so cutting off the newest audit
+  # rows or restoring an old database is not found. Inside a volume or the erase log folder: Vero does not start
+  # (SDV-AUD-021). The check runs on new rows every check-every-ms (after
+  # first-check-delay-ms) and on every row at full-check-cron (server time).
+  audit:
+    anchor-folder: ${SDV_AUDIT_ANCHOR_FOLDER:}
+    first-check-delay-ms: 60000
+    check-every-ms: 300000
+    full-check-cron: "0 30 3 * * *"
+
   # Task 0132: background jobs' timings, read by their schedulers; not set here, so the code's defaults (shown) apply.
   # Set one as sdv.<name> (or SDV_<NAME> in the environment) only when support asks.
   #   redaction.held-initial-delay-ms: 20000      held-redaction sweep: wait after start (RedactionRecoveryScheduler)

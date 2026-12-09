@@ -149,7 +149,9 @@ class AuditWritePerfPostgresTest {
     }
 
     private static long count(UUID tenant) {
-        Long n = jdbc.getJdbcTemplate().queryForObject("select count(*) from audit_events where tenant_id = '" + tenant + "'", Long.class);
+        // The test's own rows: the sealed tenant's chain also gets its start marker (AUDIT_CHAIN_STARTED) at the first write.
+        Long n = jdbc.getJdbcTemplate().queryForObject("select count(*) from audit_events where tenant_id = '" + tenant
+                + "' and action = 'DOCUMENT_VIEW_OPENED'", Long.class);
         return n == null ? 0 : n;
     }
 

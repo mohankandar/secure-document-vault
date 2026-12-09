@@ -12,7 +12,9 @@ describe('audit integrity words', () => {
   it('says fine only when keyed, anchored and without findings', () => {
     expect(integrityHeadline(base).tone).toBe('g')
     expect(integrityHeadline({ ...base, anchorsOn: false })).toMatchObject({ tone: 'y', title: 'Sealed, but only partly guarded' })
-    expect(integrityHeadline({ ...base, anchorsOn: false }).text).toContain('anchors are off')
+    expect(integrityHeadline({ ...base, anchorsOn: false }).text).toMatch(/^Anchors are off: .* would not show\. Set SDV_AUDIT_ANCHOR_FOLDER /)
+    expect(integrityHeadline({ ...base, anchorsOn: false }).text).not.toContain('key service')
+    expect(integrityHeadline({ ...base, anchorsOn: false, keyed: false }).text).toContain('no key service either')
     expect(integrityHeadline({ ...base, keyed: false }).text).toContain('no key service')
     expect(integrityHeadline({ ...base, state: 'NOT_CHECKED', checkedAt: null }).title).toBe('Not checked yet')
     expect(integrityHeadline({ ...base, state: 'FAILED', findings: [{ finding: 'k', kind: 'CHANGED_ROW', where: '7' }] })).toMatchObject({ tone: 'r' })

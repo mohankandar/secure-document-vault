@@ -363,6 +363,9 @@ Task 0110b, support session (`docs/product/ROLES-AND-ACCESS.md` section 6). Scre
 
 | Method | Path | Roles/capability allowed | What it does | Service it calls | Audit event |
 |---|---|---|---|---|---|
+| GET | `/api/v1/operations/audit-integrity` | `VIEW_TECHNICAL_FAILURES` | Task 0133: the audit check's last result for the person's entity (`state` NOT_CHECKED/OK/FAILED, `checkedAt`, `full`, `keyed`, `anchorsOn`, `findings` with `finding`, `kind`, `where`). | `AuditIntegrityController.status` › `AuditIntegrityService.status` | none |
+| POST | `/api/v1/operations/audit-integrity/check` | same | Check now: a full check; answers like the GET. | `AuditIntegrityService.checkNow` | `AUDIT_INTEGRITY_CHECKED` (and `AUDIT_INTEGRITY_FAILED` once per new finding) |
+| POST | `/api/v1/operations/audit-integrity/acknowledge` | `CONFIGURE_TENANT_AUTH` (IT Admin) | Body `finding`, `reason` (1–500): accepts an open finding of the person's entity, such as a database restore (`SDV-AUD-020`). | `AuditIntegrityService.acknowledge` | `AUDIT_INTEGRITY_ACKNOWLEDGED` |
 | GET | `/api/v1/operations/checks` | `VIEW_TECHNICAL_FAILURES` | The dependency checks; while not working, each check's code and values, never a sentence (task 0126; words in `checkWords.ts`). | platform-core `DependencyStatus.results` (Vero's checks in `VeroMonitoringConfiguration`) | none |
 | GET | `/api/v1/operations/diagnostic-bundle` | same | A zip for support, with key-service settings removed. | platform-core `DiagnosticBundles.write`, `KeyServiceSettingsFilter` | `DIAGNOSTIC_BUNDLE_DOWNLOADED` |
 

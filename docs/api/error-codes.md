@@ -604,10 +604,10 @@ Task 0050. The sealed audit report: a Business Admin or IT Admin generates it fo
 - **What the user should do:** refresh IT › Status, then acknowledge the finding shown there with a reason.
 - **What support should tell the customer:** this is working as intended: every acknowledgement names one finding and says why.
 
-### SDV-AUD-021: the audit anchor folder is in the wrong place
+### SDV-AUD-021: the audit anchor folder is missing on a new install, or in the wrong place
 
 - **HTTP status:** none: Vero does not start; the start-up log names the code.
-- **Meaning:** `SDV_AUDIT_ANCHOR_FOLDER` (`sdv.audit.anchor-folder`) is inside a document volume or the erase log folder, one of them is inside it, or Vero can't make the folder. The anchors must be kept apart from the documents and from the database's backup, or a restore would bring old anchors back with them.
+- **Meaning:** on a new install (the schema step applied changeset 060 with the first changeset) `SDV_AUDIT_ANCHOR_FOLDER` is not set; an upgraded database starts without it and warns (`SDV-AUD-022`). Or `SDV_AUDIT_ANCHOR_FOLDER` (`sdv.audit.anchor-folder`) is inside a document volume or the erase log folder, one of them is inside it, or Vero can't make the folder. The anchors must be kept apart from the documents and from the database's backup, or a restore would bring old anchors back with them.
 - **What the user should do:** IT sets the folder to one of its own (shared by every Vero of the installation), moves `vero-audit-anchors.log` there if there is one, and starts Vero again.
 - **What support should tell the customer:** see the install guide, "Audit anchor folder".
 

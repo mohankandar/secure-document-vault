@@ -8,7 +8,7 @@ V1 is **single-region, HA-ready**. Multi-region active-active is not part of V1.
 
 ## 1. Recovery set
 
-A usable SDV recovery point consists of four coordinated parts (the erase log is **not** one of them: it is backed up on its own and never restored with the rest, section 10):
+A usable SDV recovery point consists of four coordinated parts (the erase log and the audit anchor folder are **not** among them: each is backed up on its own and never restored with the rest, section 10):
 
 | Component | Required recovery content |
 |---|---|
@@ -144,6 +144,10 @@ encrypted storage of the same time together**; the log stays as it is now. Only 
    It erases again everything erased after the backup, checks that nothing in the log can be read, and ends with 0; with 1 and
    the code when something is left: fix it and run the same command again. It is always safe to repeat.
 4. Start Vero. Readiness is 200.
+5. The audit anchor folder (`SDV_AUDIT_ANCHOR_FOLDER`) is never restored with the database either. After a restore of the
+   database the audit check says the chain ends before the newest anchor (IT › Status, "Audit integrity", `SDV-AUD-018`).
+   An IT admin acknowledges that finding with the restore's reason; the chain's current end becomes the base. Any other
+   finding is not caused by the restore: treat it as a security incident.
 
 - **Only the storage was restored:** nothing shows at the start. Run step 3 before users come back.
 - **A document that was redacted after the backup** is erased by the replay: the backup has its original, and the redacted

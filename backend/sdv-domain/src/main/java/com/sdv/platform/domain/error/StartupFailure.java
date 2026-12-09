@@ -57,7 +57,7 @@ public final class StartupFailure extends RuntimeException {
             case SYS_010 -> "The install's default time zone is not valid.";
             case SYS_012 -> "Start-up work that needs the database couldn't be done.";
             case ERS_002 -> "The erase log is in a document volume.";
-            case AUD_021 -> "The audit anchor folder is in a document volume or the erase log folder, or can't be made.";
+            case AUD_021 -> "The audit anchor folder is not set on a new install, is in a document volume or the erase log folder, or can't be made.";
             case KEY_001 -> "Encryption is switched off (SDV_CRYPTO_ENABLED=false).";
             default -> "Vero can't start.";
         };

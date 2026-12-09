@@ -142,6 +142,19 @@ own; a caller's `X-Correlation-Id` is logged beside it.
 
 The **Audit report** tab makes a sealed copy of the audit, as for the Business Admin.
 
+## Audit integrity
+
+Every audit row is sealed with your entity's key and chained to the one before it; the chain's end is also written outside
+the database, to the audit anchor folder (`SDV_AUDIT_ANCHOR_FOLDER`, runbook "Audit anchor folder"). IT › Status, **Audit
+integrity**, shows the last check: every row unchanged, only partly guarded (no anchor folder or no key service), or what was
+found, by chain number. **Check now** checks every row; the check also runs by itself every 5 minutes and nightly.
+
+- **After a restore of the database** the newest rows are gone from the chain. Click **Acknowledge…** on that finding and give
+  the reason (the restore and its ticket). The finding and your reason stay in the audit.
+- **Anything else** means somebody changed the audit outside Vero. Change nothing in the database, download the diagnostic
+  bundle, and hand it to your security team ([error codes](../api/error-codes.md), `SDV-AUD-018`).
+- The audit export and the sealed audit report carry each row's chain number and seal.
+
 ## Support sessions and "Let IT look"
 
 **Support session.** The vendor's Platform Operations see nothing in your entity unless you let them in: open a support
@@ -176,6 +189,8 @@ Before this version in particular:
 - **Time zones are identity's** (task 0081): `SDV_DEFAULT_TIME_ZONE` is gone. Before the upgrade, set the customer's zone
   to the value it had (IT › Notifications, or the setup file's `timeZone`); an entity's own zone moves by itself. The schema step adds the
   notifications tables (runbook, "Notifications").
+- **`SDV_AUDIT_ANCHOR_FOLDER`** (task 0133): set it to a folder of its own (runbook, "Audit anchor folder"). Without it Vero
+  starts and warns (`SDV-AUD-022`); every entity's audit chain starts at the first start after the upgrade.
 - **`SDV_ERASE_LOG_FOLDER` is required:** an absolute folder outside the documents and the database's storage, backed up on its
   own (runbook, "The erase log"). After a restore, the erase replay comes before any work (backup runbook, "Restore").
 - `SDV_STORAGE_ALLOWED_ROOTS`, if new volumes will be outside `data`. Existing volumes stay usable.

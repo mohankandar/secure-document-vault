@@ -270,4 +270,37 @@ class AuditIntegrityPostgresTest {
             keyService.down(false);
         }
     }
+
+    /**
+     * An entity whose key this key service can't unwrap (made by another one): the check doesn't stop, names the rows
+     * UNKNOWN_KEY for that entity only, and the other entities are still checked. Found when the performance test's
+     * entity, keyed by its own test key service, was in the same database.
+     */
+    @Test
+    void anEntityWhoseKeyCantBeReadDoesNotStopTheCheck() {
+        UUID clean = entityWithAChain("clean-beside-foreign");
+        UUID foreign = UUID.randomUUID();
+        sql("insert into tenants(tenant_id, tenant_key, display_name, status) values ('" + foreign + "', 'foreign-"
+                + foreign.toString().substring(0, 8) + "', 'Audit integrity foreign key', 'ACTIVE')");
+        ChainSealKeys otherKeys = new ChainSealKeys(new InMemoryKeyService().createKeysOnDemand(), CUSTOMER, new JdbcAuditSealKeyStore(jdbc), transactions);
+        JdbcFoundationRepository other = new JdbcFoundationRepository(jdbc, new JdbcAuditChain(jdbc, transactions, otherKeys, Clock.systemUTC(), (t, v) -> { }));
+        for (int i = 0; i < 3; i++) other.append(event(foreign, "DOCUMENT_VIEW_OPENED", i));
+
+        List<AuditIntegrityService.Finding> all = integrity.check(true).findings();
+        assertTrue(all.stream().anyMatch(f -> f.tenantId().equals(foreign) && f.kind() == AuditIntegrityService.Kind.UNKNOWN_KEY), all.toString());
+        assertEquals(List.of(), findings(clean, true), "the other entity is still checked, and clean");
+    }
+
+    /** Q-25 (a): a new install is changeset 060 applied in the first changeset's run; set both ways, then rolled back. */
+    @Test
+    void aNewInstallIsTheSchemaStepsFirstRun() {
+        tx.executeWithoutResult(status -> {
+            sql("update databasechangelog set deployment_id = 'upgrade-run' where id = '060-audit-integrity'");
+            assertEquals(false, com.sdv.platform.web.audit.AuditIntegrityConfiguration.newInstall(jdbc), "060 in a later run: an upgrade");
+            sql("update databasechangelog set deployment_id = (select deployment_id from databasechangelog order by orderexecuted limit 1) "
+                    + "where id = '060-audit-integrity'");
+            assertEquals(true, com.sdv.platform.web.audit.AuditIntegrityConfiguration.newInstall(jdbc), "060 in the first run: a new install");
+            status.setRollbackOnly();
+        });
+    }
 }
