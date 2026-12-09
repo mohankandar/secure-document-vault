@@ -23,8 +23,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,7 +30,6 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -232,7 +229,7 @@ public class StorageReportService {
         csv.row("Held back from deletion", "Quarantine", "All levels", "Documents", r.heldBack().quarantine());
         csv.row("Held back from deletion", "Legal hold and quarantine", "All levels", "Documents", r.heldBack().both());
         byte[] bytes = csv.out.toString().getBytes(StandardCharsets.UTF_8);
-        String fingerprint = sha256(bytes);
+        String fingerprint = ReportFingerprint.sha256(bytes);
         UUID reference = UUID.randomUUID();
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("reference", reference.toString());
@@ -307,14 +304,6 @@ public class StorageReportService {
             return JSON.writeValueAsString(details);
         } catch (JacksonException ex) {
             throw InternalCheckFailed.auditNotWritten("The export could not be audited, so it was not made.", ex);
-        }
-    }
-
-    private static String sha256(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new InternalCheckFailed("SHA-256 is not available.");
         }
     }
 

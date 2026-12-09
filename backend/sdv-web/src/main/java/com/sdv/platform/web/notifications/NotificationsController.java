@@ -76,8 +76,9 @@ public class NotificationsController {
     public record ZoneRequest(String timeZone) { }
     public record RecipientRequest(String role, String userId, String email) { }
 
-    /** ownZone: the entity's own (business) or the customer's (IT); effectiveZone: the one messages and reports use. */
+    /** customerZone: the customer's time zone (null: UTC). */
     public record ItView(NotificationSettingsService.Channels channels, String customerZone) { }
+    /** ownZone: the entity's own time zone (null: it follows customerZone, the customer's). */
     public record BusinessView(List<NotificationSettingsService.EventRow> events, List<NotificationSettingsService.Destination> channels,
                                boolean channelsConnected, String ownZone, String customerZone) { }
 

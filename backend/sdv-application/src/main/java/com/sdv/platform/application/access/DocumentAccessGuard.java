@@ -242,10 +242,8 @@ public class DocumentAccessGuard {
     private void refuse(Document document, SensitivityLevel level, Attempt attempt, SdvErrorCode code,
                         Clearance clearance, String actorId, String correlationId) {
         try {
-            String roles = clearance.roles().isEmpty() ? ""
-                    : ",\"roles\":[" + clearance.roles().stream()
-                    .filter(r -> r.matches("[A-Z_]{1,80}"))
-                    .map(r -> "\"" + r + "\"").collect(Collectors.joining(",")) + "]";
+            // Task 0132: the same field as every access event (sorted, each role once, none when none is known).
+            String roles = AuditRoles.field(clearance);
             audit.append(new AuditEvent(
                     UUID.randomUUID(), document.tenantId(), "USER", actorId,
                     REFUSED_ACTION, "DOCUMENT", document.documentId().toString(),

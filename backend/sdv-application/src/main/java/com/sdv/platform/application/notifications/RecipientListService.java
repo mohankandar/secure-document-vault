@@ -75,7 +75,8 @@ public class RecipientListService {
 
     /**
      * A list entry as the screen shows it. The address is shown to the admin who keeps the list, and nowhere else.
-     * confirmed (task 0100): the person held the role at their last sign-in; only confirmed entries get messages.
+     * confirmed (task 0100): the person held the role at their last sign-in; only confirmed entries get role
+     * messages (a requester's own decision e-mail goes to their address on any list entry: ListRecipients.person).
      */
     public record View(UUID recipientId, String role, String userId, String email, String addedBy, Instant addedAt, boolean confirmed) {
         static View of(Entry e, boolean confirmed) {

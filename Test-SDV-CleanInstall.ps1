@@ -15,7 +15,7 @@
        with SDV-SYS-006 or SDV-KEY-001 and no stack trace, and never opens its port.
     1. Start Vero (no local profile, production context) against the empty database: the start stops (task 0074: platform-core's tables are
        missing) with the "older" message in the log.
-       Task 0041: the schema step also runs platform-core's identity and licensing tables (their own Flyway runs).
+       Task 0041: the schema step also runs platform-core's five runs: identity, licensing, fields, erase log and notifications (their own Flyway runs).
     2. Schema step: status, sql (to a file, changes nothing), update.
     3. Start again: it serves, as the read/write user, and the tenants table is empty (no seed data).
     4. Start again: nothing new is applied, and the start is quick.

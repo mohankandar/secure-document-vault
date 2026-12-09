@@ -16,8 +16,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Task 0025 (changeset 025). Lists of role names, rule ids and login groups are stored as comma-separated text: none
- * of them can hold a comma (role names and rule ids are fixed; login groups are read from a comma-separated setting).
+ * Task 0025 (changeset 025). Lists of role names and rule ids are stored as comma-separated text: neither can hold a
+ * comma (both are fixed).
  */
 @Repository
 public class JdbcRoleGovernanceRepository implements RoleGovernancePort {

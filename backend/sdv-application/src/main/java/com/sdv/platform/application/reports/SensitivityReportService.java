@@ -319,7 +319,7 @@ public class SensitivityReportService {
 
     /**
      * from/to/today: days in the tenant's time zone (the period; documents are counted as they are now).
-     * timeZoneSource: TENANT or INSTALL_DEFAULT. primaryIdentifierLabel: the display name of the primary identifier
+     * timeZoneSource: ENTITY, CUSTOMER or NONE (UTC), as TenantZone says. primaryIdentifierLabel: the display name of the primary identifier
      * most sending systems use ("Contract number"), null when none has one. sendingSystems: for the filter.
      */
     public record SensitivityReport(String from, String to, String today, String timeZone, String timeZoneSource,

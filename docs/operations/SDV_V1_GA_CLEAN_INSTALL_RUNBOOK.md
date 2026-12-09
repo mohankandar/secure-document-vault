@@ -817,7 +817,7 @@ the earlier version does not start on the new tables (`IDN_VERSION_NEWER`), and 
    (Linux: `./update-sdv-schema.sh status --url … --username vero_owner`). A first install lists every changeset.
 3. **Review** (if your team reviews SQL first): `.\Update-SDV-Schema.ps1 sql -Output .\vero-<version>.sql`.
    Read it, then either run it yourselves as the owner, or go on to step 4. If you run it yourselves:
-   - don't wrap the whole file in one transaction (for example, no `psql -1`): changeset 018 builds indexes with
+   - don't wrap the whole file in one transaction (for example, no `psql -1`): changesets 018 and 031 build indexes with
      `CREATE INDEX CONCURRENTLY`, which can't run inside a transaction;
    - the file also records each changeset in `databasechangelog`; that table is how Vero checks the version.
    - the file starts with platform-core's identity and licensing SQL. Vero checks their versions in

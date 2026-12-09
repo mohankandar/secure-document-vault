@@ -3,7 +3,8 @@ package com.sdv.platform.application.approvals;
 /**
  * Task 0028: what an access request asks for. PRINT and DOWNLOAD (a Restricted Steward, one Highly Confidential
  * document, one use) and LOWER_LEVEL (a document's own level) are about one document; LOWER_RECORD_LEVEL is about a
- * whole record (contract, patient file).
+ * whole record (contract, patient file). REDACT_HELD (redact a document on legal hold, task 0066) and RELEASE_HOLD
+ * (release a legal hold, task 0071) are about one document too.
  */
 public enum AccessRequestKind {
     PRINT(Scope.DOCUMENT),

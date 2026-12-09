@@ -55,11 +55,11 @@ public class BusinessExperienceService {
     /** "Anywhere" text, after trimming (task 0022). */
     static final int ANYWHERE_MIN_LENGTH = 2;
     static final int ANYWHERE_MAX_LENGTH = 100;
-    /** Rank of an anywhere match, lower is better; must match the order the search SQL uses. */
-    static final int RANK_EXACT_IDENTIFIER = 0;
-    static final int RANK_EXACT = 1;
-    static final int RANK_STARTS_WITH = 2;
-    static final int RANK_CONTAINS = 3;
+    /** Rank of an anywhere match: BusinessRecordRepository.RANK_*, the ones the search SQL uses. */
+    static final int RANK_EXACT_IDENTIFIER = BusinessRecordRepository.RANK_EXACT_IDENTIFIER;
+    static final int RANK_EXACT = BusinessRecordRepository.RANK_EXACT;
+    static final int RANK_STARTS_WITH = BusinessRecordRepository.RANK_STARTS_WITH;
+    static final int RANK_CONTAINS = BusinessRecordRepository.RANK_CONTAINS;
     static final int RECENT_DEFAULT_LIMIT = 8;
     static final int RECENT_MAX_LIMIT = 20;
     /** At most this many of the person's newest view events are read for Recently viewed. */
@@ -964,7 +964,7 @@ public class BusinessExperienceService {
     }
 
     private void requireActiveTenant(UUID tenantId) {
-        var tenant = ActiveTenant.require(tenants, tenantId);
+        ActiveTenant.require(tenants, tenantId);
     }
 
     private IngestionSource requireSource(UUID tenantId, UUID sourceId) {

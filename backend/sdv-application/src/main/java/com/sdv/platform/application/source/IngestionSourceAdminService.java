@@ -120,7 +120,7 @@ public class IngestionSourceAdminService {
     }
 
     private void requireActiveTenant(UUID tenantId) {
-        var tenant = ActiveTenant.require(tenants, tenantId);
+        ActiveTenant.require(tenants, tenantId);
     }
 
     private static void validateSourceKey(String value) {

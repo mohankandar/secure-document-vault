@@ -19,7 +19,7 @@ spring:
   liquibase:
     # Starting Vero changes nothing in the database, in every profile (task 0041, owner answer 10: local too). The
     # database team applies changesets with the schema step (Update-SDV-Schema.ps1 / update-sdv-schema.sh, always
-    # context "production"), which also runs platform-core's identity and licensing runs; DatabaseSchemaCheck refuses
+    # context "production"), which also runs platform-core's five runs (identity, licensing, fields, erase log, notifications); DatabaseSchemaCheck refuses
     # to serve until the database matches.
     enabled: false
     change-log: classpath:db/changelog/db.changelog-master.yaml

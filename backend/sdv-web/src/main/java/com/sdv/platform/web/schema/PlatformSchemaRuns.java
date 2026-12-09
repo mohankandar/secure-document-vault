@@ -17,8 +17,8 @@ import java.util.List;
 
 /**
  * Task 0041: the schema step's platform-core runs (owner answer 1, item 2): identity ({@code db/platform/identity},
- * history {@code idn_schema_history}) and licensing tables only ({@code db/platform/licensing}, history
- * {@code lic_schema_history}). Each is its own Flyway run beside Liquibase, with its own history table, as the
+ * history {@code idn_schema_history}), licensing ({@code db/platform/licensing}, history
+ * {@code lic_schema_history}), fields, erase log and notifications: the five of SchemaVersion.PLATFORM_RUNS (task 0132). Each is its own Flyway run beside Liquibase, with its own history table, as the
  * platform-core install guides say. Never at startup; only the schema step runs them, as the database owner.
  * <p>
  * Vero's schema already holds Liquibase's tables, so Flyway sees a schema that is not empty. Each run therefore starts

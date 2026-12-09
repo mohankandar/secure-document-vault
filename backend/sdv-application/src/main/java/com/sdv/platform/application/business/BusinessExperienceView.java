@@ -58,6 +58,7 @@ public final class BusinessExperienceView {
         }
     }
 
+    /** truncated: kept for older callers; always equal to hasMore. */
     public record SearchResponse(
             UUID sourceId,
             List<RecordSummary> records,

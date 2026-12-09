@@ -84,10 +84,7 @@ public class PlatformFieldRepository implements MetadataFieldDefinitionRepositor
 
     /** Every field the system sends, in one read. */
     private Map<String, SourceField> sourceFields(UUID entity, UUID source) {
-        Map<String, SourceField> out = new TreeMap<>();
-        db.query("select f.field_key, x.value from fld_field_definition f join fld_field_extension x on x.definition_id = f.definition_id and x.name = ? where f.entity_uuid = ? and f.product_code = ?",
-                rs -> { out.put(rs.getString(1), SourceField.parse(rs.getString(2))); }, SourceField.name(source), entity, VeroProduct.CODE);
-        return out;
+        return SourceField.all(db, entity, source);
     }
 
     private SourceField sourceField(UUID entity, String key, UUID source) {

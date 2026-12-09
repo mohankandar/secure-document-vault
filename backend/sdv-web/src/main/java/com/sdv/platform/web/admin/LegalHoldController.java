@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * Task 0027 (R2): legal holds for the Business Admin (MANAGE_LEGAL_HOLD). Anyone else is refused with SDV-HLD-001
- * (and the refusal is audited as AUTHORIZATION_DENIED). No screen uses these yet; the V1 screens will.
+ * (and the refusal is audited as AUTHORIZATION_DENIED). The Legal holds screen (LegalHolds.tsx) uses them.
  * <ul>
  *   <li>{@code GET /documents?identifier=…}: the documents of the record with this primary identifier;</li>
  *   <li>{@code GET ?after=…}: holds in place, 50 a page ({@code {items, next, total}}, task 0118);</li>

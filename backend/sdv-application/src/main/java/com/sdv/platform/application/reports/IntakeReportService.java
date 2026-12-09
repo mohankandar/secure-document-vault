@@ -365,7 +365,7 @@ public class IntakeReportService {
                          Instant end, UUID sourceId, List<SendingSystem> systems) { }
 
     /**
-     * from/to/today: days in the tenant's time zone. timeZoneSource: TENANT (its own setting) or INSTALL_DEFAULT.
+     * from/to/today: days in the tenant's time zone. timeZoneSource: ENTITY (its own zone), CUSTOMER (the customer's) or NONE (UTC), as TenantZone says.
      * primaryIdentifierLabel: the display name of the primary identifier most deliveries use ("Contract number"), null
      * when none has one. sendingSystems: every sending system of the tenant, for the filter.
      */

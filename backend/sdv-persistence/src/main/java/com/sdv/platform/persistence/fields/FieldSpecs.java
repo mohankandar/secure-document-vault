@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** Task 0077: Vero's field settings as a platform-fields definition and back, as docs/design/case-fields.md maps them. */
+/** Task 0077: Vero's field settings as a platform-fields definition and back, as the search-field section of docs/architecture/RECORDS-SEARCH-MAP.md describes them. */
 final class FieldSpecs {
     private FieldSpecs() { }
 

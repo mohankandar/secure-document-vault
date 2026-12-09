@@ -52,6 +52,7 @@ public class SecurityConfiguration {
         // Task 0038: every refused sign-in gets a coded answer (SignInAnswers), in every mode.
         AuthenticationEntryPoint entryPoint = SignInAnswers.entryPoint(mode);
         http
+                // CSRF off: the sign-in travels in the Authorization header, never in a cookie.
                 .csrf(csrf -> csrf.disable())
                 // Task 0070: no other origin is ever allowed: a preflight is refused (an empty configuration allows nothing),
                 // any other request is answered without a permission. Spring Framework 7 no longer does either by itself.

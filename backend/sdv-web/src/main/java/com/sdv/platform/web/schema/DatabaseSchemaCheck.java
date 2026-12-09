@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 /**
  * Startup check of the database against this version. It never changes the database.
  *
- * Local mode migrates at startup (Liquibase, application-local.yml), so there is nothing to check. Every other start
+ * No start migrates the database, local included (task 0041, owner answer 10). Every start
  * reads Liquibase's record of applied changesets. When the database is older or newer, Vero keeps running but serves
  * only its health and system information (SchemaGateFilter), and the background jobs stay off, until it is restarted
  * against a matching database.

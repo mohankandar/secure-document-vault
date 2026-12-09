@@ -571,7 +571,7 @@ Task 0050. The sealed audit report: a Business Admin or IT Admin generates it fo
 
 ### SDV-AUD-016: the report could not be recorded
 
-- **HTTP status:** 500. Sent by `POST /api/v1/audit-reports`.
+- **HTTP status:** none: not sent. A report that can't be recorded answers 500 `SDV-SYS-017` (task 0132 checked: `SealedAuditReportService` uses `InternalCheckFailed.auditNotWritten`); this code stays listed.
 - **Meaning:** the report or its audit event could not be written, so the report was not handed out (fail closed). Nothing is in the register.
 - **What the user should do:** try again in a few minutes. If it keeps happening, tell your IT team the reference shown.
 - **What support should tell the customer:** check the database from the log line with the reference; the report can be generated again once it works.
@@ -579,7 +579,7 @@ Task 0050. The sealed audit report: a Business Admin or IT Admin generates it fo
 ### SDV-AUD-017: audit records can't be changed or removed
 
 - **HTTP status:** none: this is the database's own refusal, in the message of the refused statement. If Vero itself ever met it, the answer is a 500 with a reference.
-- **Meaning:** the audit trail (`audit_events`) and the report register (`audit_reports`) are append-only. Since changeset 037, triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` for everyone, the owner included, and the running app's user has only `SELECT` and `INSERT` on them.
+- **Meaning:** the audit trail (`audit_events`) and the report register (`audit_reports`) are append-only. Since changeset 037, triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` for everyone, the owner included, and the running app's user has only `SELECT` and `INSERT` on them. Since changeset 052, `first_start_attempts` too: `UPDATE` and `TRUNCATE` are always refused, `DELETE` while no entity is active.
 - **What the user should do:** nothing. Audit records are kept as they were written.
 - **What support should tell the customer:** this is working as intended. Clean-up or test scripts that delete audit rows must leave them; the database will not remove them.
 
@@ -1002,7 +1002,7 @@ secret.
 ### SDV-NTF-003: already on the list
 
 - **HTTP status:** 409.
-- **Meaning:** the person is on that list for that role already, or the list has 500 entries, the most it holds. Nothing was changed.
+- **Meaning:** the person is on that list for that role already, or the entity's lists hold 500 people, all roles counted together, the most they hold. Nothing was changed.
 - **What the user should do:** to change an address, remove the entry and add it again.
 - **What support should tell the customer:** use a role's list for the people who should be told; a mailbox shared by a team can be one entry.
 

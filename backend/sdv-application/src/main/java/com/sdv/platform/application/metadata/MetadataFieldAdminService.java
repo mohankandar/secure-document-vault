@@ -263,7 +263,7 @@ public class MetadataFieldAdminService {
     }
 
     private void requireSource(UUID tenantId, UUID sourceId) {
-        var tenant = ActiveTenant.require(tenants, tenantId);
+        ActiveTenant.require(tenants, tenantId);
         sources.findById(tenantId, sourceId)
                 .orElseThrow(() -> new NoSuchElementException("Ingestion source not found."));
     }
