@@ -6,7 +6,7 @@
 
     <groupId>com.sdv.platform</groupId>
     <artifactId>sdv-backend</artifactId>
-    <version>1.0.0-rc.1</version>
+    <version>1.0.0-rc.2</version>
     <packaging>pom</packaging>
     <name>SDV Backend</name>
 

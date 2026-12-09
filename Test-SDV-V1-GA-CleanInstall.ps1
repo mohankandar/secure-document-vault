@@ -185,7 +185,7 @@ try {
         $BuildPerformed = $true
         Ok 'Backend Maven verify + frontend npm ci/build passed from clean GA extraction'
     } else {
-        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar')) 'Prebuilt backend jar exists for -SkipBuild rehearsal'
+        Require (Test-Path -LiteralPath (Join-Path $Root 'backend\sdv-web\target\sdv-web-1.0.0-rc.2.jar')) 'Prebuilt backend jar exists for -SkipBuild rehearsal'
         Require (Test-Path -LiteralPath (Join-Path $Root 'frontend\sdv-ui\node_modules')) 'Frontend dependencies exist for -SkipBuild rehearsal'
         Info 'Build skipped by explicit request; this is not sufficient for official clean-install evidence.'
     }

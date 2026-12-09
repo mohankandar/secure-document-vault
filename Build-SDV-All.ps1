@@ -157,5 +157,5 @@ if ($null -ne $plan) {
 }
 Write-Host "BUILD SUCCESS"
 if (-not $Release) { Write-Host "DEVELOPMENT BUILD: it trusts the demo licence. Not for customers (use -Release)." }
-Write-Host "Backend jar: backend\sdv-web\target\sdv-web-1.0.0-rc.1.jar"
+Write-Host "Backend jar: backend\sdv-web\target\sdv-web-1.0.0-rc.2.jar"
 Write-Host "Frontend dist: frontend\sdv-ui\dist"

@@ -62,7 +62,7 @@ function Stop-Vite {
 }
 $container = 'sdv-postgres'
 $db = 'sdv_seed_test'
-$jarPath = Join-Path $root 'backend\sdv-web\target\local\sdv-web-1.0.0-rc.1-local.jar'
+$jarPath = Join-Path $root 'backend\sdv-web\target\local\sdv-web-1.0.0-rc.2-local.jar'
 $frontend = Join-Path $root 'frontend\sdv-ui'
 $run = Join-Path $root ('.runtime\seed-test\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Force -Path $run | Out-Null
