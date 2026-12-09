@@ -55,11 +55,11 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 
 | Action code | Class that writes it | Server sentence | Screen sentence |
 |---|---|---|---|
-| `ACCESS_REQUEST_APPROVED` | `AccessRequestService` (APP/approvals) | yes | no |
-| `ACCESS_REQUEST_CREATED` | `AccessRequestService` | yes | no |
-| `ACCESS_REQUEST_DECISION_REFUSED` | `AccessRequestService` | yes | no |
-| `ACCESS_REQUEST_DECLINED` | `AccessRequestService` | yes | no |
-| `ACCESS_REQUEST_EXPIRED` | `SensitiveAccessGrantStore` (APP/approvals) | yes | no |
+| `ACCESS_REQUEST_APPROVED` | `AccessRequestService` (APP/approvals) | yes | yes |
+| `ACCESS_REQUEST_CREATED` | `AccessRequestService` | yes | yes |
+| `ACCESS_REQUEST_DECISION_REFUSED` | `AccessRequestService` | yes | yes |
+| `ACCESS_REQUEST_DECLINED` | `AccessRequestService` | yes | yes |
+| `ACCESS_REQUEST_EXPIRED` | `SensitiveAccessGrantStore` (APP/approvals) | yes | yes |
 | `ACTIVITY_REPORT_EXPORTED` | `ActivityReportService` (APP/reports) | yes | yes |
 | `APPROVAL_LINK_USED` | `LinkAudit` (WEB/notifications) | no | no |
 | `AUDIT_EXPORTED` | `AuditQueryService` (APP/audit) | yes | yes |
@@ -71,8 +71,8 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `BUSINESS_RECENT_RECORDS_LISTED` | `BusinessExperienceService` (APP/business) | yes | yes |
 | `BUSINESS_RECORD_OPENED` | `BusinessExperienceService` | yes | yes |
 | `BUSINESS_SEARCH` (details: `criteriaCount`, `resultCount`, `anywhere`; task 0112 `live` for a live match, sentence "… while typing") | `BusinessExperienceService` | yes | yes |
-| `DIAGNOSTIC_BUNDLE_DOWNLOADED` | `ChecksController` (WEB/operations) | yes | no |
-| `DOCUMENT_ACCESS_REFUSED` | `DocumentAccessGuard` (APP/access) | yes | no |
+| `DIAGNOSTIC_BUNDLE_DOWNLOADED` | `ChecksController` (WEB/operations) | yes | yes |
+| `DOCUMENT_ACCESS_REFUSED` | `DocumentAccessGuard` (APP/access) | yes | yes |
 | `DOCUMENT_AVAILABLE` | `DocumentFinalizationService` (APP/document) | yes | yes |
 | `DOCUMENT_COMMENT_ADDED` | `DocumentActionService` (APP/document) | yes | yes |
 | `DOCUMENT_DOWNLOADED` | `ControlledDownloadService` (APP/download) | yes | yes |
@@ -90,31 +90,31 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `DOCUMENT_REDACTION_FAILED` | `CorrectiveRedactionService` | yes | yes |
 | `DOCUMENT_RETENTION_DELETED` | `DocumentContent` (WEB/erase) | yes | yes |
 | `DOCUMENT_RETENTION_DELETE_FAILED` | `RetentionDeletionService` (APP/retention) | yes | yes |
-| `DOCUMENT_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | no |
-| `DOCUMENT_SENSITIVITY_RAISED` | `SensitivityLevelService` (APP/sensitivity, a Steward); `DocumentIntakeService` (a duplicate raising the level, actor `SOURCE`) | yes | no |
+| `DOCUMENT_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | yes |
+| `DOCUMENT_SENSITIVITY_RAISED` | `SensitivityLevelService` (APP/sensitivity, a Steward); `DocumentIntakeService` (a duplicate raising the level, actor `SOURCE`) | yes | yes |
 | `DOCUMENT_TAG_ADDED` | `DocumentActionService` | yes | yes |
-| `DOCUMENT_TECHNICAL_VIEWED` | `TechnicalDocumentService` (APP/operations; task 0110b) | yes | no |
+| `DOCUMENT_TECHNICAL_VIEWED` | `TechnicalDocumentService` (APP/operations; task 0110b) | yes | yes |
 | `DOCUMENT_TEXT_SEARCHED` | `DocumentViewerService` | yes | yes |
 | `DOCUMENT_UNCORRECTED_COPY_RECEIVED` | `DocumentIntakeService` | yes | yes |
 | `DOCUMENT_VIEW_OPENED` | `DocumentViewerService` | yes | yes |
 | `ENTITY_ACTIVATED` | `EntityActivationController` (WEB/admin); `FirstStart` (WEB/admin); `DemoStep` (WEB/install) | yes | yes |
 | `ENTITY_SWITCHED` | `SessionEntitiesController` (WEB/security) | yes | yes |
-| `FIELD_LIST_EXPORTED` | `CaseFieldService` (APP/metadata) | yes | no |
-| `FIELD_LIST_IMPORTED` | `CaseFieldService` | yes | no |
-| `FIELD_SENSITIVITY_CHANGED` | `CaseFieldService` | yes | no |
+| `FIELD_LIST_EXPORTED` | `CaseFieldService` (APP/metadata) | yes | yes |
+| `FIELD_LIST_IMPORTED` | `CaseFieldService` | yes | yes |
+| `FIELD_SENSITIVITY_CHANGED` | `CaseFieldService` | yes | yes |
 | `FIRST_START_REFUSED` | `FirstStart` (WEB/admin) | no | no |
 | `INGESTION_SOURCE_CREATED` | `IngestionSourceAdminService` (APP/source) | yes | yes |
 | `INGESTION_SOURCE_UPDATED` | `IngestionSourceAdminService` | yes | yes |
 | `INTAKE_FAILED` | `IntakeRefusals` (WEB/ingestion) | no | no |
 | `INTAKE_REFUSED` | `IntakeRefusals` | yes | yes |
 | `INTAKE_REPORT_EXPORTED` | `IntakeReportService` (APP/reports) | yes | yes |
-| `IT_LOOK_ENDED` | `ItLookService` (APP/itlook; task 0110b; SYSTEM when by time) | yes | no |
-| `IT_LOOK_GRANTED` | `ItLookService` | yes | no |
-| `IT_LOOK_OPENED` | `ItLookService` | yes | no |
-| `IT_LOOK_REFUSED` | `ItLookService` (DENIED) | yes | no |
+| `IT_LOOK_ENDED` | `ItLookService` (APP/itlook; task 0110b; SYSTEM when by time) | yes | yes |
+| `IT_LOOK_GRANTED` | `ItLookService` | yes | yes |
+| `IT_LOOK_OPENED` | `ItLookService` | yes | yes |
+| `IT_LOOK_REFUSED` | `ItLookService` (DENIED) | yes | yes |
 | `LEGAL_HOLD_PLACED` | `LegalHoldService` (APP/legalhold) | yes | yes |
 | `LEGAL_HOLD_RELEASED` | `LegalHoldService` | yes | yes |
-| `LEGAL_HOLD_RELEASE_REFUSED` | `LegalHoldService` | yes | no |
+| `LEGAL_HOLD_RELEASE_REFUSED` | `LegalHoldService` | yes | yes |
 | `METADATA_BEHAVIOR_REVISED` | `MetadataFieldAdminService` (APP/metadata) | yes | yes |
 | `METADATA_DISPLAY_ORDER_UPDATED` | `MetadataFieldAdminService` | yes | yes |
 | `METADATA_FIELD_CREATED` | `MetadataFieldAdminService` | yes | yes |
@@ -132,19 +132,19 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `QUARANTINE_RELEASE_EXPIRED` | `QuarantineService` | yes | yes |
 | `QUARANTINE_RELEASE_REQUESTED` | `QuarantineService` | yes | yes |
 | `RECORD_SENSITIVITY_KEPT` | `SubmissionService` (APP/submission) | no | no |
-| `RECORD_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | no |
-| `RECORD_SENSITIVITY_RAISED` | `SensitivityLevelService` (a Steward); `SubmissionService` (a delivery, actor `SOURCE`) | yes | no |
+| `RECORD_SENSITIVITY_LOWERED` | `AccessRequestService` | yes | yes |
+| `RECORD_SENSITIVITY_RAISED` | `SensitivityLevelService` (a Steward); `SubmissionService` (a delivery, actor `SOURCE`) | yes | yes |
 | `RECORD_SENSITIVITY_SET` | `SubmissionService` | no | no |
 | `RECORD_TITLE_FIELDS_UPDATED` | `MetadataFieldAdminService` | yes | yes |
 | `RECORD_VALUES_ERASED` | `EraseHandlersConfiguration` (WEB/erase), through `DocumentContent.event` | yes | yes |
 | `RETENTION_POLICY_UPDATED` | `RetentionPolicyService` (APP/retention) | yes | yes |
 | `ROLE_CAPABILITIES_UPDATED` | `RoleCapabilityAdminController` (WEB/admin) | yes | yes |
-| `ROLE_CAPABILITIES_UPDATE_REFUSED` | `RoleCapabilityAdminController` | yes | no |
-| `ROLE_CONFLICT_DETECTED` | `RoleConflictService` (APP/roles) | yes | no |
-| `ROLE_CONFLICT_ENDED` | `RoleConflictService` | yes | no |
+| `ROLE_CAPABILITIES_UPDATE_REFUSED` | `RoleCapabilityAdminController` | yes | yes |
+| `ROLE_CONFLICT_DETECTED` | `RoleConflictService` (APP/roles) | yes | yes |
+| `ROLE_CONFLICT_ENDED` | `RoleConflictService` | yes | yes |
 | `SEALED_ORIGINAL_DESTROYED` | `EraseHandlersConfiguration` (WEB/erase), through `DocumentContent.event`; constant in `SealedOriginalService` | yes | yes |
-| `SENSITIVE_ACCESS_GRANT_ENDED` | `SensitiveAccessGrantStore` (task 0110b) | yes | no |
-| `SENSITIVE_ACCESS_GRANT_RETURNED` | `SensitiveAccessGrantStore` | no | yes |
+| `SENSITIVE_ACCESS_GRANT_ENDED` | `SensitiveAccessGrantStore` (task 0110b) | yes | yes |
+| `SENSITIVE_ACCESS_GRANT_RETURNED` | `SensitiveAccessGrantStore` | yes | yes |
 | `SENSITIVE_ACCESS_GRANT_USED` | `SensitiveAccessGrantStore` | yes | yes |
 | `SENSITIVITY_REPORT_EXPORTED` | `SensitivityReportService` (APP/reports) | yes | yes |
 | `SOURCE_FIELD_DEFINED` | `MetadataFieldAdminService` | yes | yes |
@@ -156,11 +156,11 @@ Found by reading every `new AuditEvent(...)` in `backend/*/src/main/java`, every
 | `STORAGE_VOLUME_CREATED` | `StorageVolumeAdminService` | yes | yes |
 | `STORAGE_VOLUME_UPDATED` | `StorageVolumeAdminService` | yes | yes |
 | `SUBMISSION_CREATED` | `SubmissionService` | yes | yes |
-| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time). Details: `sessionId`, `endReason` (`EXPIRED`, `ENDED_BY_IT`, or task 0118 `ENDED_BY_SUPPORT` when Platform Operations ended its own session), `grantedBy`; for an early end also `endedBy` and `endedByRole` (`IT_ADMIN` or `PLATFORM_OPERATIONS_ADMIN`; task 0118). The audit sentence (`AuditSentences`) reads "… ended the support session" for both early ends | yes | no |
-| `SUPPORT_SESSION_GRANTED` | `SupportSessionService` | yes | no |
-| `SUPPORT_SESSION_USED` | `SupportSessionService` (written from `CapabilityPolicyService.recordSupportSessionUse`, at most once a minute per session, person and capability) | yes | no |
+| `SUPPORT_SESSION_ENDED` | `SupportSessionService` (APP/support; task 0110b; SYSTEM when by time). Details: `sessionId`, `endReason` (`EXPIRED`, `ENDED_BY_IT`, or task 0118 `ENDED_BY_SUPPORT` when Platform Operations ended its own session), `grantedBy`; for an early end also `endedBy` and `endedByRole` (`IT_ADMIN` or `PLATFORM_OPERATIONS_ADMIN`; task 0118). The audit sentence (`AuditSentences`) reads "… ended the support session" for both early ends | yes | yes |
+| `SUPPORT_SESSION_GRANTED` | `SupportSessionService` | yes | yes |
+| `SUPPORT_SESSION_USED` | `SupportSessionService` (written from `CapabilityPolicyService.recordSupportSessionUse`, at most once a minute per session, person and capability) | yes | yes |
 | `TIME_ZONE_CHANGED` | `NotificationsController` | no | no |
-| `USAGE_EXPORTED` | `UsageExports` (WEB/licensing) | yes | no |
+| `USAGE_EXPORTED` | `UsageExports` (WEB/licensing) | yes | yes |
 
 Actor types written: `USER` (a person), `SOURCE` (a sending system), `SYSTEM` (background work; the screens say "Vero"). Results (`AuditOutcome`): `SUCCESS` ("Done"), `DENIED` ("Refused"), `FAILED` ("Failed").
 
