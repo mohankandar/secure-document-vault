@@ -1,6 +1,7 @@
 package com.sdv.platform.web.audit;
 
 import com.sdv.platform.application.audit.AuditIntegrityService;
+import com.sdv.platform.persistence.audit.ChainLockWaits;
 import com.sdv.platform.security.Capability;
 import com.sdv.platform.security.auth.AuthorizationService;
 import com.sdv.platform.security.auth.SdvPrincipal;
@@ -23,6 +24,8 @@ import java.util.List;
  *   ({@code VIEW_TECHNICAL_FAILURES}: IT Admin, Platform Operations).</li>
  *   <li>{@code POST /api/v1/operations/audit-integrity/check}: "Check now", a full check, audited as AUDIT_INTEGRITY_CHECKED
  *   (same capability).</li>
+ *   <li>{@code GET /api/v1/operations/audit-integrity/chain-lock}: the chain lock's waits over the last hour (same
+ *   capability as the check; Q-26 (a)).</li>
  *   <li>{@code POST /api/v1/operations/audit-integrity/acknowledge}: IT acknowledges one open finding with a reason
  *   ({@code CONFIGURE_TENANT_AUTH}: IT Admin only), audited as AUDIT_INTEGRITY_ACKNOWLEDGED; SDV-AUD-020 when there is no
  *   such finding or no reason.</li>
@@ -35,11 +38,25 @@ public class AuditIntegrityController {
     private final SecurityContextFacade security;
     private final AuthorizationService authorization;
     private final AuditIntegrityService integrity;
+    private final ChainLockWaits waits;
 
-    public AuditIntegrityController(SecurityContextFacade security, AuthorizationService authorization, AuditIntegrityService integrity) {
+    public AuditIntegrityController(SecurityContextFacade security, AuthorizationService authorization, AuditIntegrityService integrity,
+                                    ChainLockWaits waits) {
         this.security = security;
         this.authorization = authorization;
         this.integrity = integrity;
+        this.waits = waits;
+    }
+
+    /**
+     * Q-26 (a): Operations › Health, "Audit chain": over the last hour on this Vero, the person's entity's sealings, the
+     * wait for its chain lock (median, p95, longest, ms) and the busiest second. Numbers only.
+     */
+    @GetMapping("/chain-lock")
+    public ChainLockWaits.Summary chainLock() {
+        SdvPrincipal principal = security.requirePrincipal();
+        authorization.require(principal, Capability.VIEW_TECHNICAL_FAILURES);
+        return waits.summary(principal.tenantId());
     }
 
     public record FindingView(String finding, String kind, String where) { }

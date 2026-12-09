@@ -11,6 +11,7 @@ import com.sdv.platform.application.port.StorageVolumeRepository;
 import com.sdv.platform.application.port.TenantRepository;
 import com.sdv.platform.domain.error.SdvErrorCode;
 import com.sdv.platform.domain.error.StartupFailure;
+import com.sdv.platform.persistence.audit.ChainLockWaits;
 import com.sdv.platform.persistence.audit.JdbcAuditChain;
 import com.sdv.platform.persistence.audit.JdbcAuditSealKeyStore;
 import com.sdv.platform.web.erase.WorkGate;
@@ -58,9 +59,15 @@ public class AuditIntegrityConfiguration {
 
     @Bean
     JdbcAuditChain auditSealer(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactions, AuditSealKeys keys,
-                               ObjectProvider<AuditIntegrityService> integrity) {
+                               ObjectProvider<AuditIntegrityService> integrity, ChainLockWaits waits) {
         return new JdbcAuditChain(jdbc, transactions, keys, Clock.systemUTC(),
-                (tenant, dbAndSeen) -> integrity.getObject().headWentBack(tenant, dbAndSeen));
+                (tenant, dbAndSeen) -> integrity.getObject().headWentBack(tenant, dbAndSeen), waits);
+    }
+
+    /** Q-26 (a): the chain lock's waits, kept by the sealer and shown on Operations › Health. */
+    @Bean
+    ChainLockWaits auditChainLockWaits() {
+        return new ChainLockWaits(Clock.systemUTC());
     }
 
     @Bean

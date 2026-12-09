@@ -160,6 +160,8 @@ export const technicalDocument = (documentId: string) => roleApi<TechnicalDocume
 const integrityPath = '/api/v1/operations/audit-integrity'
 export const auditIntegrity = () => roleApi<import('./auditIntegrityRules').AuditIntegrity>(integrityPath, 'tenantIt')
 export const checkAuditIntegrity = () => roleApi<import('./auditIntegrityRules').AuditIntegrity>(integrityPath + '/check', 'tenantIt', { method: 'POST' })
+/** Q-26 (a): the chain lock's waits over the last hour (Operations › Health; VIEW_TECHNICAL_FAILURES). */
+export const auditChainLock = (role: 'platform' | 'tenantIt' = 'platform') => roleApi<import('./auditIntegrityRules').ChainLock>(integrityPath + '/chain-lock', role)
 export const acknowledgeAuditFinding = (finding: string, reason: string) =>
   roleApi<import('./auditIntegrityRules').AuditIntegrity>(integrityPath + '/acknowledge', 'tenantIt', { method: 'POST', body: JSON.stringify({ finding, reason }) })
 const supportPath = '/api/v1/admin/support-sessions'

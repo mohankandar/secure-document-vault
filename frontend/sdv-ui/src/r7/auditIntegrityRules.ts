@@ -68,3 +68,20 @@ export const ackProblem = (reason: string) => {
   if (r.length > ACK_REASON_MAX) return `At most ${ACK_REASON_MAX} characters.`
   return null
 }
+
+// Task 0133 (Q-26 (a)): Operations › Health, "Audit chain". The wait for an entity's chain lock over the last hour on
+// this server, and the busiest second, against the slowest rate measured for one entity in CI (AuditWritePerfPostgresTest,
+// run 6605c05: 1,117 sealed transactions a second). Past half of it, more chains per entity are due (BACKLOG).
+export type ChainLock = { sealings: number; medianMs: number; p95Ms: number; longestMs: number; busiestSecond: number }
+export const MEASURED_RATE = 1117
+const msWords = (ms: number) => (ms < 0.01 ? 'under 0.01 ms' : `${ms.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ms`)
+
+export function chainLockWords(s: ChainLock): { tone: 'g' | 'y'; sentence: string; whatToDo: string | null } {
+  if (s.sealings === 0) return { tone: 'g', sentence: 'No audit row of this entity was sealed on this server in the last hour.', whatToDo: null }
+  const busy = s.busiestSecond > MEASURED_RATE / 2
+  return {
+    tone: busy ? 'y' : 'g',
+    sentence: `${s.sealings.toLocaleString('en-GB')} sealings in the last hour. Wait for the chain: median ${msWords(s.medianMs)}, 95% within ${msWords(s.p95Ms)}, longest ${msWords(s.longestMs)}. Busiest second: ${s.busiestSecond.toLocaleString('en-GB')} (measured limit about ${MEASURED_RATE.toLocaleString('en-GB')} a second).`,
+    whatToDo: busy ? 'This entity writes its audit at over half the rate one chain was measured to take. Tell support: it needs more than one chain.' : null,
+  }
+}

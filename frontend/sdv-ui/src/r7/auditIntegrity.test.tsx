@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { IntegrityBody } from './AuditIntegrity'
-import { ACK_REASON_MAX, ackProblem, findingWords, integrityHeadline, whereWords, type AuditIntegrity } from './auditIntegrityRules'
+import { ACK_REASON_MAX, MEASURED_RATE, ackProblem, chainLockWords, findingWords, integrityHeadline, whereWords, type AuditIntegrity } from './auditIntegrityRules'
+import { ChainLockView } from './Operations'
 
 const noop = () => undefined
 const base: AuditIntegrity = { state: 'OK', checkedAt: '2026-12-09T03:30:00Z', full: true, keyed: true, anchorsOn: true, findings: [] }
@@ -64,5 +65,30 @@ describe('audit integrity block', () => {
     expect(html).toContain('Every audit row is sealed and unchanged')
     expect(html).toContain('(every row)')
     expect(renderToStaticMarkup(<IntegrityBody status={{ ...base, full: false }} canAcknowledge busy onCheck={noop} onAcknowledge={noop} />)).toContain('Checking…')
+  })
+})
+
+describe('audit chain on Operations › Health (Q-26 (a))', () => {
+  const lock = { sealings: 1234, medianMs: 0.42, p95Ms: 1.5, longestMs: 12, busiestSecond: 40 }
+
+  it('says the waits and the busiest second, and asks for support past half the measured rate', () => {
+    const calm = chainLockWords(lock)
+    expect(calm.tone).toBe('g')
+    expect(calm.sentence).toBe('1,234 sealings in the last hour. Wait for the chain: median 0.42 ms, 95% within 1.5 ms, longest 12 ms. Busiest second: 40 (measured limit about 1,117 a second).')
+    expect(calm.whatToDo).toBeNull()
+    expect(chainLockWords({ ...lock, busiestSecond: Math.floor(MEASURED_RATE / 2) }).tone).toBe('g')
+    const busy = chainLockWords({ ...lock, busiestSecond: Math.floor(MEASURED_RATE / 2) + 1 })
+    expect(busy.tone).toBe('y')
+    expect(busy.whatToDo).toContain('Tell support')
+    expect(chainLockWords({ ...lock, sealings: 0 }).sentence).toContain('No audit row')
+    expect(chainLockWords({ ...lock, medianMs: 0 }).sentence).toContain('median under 0.01 ms')
+  })
+
+  it('draws loading, failure and the figures', () => {
+    expect(renderToStaticMarkup(<ChainLockView lock={undefined} />)).toContain('Checking…')
+    expect(renderToStaticMarkup(<ChainLockView lock={null} />)).toContain('couldn’t say how long writing waits')
+    const busy = renderToStaticMarkup(<ChainLockView lock={{ ...lock, busiestSecond: 900 }} />)
+    expect(busy).toContain('ov-cleanup warn')
+    expect(busy).toContain('What to do:')
   })
 })

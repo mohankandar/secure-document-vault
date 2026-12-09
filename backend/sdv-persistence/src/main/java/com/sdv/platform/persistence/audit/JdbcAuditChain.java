@@ -52,8 +52,17 @@ public class JdbcAuditChain implements AuditSealer {
     private final BiConsumer<UUID, long[]> headWentBack;
     private final Map<UUID, Long> lastSeen = new ConcurrentHashMap<>();
 
+    private final ChainLockWaits waits;
+
     public JdbcAuditChain(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactions, AuditSealKeys keys,
                           Clock clock, BiConsumer<UUID, long[]> headWentBack) {
+        this(jdbc, transactions, keys, clock, headWentBack, new ChainLockWaits(clock));
+    }
+
+    /** waits: where the time to get each entity's chain lock is kept (Operations › Health, Q-26 (a)). */
+    public JdbcAuditChain(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactions, AuditSealKeys keys,
+                          Clock clock, BiConsumer<UUID, long[]> headWentBack, ChainLockWaits waits) {
+        this.waits = waits;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactions);
         this.keys = keys;
@@ -102,6 +111,10 @@ public class JdbcAuditChain implements AuditSealer {
         }
     }
 
+    public ChainLockWaits waits() {
+        return waits;
+    }
+
     /** Starts the entity's chain now if it has none (at start-up, so a user's first action doesn't wait for it). */
     public void start(UUID tenantId) {
         tx.executeWithoutResult(status -> {
@@ -125,12 +138,14 @@ public class JdbcAuditChain implements AuditSealer {
         for (UUID tenant : tenants) {
             List<UUID> ids = pending.get(tenant);
             if (ids.isEmpty()) continue;
+            long asked = System.nanoTime();
             Head head = lockedHead(tenant);
             if (head == null) {
                 lock(tenant);
                 head = lockedHead(tenant);
                 if (head == null) head = startChain(tenant, ids);
             }
+            waits.record(tenant, System.nanoTime() - asked);
             Long seen = lastSeen.get(tenant);
             if (seen != null && head.lastSeq < seen) {
                 headWentBack.accept(tenant, new long[]{head.lastSeq, seen});

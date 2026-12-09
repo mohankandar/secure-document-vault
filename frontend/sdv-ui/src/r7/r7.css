@@ -938,6 +938,8 @@ small.bad { color: var(--danger); }
 .ov-cleanup .faint { font-size: var(--fs-meta); }
 .ov-cleanup.bad { border-color: var(--danger-line); background: var(--danger-soft); }
 .ov-cleanup.bad .ov-sweep { color: var(--danger); font-weight: 500; }
+/* Task 0133 (Q-26 (a)): the Audit chain panel past half of the measured rate. */
+.ov-cleanup.warn { background: var(--warn-bg); }
 
 /* ---------- Admin canvas pieces (task 0019) ---------- */
 /* Technical details: a card row with a hint of what is inside; .flat is a strip inside a panel. */

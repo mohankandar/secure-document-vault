@@ -42,6 +42,7 @@ class AuditIntegrityControllerTest {
     };
     private final AuthorizationService authorization = new AuthorizationService(events::add, new CapabilityPolicyService(noOverrides));
     private final AuditIntegrityService integrity = mock(AuditIntegrityService.class);
+    private final com.sdv.platform.persistence.audit.ChainLockWaits waits = new com.sdv.platform.persistence.audit.ChainLockWaits(java.time.Clock.systemUTC());
     private final AuditIntegrityService.Status otherFailed = new AuditIntegrityService.Status(AuditIntegrityService.State.FAILED,
             Instant.parse("2026-12-09T03:30:00Z"), true,
             List.of(new AuditIntegrityService.Finding(OTHER, AuditIntegrityService.Kind.CHANGED_ROW, "7")), true, true);
@@ -49,7 +50,7 @@ class AuditIntegrityControllerTest {
     private AuditIntegrityController as(UUID entity, SdvRole role) {
         SecurityContextFacade security = mock(SecurityContextFacade.class);
         when(security.requirePrincipal()).thenReturn(new SdvPrincipal(entity, "p." + role, Set.of(role), "Person", null));
-        return new AuditIntegrityController(security, authorization, integrity);
+        return new AuditIntegrityController(security, authorization, integrity, waits);
     }
 
     @Test
@@ -90,6 +91,13 @@ class AuditIntegrityControllerTest {
         assertThatThrownBy(() -> admin.acknowledge(new AuditIntegrityController.Acknowledgement("x", "y"))).isInstanceOf(CapabilityDenied.class);
         verify(integrity, never()).acknowledge(any(), any(), any(), any(), any(), any());
         verify(integrity, never()).checkNow(any(), any(), any(), any());
+    }
+
+    /** Q-26 (a): the chain lock's waits, for IT; a Business Admin gets nothing. */
+    @Test
+    void theChainLockWaitsAreForItAndNotForABusinessAdmin() {
+        assertThat(as(ENTITY, SdvRole.IT_ADMIN).chainLock().sealings()).isZero();
+        assertThatThrownBy(() -> as(ENTITY, SdvRole.BUSINESS_ADMIN).chainLock()).isInstanceOf(CapabilityDenied.class);
     }
 
     @Test

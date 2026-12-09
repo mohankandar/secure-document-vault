@@ -550,6 +550,7 @@ Every Business admin's decisions of the last 30 days, newest first, at most 50 (
   - services (`ServiceRows`, `SERVICE_KEYS`): Vero, Database, Key service and Storage (task 0125), each with status, response time (`responseTimeWords`: "12 ms", "Under 1 ms", "Not measured" when the server sent none) and last checked (`lastCheckedWords`: `fmtWhen`, "Not checked" when none). A service that is down gets a callout; storage that needs attention (`WARNING`) or a service not set up gets a yellow dot and its sentence in the row. Below 900 px the rows stack with their labels (`.ops-rows`)
   - a line pointing to Checks (task 0116: the checks moved to their own tab)
   - Automatic cleanup (`cleanupWords`)
+  - Audit chain (`ChainLockView`, words `auditIntegrityRules.ts` › `chainLockWords`; task 0133, Q-26 (a)): "N sealings in the last hour. Wait for the chain: median …, 95% within …, longest …. Busiest second: N (measured limit about 1,117 a second)."; yellow with "What to do: … Tell support" when the busiest second passes half of it; "No audit row of this entity was sealed on this server in the last hour."; read again with Check now (`GET /api/v1/operations/audit-integrity/chain-lock`)
   - a callout when the database schema doesn't match (`schemaWords`)
   - Technical details (per service: component, status, server time and check time; the whole check's time in the browser)
 - **Calls:**
