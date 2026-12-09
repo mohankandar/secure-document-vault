@@ -21,7 +21,7 @@ updates:
   # updates both the SHA and the version comment.
   - package-ecosystem: github-actions
     directory: /
-    target-branch: main
+    target-branch: staging
     schedule:
       interval: weekly
       day: monday
@@ -31,7 +31,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /frontend/sdv-ui
-    target-branch: main
+    target-branch: staging
     schedule:
       interval: weekly
       day: monday
@@ -51,7 +51,7 @@ updates:
 
   - package-ecosystem: maven
     directory: /backend
-    target-branch: main
+    target-branch: staging
     registries:
       - platform-core
     schedule:

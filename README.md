@@ -57,8 +57,8 @@ From the repository root on Windows PowerShell:
 token with `read:packages` in the environment variable `GITHUB_PACKAGES_TOKEN` and a `github-platform-core` server
 in `~/.m2/settings.xml` (outside every repository). See [docs/install/PLATFORM_PACKAGES.md](docs/install/PLATFORM_PACKAGES.md).
 
-Work goes to `main`, the integration branch (task 0129); `release/vero-v2` and `release/vero-r7` are kept as markers.
-CI (GitHub Actions, `.github/workflows/ci.yml`) runs on every pull request to `main`, `release/vero-v2` and `release/vero-r7`, and on every push to `main` (task 0103: not again after a merge into a release branch):
+Work goes to `staging`, the integration branch the owner tests; `main` takes only `staging`, after the owner's approval (task 0135, [docs/development/BRANCHES.md](docs/development/BRANCHES.md)). `release/vero-v2` and `release/vero-r7` are kept as markers.
+CI (GitHub Actions, `.github/workflows/ci.yml`) runs on every pull request to `staging`, `main`, `release/vero-v2` and `release/vero-r7`, and on every push to `staging` and `main` (task 0103: not again after a merge into a release branch); its `main-source` check fails a pull request into `main` from any branch but `staging`:
 the full backend build with all tests (PostgreSQL-only tests included), the frontend typecheck and build, and the
 product-name guard (`ProductNameGuardTest`: no other product's name in code, SQL, JSON, YAML, scripts or install
 guides; exceptions only in `backend/sdv-web/src/test/resources/product-name-guard/exceptions.txt` with a reason).

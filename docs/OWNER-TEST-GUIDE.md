@@ -8,12 +8,12 @@ In Terminal:
 
 ```
 cd ~/dev/sdv/secure-document-vault
-git checkout main
+git checkout staging
 git pull
 pwsh ./Start-SDV-OwnerTest.ps1
 ```
 
-- **What it starts.** It builds and starts what is checked out, so on `main` you get the v2 screens (`main` is the v2 line since task 0129).
+- **What it starts.** It builds and starts what is checked out. `staging` has every finished task, waiting for your test; `main` has only what you approved (task 0135).
 - **How long it takes.** The first start after new code takes a few minutes, because it builds first. After that it takes about half a minute.
 - **What it doesn't do.** It deletes nothing and never makes or resets a container.
 - **Sealed Vault.** If Vault is sealed, it stops and says so (see "After a restart").
