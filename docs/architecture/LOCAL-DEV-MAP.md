@@ -54,7 +54,7 @@ No screens. The UI runs at http://localhost:5183 and the backend at http://local
 | Key-service preflight | `-WithVault` (default on) | start with `'-WithVault:$false'`: the Mac's Vault has no older `transit/` mount (`docs/development/MAC-SETUP.md`) |
 | Login container | an older shared container | `vero-keycloak` with `vero-keycloak-db` |
 | Database containers | `sdv-postgres` plus other products' containers | `sdv-postgres`, `sdv-vault` only |
-| `Start-SDV-OIDC.ps1` | works | Windows-only process lookup (`Win32_Process`); not usable |
+| `Start-SDV-OIDC.ps1` | works (Windows only) | Windows process lookup (`Win32_Process`); elsewhere it stops at once and names `Start-SDV-OwnerTest.ps1`, the Mac's OIDC start (task 0131) |
 | File rights on the password file | `icacls` | `chmod 600` |
 | WSL scripts (`*.sh` at the root, `sdv-rolling-runner.py`) | for WSL only | not used |
 
@@ -169,7 +169,7 @@ Not found: any test of `Start-SDV-Local.ps1`, `Stop-SDV-Local.ps1`, `Start-SDV-O
 | `Start-SDV-Local.ps1:18` | doc-code gap | The preflight (also `:203`) checks the older `transit` mount with a token file, while the app uses `vero-transit` with an AppRole login file. |
 | `Start-SDV-OwnerTest.ps1:10` | doc-code gap | It falls back (also `:101`) to an older login container named after another product, against the independence rule. |
 | `Start-SDV-OIDC.ps1:17` | doc-code gap | It names the same older login container from another product. |
-| `Start-SDV-OIDC.ps1:48` | defect | It finds processes with `Win32_Process`, which does not exist on macOS, so it cannot run there. |
+| `Start-SDV-OIDC.ps1:48` | fixed | It finds processes with `Win32_Process`, which does not exist on macOS, so it cannot run there. Not ported: outside Windows the script stops before anything starts and names `Start-SDV-OwnerTest.ps1`, which already runs Vero with OIDC sign-in on the Mac (task 0104). Checked: `pwsh ./Start-SDV-OIDC.ps1` on macOS ends with that message. |
 | `Build-SDV-All.ps1:74` | doc-code gap | The banner says "migration 035"; the changesets reach `054`. |
 | `Validate-SDV-UI-R1D.ps1:1` | defect | A stray `\` line before `param()` stops the script from running; nothing calls it. |
 | `Test-SDV-UI-ADMIN-R2.ps1:13` | defect | It reads `src/App.tsx`, `BusinessWorkspace.tsx` and `PdfViewer.tsx` (to `:15`), which no longer exist. |

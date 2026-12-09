@@ -1063,7 +1063,7 @@ Task 0037: SYS-003 to SYS-012 are start-up codes. A start that stops prints one 
 
 ### SDV-FLD-001: a field's settings are not valid
 
-- **HTTP status:** 400. Saving a field of a sending system, a search field, or a field's sensitivity. Nothing was changed.
+- **HTTP status:** 400. Saving a field of a sending system, a search field, or a field's sensitivity (task 0131, #61: also a sensitivity change that doesn't say yes or no). Nothing was changed.
 - **Meaning:** a rule is not valid or not for the field's type (for example a length above 512, or a pattern on a date).
 - **What the user should do:** correct what the message names.
 - **What support should tell the customer:** the log has platform-core's own code for the rule.
@@ -1270,10 +1270,17 @@ Task 0037: SYS-003 to SYS-012 are start-up codes. A start that stops prints one 
 
 ### SDV-STO-005: storage volume settings not valid
 
-- **HTTP status:** 400. Task 0037: sent by the storage placement preview (`GET /api/v1/admin/storage-volumes/placement-preview?requiredBytes=…`) when `requiredBytes` is negative. It used to be 400 `BAD_REQUEST` with an internal sentence. The other volume settings keep `BAD_REQUEST` until the storage fix task gives them this code.
-- **Meaning:** a value IT sent for storage is missing or out of range. Nothing was changed. Message: "requiredBytes must be 0 or more."
+- **HTTP status:** 400. Task 0037: sent by the storage placement preview (`GET /api/v1/admin/storage-volumes/placement-preview?requiredBytes=…`) when `requiredBytes` is negative. Task 0131 (#13, #61): also every volume setting that is missing or out of range when a volume is added or changed (name, state, priority, warning and stop levels), and a folder check without a body. They used to be 400 `BAD_REQUEST`.
+- **Meaning:** a value IT sent for storage is missing or out of range. Nothing was changed. The message names the value, for example "requiredBytes must be 0 or more." or "stopWritePercent must be greater than warningPercent."
 - **What the user should do:** correct the value the message names and try again.
 - **What support should tell the customer:** a storage setting is out of range; the message says which.
+
+### SDV-STO-006: no such storage volume
+
+- **HTTP status:** 404. Task 0131 (#13): changing, checking or reading a storage volume whose ID names no volume of the entity. It used to be 404 `NOT_FOUND`.
+- **Meaning:** the volume isn't there (another IT admin may have removed it, or the page is old). Nothing was changed. Message: "No storage volume has this ID. Reload Storage."
+- **What the user should do:** reload Storage.
+- **What support should tell the customer:** reload the Storage page; the volume list there is what Vero has.
 
 ### SDV-STO-009: a storage volume needs attention
 
@@ -2183,7 +2190,8 @@ The watch folder and polling intake are **not in this repository**. Sending syst
 - **Fix:** correct the value.
 - **L1 tells the customer:** a storage setting is out of range; the message says which.
 
-#### SDV-STO-006 (proposed): no such storage volume
+#### SDV-STO-006 (released in task 0131): no such storage volume
+- **Released:** now sent (task 0131); its section is above. The notes below are what task 0034 found.
 - **Where:** `StorageVolumeAdminService.java:193`.
 - **Trigger:** the volume ID names no volume of the tenant.
 - **Today:** 404 `NOT_FOUND`. Generic: yes.

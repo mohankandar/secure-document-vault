@@ -1,15 +1,9 @@
-// Task 0049: the quarantine screens' words and small rules: level counts, the review order, the filter checks, the
+// Task 0049: the quarantine screens' words and small rules: level counts, the filter checks, the
 // export note, and the "temporarily unavailable" words never naming a level or a reason.
 import { describe, expect, it } from 'vitest'
 import { ApiRequestError } from '../api'
 import { errorWords } from './problemWords'
-import { UNAVAILABLE_SENTENCE, exportNote, filterProblem, inQuarantineCount, levelsLine, nameReady, oldestFirst, pageNote, plural, progressWords, reasonReady, releaseWords, scopeWords } from './quarantineWords'
-import type { QuarantinedDocument } from './liveApi'
-
-const doc = (id: string, receivedAt: string | null, quarantinedAt = '2026-11-20T10:00:00Z'): QuarantinedDocument => ({
-  quarantineId: 'q-' + id, documentId: id, primaryIdentifierLabel: 'Contract', primaryIdentifier: id, level: 'STANDARD', receivedAt, pageCount: 2,
-  quarantinedByName: 'Dana Ruiz', quarantinedAt, inForce: true, releasedByName: null, releasedAt: null,
-})
+import { UNAVAILABLE_SENTENCE, exportNote, filterProblem, inQuarantineCount, levelsLine, nameReady, pageNote, plural, progressWords, reasonReady, releaseWords, scopeWords } from './quarantineWords'
 
 describe('levelsLine', () => {
   it('lists the levels with a count, in level order', () => {
@@ -28,22 +22,6 @@ describe('plural and scope words', () => {
     expect(scopeWords('FILTER')).toBe('By filter')
     // Task 0115: the board's words (was 'One by one', which read like the one-by-one releases).
     expect(scopeWords('DOCUMENT')).toBe('Chosen documents')
-  })
-})
-
-describe('oldestFirst', () => {
-  it('orders by received date, oldest first, without a date last', () => {
-    const order = oldestFirst([doc('b', '2026-10-02T00:00:00Z'), doc('n', null), doc('a', '2026-09-30T00:00:00Z')]).map((d) => d.documentId)
-    expect(order).toEqual(['a', 'b', 'n'])
-  })
-  it('breaks a tie on received date by when each was quarantined', () => {
-    const order = oldestFirst([doc('late', '2026-10-01T00:00:00Z', '2026-11-21T00:00:00Z'), doc('early', '2026-10-01T00:00:00Z', '2026-11-20T00:00:00Z')]).map((d) => d.documentId)
-    expect(order).toEqual(['early', 'late'])
-  })
-  it('leaves the list it was given unchanged', () => {
-    const list = [doc('b', '2026-10-02T00:00:00Z'), doc('a', '2026-09-30T00:00:00Z')]
-    oldestFirst(list)
-    expect(list.map((d) => d.documentId)).toEqual(['b', 'a'])
   })
 })
 

@@ -21,6 +21,14 @@ import { PRODUCT_NAME } from './brand'
 const today = () => new Date().toISOString().slice(0, 10)
 const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
+/**
+ * Task 0131 (#35): the register is asked for only by someone who may generate reports. Before, it was asked first and
+ * the screen then said "only a Business admin or IT", so the server refused and audited an AUTHORIZATION_DENIED.
+ */
+export function loadIfAllowed<T>(allowed: boolean, load: () => Promise<T>): Promise<T> | null {
+  return allowed ? load() : null
+}
+
 export function AuditReports() {
   const { can, toast } = useStore()
   const [reports, setReports] = useState<AuditReport[] | null>(null)
@@ -36,13 +44,14 @@ export function AuditReports() {
   const [made, setMade] = useState<AuditReport | null>(null)
   const [fileNote, setFileNote] = useState<{ ok: boolean; text: string } | null>(null)
 
+  const allowed = can('GENERATE_AUDIT_REPORT')
   useEffect(() => {
     let active = true
-    auditReports().then((r) => { if (active) { setReports(r); setError(null) } }).catch((e) => { if (active) setError(loadFailed('Audit reports did not load', e)) })
+    loadIfAllowed(allowed, auditReports)?.then((r) => { if (active) { setReports(r); setError(null) } }).catch((e) => { if (active) setError(loadFailed('Audit reports did not load', e)) })
     return () => { active = false }
-  }, [reload])
+  }, [reload, allowed])
 
-  if (!can('GENERATE_AUDIT_REPORT')) return <Callout tone="warn" title="Only a Business admin or IT generates audit reports" />
+  if (!allowed) return <Callout tone="warn" title="Only a Business admin or IT generates audit reports" />
 
   const notYet = periodProblem(first, last)
   const generate = async () => {

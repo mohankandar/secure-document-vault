@@ -282,6 +282,15 @@ class QuarantinePostgresTest {
         }
     }
 
+    /** Task 0131 (#62, changeset 059): a quarantined document's release request must exist, as an incident's already did. */
+    @Test
+    void aQuarantinedDocumentNamesARealReleaseRequest() {
+        assertEquals(1, count("select count(*) from pg_constraint where conname = 'fk_quarantined_documents_release_request'"
+                + " and conrelid = 'quarantined_documents'::regclass and confrelid = 'quarantine_release_requests'::regclass and contype = 'f'"));
+        assertEquals(1, count("select count(*) from pg_constraint where conname = 'fk_quarantine_incidents_release_request' and contype = 'f'"),
+                "the incident's key, which this one matches");
+    }
+
     /**
      * Task 0118 (0115b, Q-13): the summary query counts what the list query lets the person know of, and the service
      * never counts a document of a level the person can't open; a filter incident being prepared counts every document

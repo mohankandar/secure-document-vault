@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { AUDIT_SENTENCES, DOWNLOAD_FAILURE_WORDS } from './auditWords'
+import { AUDIT_SENTENCES, DOWNLOAD_FAILURE_WORDS, refusedWords } from './auditWords'
 import type { OpsAuditEvent } from './liveApi'
 
 const e = {} as OpsAuditEvent
@@ -42,5 +42,15 @@ describe('download failure reasons: screen and CSV export', () => {
       expect(javaTest, `AuditExportTest.java asserts "${said}"`).toContain(`"${said}"`)
     }
     expect(AUDIT_SENTENCES.DOCUMENT_DOWNLOAD_FAILED('Ari Admin', 'a document', { code: 'SDV-DOC-999' }, e)).toBe('Ari Admin tried to download a document, but it failed')
+  })
+})
+
+// Task 0131 (#40): a refusal where either of two capabilities would have done names both (as AuditSentences.java).
+describe('refused permissions', () => {
+  it('names every rule that would have done', () => {
+    expect(AUDIT_SENTENCES.AUTHORIZATION_DENIED('Ari', 'x', { capability: 'CONFIGURE_TENANT_AUTH', anyOf: ['CONFIGURE_TENANT_AUTH', 'VIEW_RESTRICTIONS'] }, e))
+      .toBe('Ari tried to change the sign-in settings or see the Restrictions page without permission')
+    expect(refusedWords({ capability: 'VIEW_RESTRICTIONS' })).toBe('see the Restrictions page')
+    expect(refusedWords({ capability: 'NOT_A_CAPABILITY' })).toBe('do something')
   })
 })

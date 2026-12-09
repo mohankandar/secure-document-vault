@@ -1,5 +1,7 @@
 package com.sdv.platform.application.quarantine;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import com.sdv.platform.application.json.VeroJson;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -115,6 +117,7 @@ public class QuarantineService {
     public static final int FIELD_VALUE_MAX = 512;
     /** Task 0108 (#7): incidents and waiting release requests come a page of this many at a time (the server decides). */
     public static final int LIST_PAGE = 50;
+    private static final Log LOG = LogFactory.getLog(QuarantineService.class);
     /** Task 0052: the review list and the exposure view come a page of this many documents at a time. */
     public static final int PAGE = 100;
     /** Task 0051: the background job writes (task 0052: and releases) this many rows per batch, each in its own transaction. */
@@ -275,6 +278,8 @@ public class QuarantineService {
             prepareBatch(new IncidentRef(actor.tenantId(), id), actor.correlationId());
         } catch (RuntimeException ex) {
             // Nothing is lost: the documents are quarantined by the filter, and the job writes the rows.
+            // Task 0131 (#6): said in the log, so why the first batch failed can be seen.
+            LOG.warn("Quarantine incident " + id + ": the first preparation batch failed; the background job tries again.", ex);
         }
         return incident(actor, id.toString());
     }
@@ -883,6 +888,8 @@ public class QuarantineService {
                 releaseBatch(new IncidentRef(actor.tenantId(), decided.incidentId()), actor.correlationId());
             } catch (RuntimeException ex) {
                 // The documents stay quarantined until the job releases them.
+                // Task 0131 (#6): said in the log, so why the first batch failed can be seen.
+                LOG.warn("Quarantine incident " + decided.incidentId() + ": the first release batch failed; the background job tries again.", ex);
             }
         }
         return requestView(actor.tenantId(), decided);

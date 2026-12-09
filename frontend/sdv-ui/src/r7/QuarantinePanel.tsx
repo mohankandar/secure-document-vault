@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { FailureNotice, loadFailed, type Failure } from './CardError'
 import { Badge, Banner, Callout, Dialog, Drawer, SkeletonRows, fmtDate } from './ui'
@@ -7,7 +7,7 @@ import { Viewer } from './Viewer'
 import { ExposureView } from './QuarantineExposure'
 import type { RecordItem } from './model'
 import { quarantineIncident, releaseQuarantinedDocument, requestIncidentRelease, type QuarantineIncident, type QuarantinedDocument } from './liveApi'
-import { REASON_MAX, countWords, oldestFirst, pageNote, plural, progressWords, reasonReady, releaseWords, scopeWords } from './quarantineWords'
+import { REASON_MAX, countWords, pageNote, plural, progressWords, reasonReady, releaseWords, scopeWords } from './quarantineWords'
 import { declinedWords, hiddenLead, hiddenWords, inQuarantineWords, mayAskRelease, oneByOneLine, pendingWords } from './quarantineRules'
 import { PRODUCT_NAME } from './brand'
 
@@ -42,7 +42,9 @@ export type IncidentActions = {
 
 /** Everything the panel says about one incident (drawn without loading, so it can be tested). first: the page's first document's number. */
 export function IncidentBody({ incident, first, canViewPdf, busy, problem, actions }: { incident: QuarantineIncident; first: number; canViewPdf: boolean; busy: boolean; problem: string | null; actions: IncidentActions }) {
-  const rows = useMemo(() => oldestFirst(incident.documents), [incident])
+  // Task 0131 (#8): the server's order (in force first, then released; each oldest quarantined first), across pages.
+  // Re-sorting one page here by received date made "oldest first" true only inside that page.
+  const rows = incident.documents
   const open = incident.status === 'OPEN'
   const reviewable = incident.documentCount - incident.hiddenCount
   const where = pageNote(first, rows.length, reviewable)

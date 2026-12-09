@@ -60,9 +60,11 @@ function UsageFile() {
   const save = async (startAgain: boolean) => {
     setBusy(true); setNote(null)
     try {
-      const url = URL.createObjectURL(await usageExport(startAgain))
+      const file = await usageExport(startAgain)
+      const url = URL.createObjectURL(file.blob)
       const link = document.createElement('a')
-      link.href = url; link.download = `vero-usage-${new Date().toISOString().slice(0, 7)}.json`
+      // Task 0131 (#41): the server's name says which months the file holds; not today's month.
+      link.href = url; link.download = file.filename ?? 'vero-usage.json'
       document.body.appendChild(link); link.click(); link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
       setAskAgain(false); setNote({ ok: true, text: 'The file is saved. The export is recorded in the audit.' })

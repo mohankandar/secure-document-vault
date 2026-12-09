@@ -160,10 +160,12 @@ public class CorrectiveRedactionService {
                 continue;
             }
             int regionCount = 0;
+            boolean givenUp = false;
             try {
                 if (current == null || current.status() != DocumentStatus.AVAILABLE
                         || !Objects.equals(current.contentSha256(), a.contentSha256())) {
                     held.giveUp(a.tenantId(), a.requestId());
+                    givenUp = true;
                     throw new IllegalStateException("The document changed since the redaction was asked for.");
                 }
                 List<RedactionRegion> regions = normalizeRegions(json.readValue(a.regionsJson(),
@@ -176,7 +178,8 @@ public class CorrectiveRedactionService {
                 failed++;
                 // replace() audits its own failures; these never reached it.
                 if (regionCount == 0) safeFailureAudit(a.tenantId(), a.documentId(), a.requestedBy(), null, 0, correlationId, ex);
-                if (a.attempts() >= MAX_ATTEMPTS) held.giveUp(a.tenantId(), a.requestId());
+                // Task 0131 (#21): once, not again when the document had already changed.
+                if (!givenUp && a.attempts() >= MAX_ATTEMPTS) held.giveUp(a.tenantId(), a.requestId());
             }
         }
         return new ApplySweepResult(taken.size(), applied, failed);

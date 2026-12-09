@@ -1,5 +1,7 @@
 package com.sdv.platform.web.ingestion;
 
+import com.sdv.platform.domain.error.SdvErrorCode;
+import com.sdv.platform.domain.error.CodedRefusal;
 import com.sdv.platform.application.storage.CreateStorageVolumeCommand;
 import com.sdv.platform.application.storage.StoragePlacementService;
 import com.sdv.platform.application.storage.StorageVolumeAdminService;
@@ -47,7 +49,7 @@ public class StorageAdminController {
     @PostMapping("/check")
     public Object checkFolder(@RequestBody FolderCheckRequest request) {
         SdvPrincipal principal = requireAdmin();
-        if (request == null) throw new IllegalArgumentException("rootPath is required.");
+        if (request == null) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "rootPath is required."); // task 0131 (#61)
         return storage.checkFolder(principal.tenantId(), request.rootPath(), principal.subject(), correlationId());
     }
 

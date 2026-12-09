@@ -64,3 +64,11 @@ export function problemsTile(count: Part<{ problems: number; attempts: number }>
   if (attempts) parts.push(`${attempts.toLocaleString()} unidentified intake attempt${attempts === 1 ? '' : 's'} in 7 days`)
   return { ...base, tone: problems ? 'bad' : 'warn', text: parts.join(' · ') }
 }
+
+/**
+ * Task 0131 (#4): what a sending system's card says about failed documents. The server gives the arrival time of the
+ * latest document whose processing failed (no failure time is kept), so the words say "arrived", not when it failed.
+ */
+export function failedDocumentWords(lastFailedArrivedAt: string | null, fmt: (iso: string) => string): string {
+  return lastFailedArrivedAt ? `The latest failed document arrived ${fmt(lastFailedArrivedAt)}.` : 'No failed documents.'
+}

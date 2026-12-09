@@ -122,6 +122,21 @@ export async function contentBinary(path: string, persona: LocalPersona, method:
   return response.blob()
 }
 
+/**
+ * The file name a Content-Disposition header gives, or null. The whole value must be letters, digits, dots, dashes and
+ * underscores, not starting with a dot (task 0131: a value such as "../x.json" gave ".." before).
+ */
+export function filenameFrom(disposition: string | null): string | null {
+  const name = /filename="?([A-Za-z0-9._-]{1,120})"?\s*(?:;|$)/.exec(disposition ?? '')?.[1] ?? null
+  return name && !name.startsWith('.') ? name : null
+}
+
+/** Task 0131 (#41): a file and the name the server gave it (Content-Disposition). */
+export async function contentNamedBinary(path: string, persona: LocalPersona, method: 'GET' | 'POST' = 'GET'): Promise<{ blob: Blob; filename: string | null }> {
+  const response = await binaryResponse(path, persona, method)
+  return { blob: await response.blob(), filename: filenameFrom(response.headers.get('Content-Disposition')) }
+}
+
 /** Task 0043: the code a download that stopped part-way gets on screen (the server can't send it once the file has started). */
 export const DOWNLOAD_STOPPED = 'SDV-DOC-009'
 
@@ -152,8 +167,7 @@ export async function contentDownload(path: string, persona: LocalPersona): Prom
 export type RegisteredExport = { blob: Blob; filename: string | null; reference: string | null; fingerprint: string | null; rows: number | null }
 export async function contentExport(path: string, persona: LocalPersona): Promise<RegisteredExport> {
   const response = await binaryResponse(path, persona)
-  const disposition = response.headers.get('Content-Disposition') ?? ''
-  const named = /filename="?([A-Za-z0-9._-]{1,120})"?/.exec(disposition)?.[1] ?? null
+  const named = filenameFrom(response.headers.get('Content-Disposition'))
   const sent = response.headers.get('X-SDV-Export-Fingerprint')
   const rows = response.headers.get('X-SDV-Export-Rows')
   const reference = referenceOf(response.headers.get('X-SDV-Export-Reference')) ?? null

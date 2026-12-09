@@ -162,6 +162,8 @@ export const CODE_WORDS: Record<string, string> = {
   'SDV-STO-001': `${PRODUCT_NAME} has no storage space for new documents right now. Nothing was stored.`,
   'SDV-STO-004': 'Storage for this organisation isn’t available, so nothing was stored.',
   'SDV-STO-005': 'A storage value is missing or out of range. Correct it and try again.',
+  // Task 0131 (#13): an unknown volume ID (was a plain 404).
+  'SDV-STO-006': 'No storage volume has this ID. Reload Storage.',
   'SDV-SCH-001': `${PRODUCT_NAME} can’t search with these criteria. Change the search and try again.`,
   'SDV-SCH-002': 'This record isn’t there, or the link is wrong. Search for the record again.',
   'SDV-SCH-003': `${PRODUCT_NAME} couldn’t load Recently viewed. Reload the page.`,

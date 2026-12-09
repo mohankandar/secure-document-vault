@@ -158,6 +158,16 @@ class RestrictionsPostgresTest {
         assertTrue(deepMs <= SCREEN_MS, "a deep page of records took " + deepMs + " ms");
         assertTrue(changesMs <= SCREEN_MS, "a deep page of level changes took " + changesMs + " ms");
 
+        // Task 0131 (#22), after the page walk (a raise moves a record to the top, so a walk begun before it would miss one): a later raise dates and orders the record by its latest change, not its first level.
+        UUID oldest = jdbc.queryForObject("select record_level_id from record_sensitivity_levels where tenant_id=:t order by set_at, record_level_id limit 1",
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("t", T), UUID.class);
+        java.time.Instant raisedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        new com.sdv.platform.persistence.business.JdbcRecordSensitivityRepository(jdbc).raise(T, oldest,
+                com.sdv.platform.domain.document.SensitivityLevel.HIGHLY_CONFIDENTIAL, "dee", raisedAt);
+        var newest = new JdbcRestrictionsRepository(jdbc).findRestrictedRecords(T, null, 1).getFirst();
+        assertEquals(oldest, newest.levelId(), "the record just raised is first");
+        assertEquals(raisedAt, newest.setAt(), "dated by the raise");
+
         // Nothing left on hold or waiting for the other PostgreSQL tests (same database).
         sql("update legal_holds set released_by='ada', released_at=now() where tenant_id='" + T + "' and released_at is null");
         sql("update access_requests set status='EXPIRED' where tenant_id='" + T + "' and status='PENDING'");

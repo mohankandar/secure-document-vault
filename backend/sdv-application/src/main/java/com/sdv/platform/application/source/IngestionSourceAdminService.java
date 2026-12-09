@@ -77,9 +77,9 @@ public class IngestionSourceAdminService {
                                   String correlationId) {
         requireActiveTenant(tenantId);
         validateSourceKey(command.sourceKey());
-        validateText(command.displayName(), "displayName");
+        validateText(command.displayName(), "displayName", DISPLAY_NAME_MAX);
         if (command.authType() == null) throw new IllegalArgumentException("authType is required.");
-        validateText(command.credentialReference(), "credentialReference");
+        validateText(command.credentialReference(), "credentialReference", CREDENTIAL_REFERENCE_MAX);
         validateLimits(command.limits());
         if (sources.findByKey(tenantId, command.sourceKey()).isPresent()) {
             throw new IllegalArgumentException("sourceKey already exists for this tenant.");
@@ -104,10 +104,10 @@ public class IngestionSourceAdminService {
                                   String correlationId) {
         requireActiveTenant(tenantId);
         IngestionSource existing = get(tenantId, sourceId);
-        validateText(command.displayName(), "displayName");
+        validateText(command.displayName(), "displayName", DISPLAY_NAME_MAX);
         if (command.status() == null) throw new IllegalArgumentException("status is required.");
         if (command.authType() == null) throw new IllegalArgumentException("authType is required.");
-        validateText(command.credentialReference(), "credentialReference");
+        validateText(command.credentialReference(), "credentialReference", CREDENTIAL_REFERENCE_MAX);
         validateLimits(command.limits());
 
         IngestionSource updated = new IngestionSource(
@@ -129,8 +129,13 @@ public class IngestionSourceAdminService {
         }
     }
 
-    private static void validateText(String value, String field) {
+    /** Task 0131 (#2): the columns' sizes (changeset 001), checked here so a longer value gets a clear refusal. */
+    static final int DISPLAY_NAME_MAX = 200;
+    static final int CREDENTIAL_REFERENCE_MAX = 300;
+
+    private static void validateText(String value, String field, int max) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " is required.");
+        if (value.length() > max) throw new IllegalArgumentException(field + " must be " + max + " characters or fewer.");
     }
 
     private static void validateLimits(SourceLimits limits) {

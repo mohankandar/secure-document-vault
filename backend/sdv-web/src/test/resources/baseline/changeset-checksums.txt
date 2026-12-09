@@ -56,3 +56,4 @@
 056-decline-reasons sdv 9:965bd7fccbd3f92fb23a87865e84664a
 057-support-session-end-by-support sdv 9:269191bf6ad9fcaa794cab5b136b7fdf
 058-request-read-state sdv 9:705d35fe42e6ea86dd9a2ed8b179493f
+059-quarantine-release-request-key sdv 9:a5cd4eaa1473f6dc0cffbd51219d7dbf

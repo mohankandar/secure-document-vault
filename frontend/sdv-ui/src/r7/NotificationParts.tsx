@@ -3,7 +3,7 @@ import { ApiRequestError } from '../api'
 import { ActionError, actionFailed, type Failure } from './CardError'
 import { Badge, Callout, fmtDateTime } from './ui'
 import {
-  SWITCHED_OFF, allowedFrequencies, byRole, changeOf, channelWords, confirmedWords, draftProblem, frequencyName, hasChange, roleListWords, validDailyAt, validEmail, validZone,
+  RECIPIENT_EMAIL_MAX, RECIPIENT_USER_ID_MAX, SWITCHED_OFF, allowedFrequencies, byRole, changeOf, channelWords, confirmedWords, draftProblem, frequencyName, hasChange, roleListWords, validDailyAt, validEmail, validZone,
   type Destination, type EventChange, type EventRow, type Frequency, type Recipient,
 } from './notificationWords'
 
@@ -151,8 +151,8 @@ export function AddRecipient({ roles, onAdd }: { roles?: readonly string[]; onAd
     <div className="row wrap ntf-form">
       {roles && <label className="v-field"><span>List</span><select className="v-select" value={role} onChange={(e) => setRole(e.target.value)}>
         {roles.map((r) => <option key={r} value={r}>{roleListWords(r)}</option>)}</select></label>}
-      <label className="v-field grow"><span>User ID</span><input className="v-input mono" value={userId} maxLength={200} onChange={(e) => setUserId(e.target.value)} /></label>
-      <label className="v-field grow"><span>E-mail</span><input className={`v-input${email.trim() && !validEmail(email) ? ' invalid' : ''}`} type="email" value={email} maxLength={320} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="v-field grow"><span>User ID</span><input className="v-input mono" value={userId} maxLength={RECIPIENT_USER_ID_MAX} onChange={(e) => setUserId(e.target.value)} /></label>
+      <label className="v-field grow"><span>E-mail</span><input className={`v-input${email.trim() && !validEmail(email) ? ' invalid' : ''}`} type="email" value={email} maxLength={RECIPIENT_EMAIL_MAX} onChange={(e) => setEmail(e.target.value)} /></label>
       <button type="button" className="v-btn sm" disabled={busy || !ready} onClick={add}>{busy ? 'Adding…' : 'Add'}</button>
     </div>
   </div>

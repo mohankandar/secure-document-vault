@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   LONG_PDF, PAGE_BASE_WIDTH, READING_CAP, STAGE_END_ROOM, STAGE_SIDE_ROOM, ZOOM_KEY, clampPage, docKind, filterDocs, keepZoom, parseZoom, readZoom,
-  renderScale, scrollToThumb, sheetWidth, stepZoom, thumbColumns, thumbMarks, thumbWindow, typingIn, zoomChoice, zoomPercent,
+  renderScale, scrollToThumb, sheetWidth, stepZoom, thumbColumns, thumbMarks, thumbWindow, typingIn, withNewComment, zoomChoice, zoomPercent,
 } from './viewerRules'
 
 // Task 0113: the viewer's page size, zoom, remembered zoom, thumbnail window, document filter and thumbnail marks.
@@ -130,5 +130,11 @@ describe('keys while typing', () => {
     expect(typingIn({ tagName: 'DIV', isContentEditable: true } as unknown as Element)).toBe(true)
     expect(typingIn({ tagName: 'BUTTON' } as unknown as Element)).toBe(false)
     expect(typingIn(null)).toBe(false)
+  })
+})
+
+describe('withNewComment (task 0131, #12)', () => {
+  it('puts the new comment first, as the server lists them (newest first)', () => {
+    expect(withNewComment(['yesterday', 'last week'], 'now')).toEqual(['now', 'yesterday', 'last week'])
   })
 })

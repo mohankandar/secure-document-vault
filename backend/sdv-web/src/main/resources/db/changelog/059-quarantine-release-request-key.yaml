@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 059-quarantine-release-request-key
+      author: sdv
+      changes:
+        - sqlFile:
+            path: db/changelog/059-quarantine-release-request-key.sql
+            relativeToChangelogFile: false

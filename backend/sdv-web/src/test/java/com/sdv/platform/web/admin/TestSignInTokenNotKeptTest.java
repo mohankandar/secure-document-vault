@@ -95,6 +95,10 @@ class TestSignInTokenNotKeptTest {
     }
 
     LoginConnectionAdminController controller() {
+        return controller("enterprise-jwt");
+    }
+
+    LoginConnectionAdminController controller(String authMode) {
         RoleCapabilityPolicyPort overrides = mock(RoleCapabilityPolicyPort.class);
         when(overrides.findOverrides(any(), anyString())).thenReturn(Map.of());
         AuthorizationService authorization = new AuthorizationService(audit, new CapabilityPolicyService(overrides));
@@ -108,7 +112,7 @@ class TestSignInTokenNotKeptTest {
         beans.registerSingleton("fetch", MockIssuer.fetch());
         DevelopmentLicence development = () -> true;
         var check = new ActiveConnectionCheck(beans.getBeanProvider(IssuerFetch.class), development, "groups");
-        return new LoginConnectionAdminController(new SecurityContextFacade(), authorization, reads, store, check, "enterprise-jwt");
+        return new LoginConnectionAdminController(new SecurityContextFacade(), authorization, reads, store, check, authMode);
     }
 
     static void signInAsItAdmin() {
@@ -172,5 +176,17 @@ class TestSignInTokenNotKeptTest {
         assertNoPartOf(token, everythingWritten(), "a log line or the audit trail");
         assertEquals(1, logs.list.stream().filter(e -> e.getLoggerName().equals(ActiveConnectionCheck.class.getName())).count(),
                 "one INFO line from Vero's check");
+    }
+
+    /** Task 0131 (#38): the mode is read as the sign-in filters read it, so " Enterprise-JWT " still checks the admin's token. */
+    @Test
+    void theModeIsReadAsTheSignInFiltersReadIt() throws Exception {
+        var request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token(AUDIENCE));
+        signInAsItAdmin();
+        String answer = com.sdv.platform.application.json.VeroJson.mapper().writeValueAsString(controller(" Enterprise-JWT ").test(request));
+        assertTrue(answer.contains("\"tokenChecked\":true"), answer);
+        assertEquals("enterprise-jwt", com.sdv.platform.security.config.SecurityConfiguration.authMode(" Enterprise-JWT "));
+        assertEquals("disabled", com.sdv.platform.security.config.SecurityConfiguration.authMode(null));
     }
 }

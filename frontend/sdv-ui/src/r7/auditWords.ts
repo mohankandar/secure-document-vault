@@ -22,12 +22,20 @@ function ruleWords(d: Record<string, unknown>): string {
 }
 /** What a refused permission would have allowed, in words. */
 const CAPABILITY_WORDS: Record<string, string> = {
-  SEARCH_RECORDS: 'search records', VIEW_PDF: 'open a document', DOWNLOAD_PDF: 'download a document', PRINT_DOCUMENT: 'print a document',
+  SEARCH_RECORDS: 'search records', VIEW_PDF: 'open a document', DOWNLOAD_CURRENT_PDF: 'download a document', PRINT_DOCUMENT: 'print a document',
   ADD_DOCUMENT_TAG: 'tag a document', ADD_DOCUMENT_COMMENT: 'comment on a document', PERMANENT_REDACTION: 'permanently redact a document',
   CONFIGURE_ROLE_PERMISSIONS: 'change roles & permissions', CONFIGURE_RETENTION: 'change how long documents are kept',
   CONFIGURE_METADATA_SEARCH: 'change search fields', CONFIGURE_INGESTION_SOURCES: 'change sending systems',
   CONFIGURE_STORAGE_KEY_PROVIDER: 'change storage', VIEW_TECHNICAL_FAILURES: 'see problems and the audit', VIEW_INTAKE_REPORTS: 'see the reports',
   QUARANTINE_DOCUMENTS: 'quarantine documents', QUARANTINE_BY_FILTER: 'quarantine documents by filter',
+  // Task 0131 (#40): as AuditSentences.java.
+  GENERATE_AUDIT_REPORT: 'generate the sealed audit report', VIEW_RESTRICTIONS: 'see the Restrictions page', CONFIGURE_TENANT_AUTH: 'change the sign-in settings',
+}
+
+/** Task 0131 (#40): when any one of several capabilities would have done (anyOf), all of them, joined by "or". */
+export function refusedWords(d: Record<string, unknown>): string {
+  const anyOf = Array.isArray(d.anyOf) && d.anyOf.length > 0 ? d.anyOf : [d.capability]
+  return anyOf.map((c) => CAPABILITY_WORDS[String(c)] ?? 'do something').join(' or ')
 }
 
 type Sentence = (who: string, file: string, d: Record<string, unknown>, e: OpsAuditEvent) => string
@@ -89,7 +97,7 @@ export const AUDIT_SENTENCES: Record<string, Sentence> = {
   BUSINESS_RECENT_RECORDS_LISTED: (w) => `${w} looked at Recently viewed`,
   AUDIT_VIEWED: (w) => `${w} looked at the audit`,
   AUDIT_EXPORTED: (w, _f, d) => (n(d.rowCount) != null ? `${w} exported the audit (${n(d.rowCount)} event${n(d.rowCount) === 1 ? '' : 's'})` : `${w} exported the audit`),
-  AUTHORIZATION_DENIED: (w, _f, d) => `${w} tried to ${CAPABILITY_WORDS[String(d.capability)] ?? 'do something'} without permission`,
+  AUTHORIZATION_DENIED: (w, _f, d) => `${w} tried to ${refusedWords(d)} without permission`,
   SUBMISSION_CREATED: (w, _f, d) => `${w} delivered ${docs(n(d.expectedDocumentCount))}`,
   DOCUMENT_RECEIVED: (w, f) => `${w} sent ${f}`,
   // Task 0031: an exact duplicate; nothing was stored a second time.

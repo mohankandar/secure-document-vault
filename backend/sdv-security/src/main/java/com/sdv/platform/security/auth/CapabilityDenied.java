@@ -17,6 +17,13 @@ public final class CapabilityDenied extends AccessDeniedException implements Cod
         this.capability = capability;
     }
 
+    /** Task 0131 (#40): any one of these would do; the words name them all, the code stays SDV-ROL-006. */
+    public CapabilityDenied(java.util.List<Capability> anyOf) {
+        super("Your role doesn't include " + anyOf.stream().map(CapabilityDenied::inPlainWords)
+                .collect(java.util.stream.Collectors.joining(" or ")) + ". Ask someone who has it.");
+        this.capability = anyOf.get(0);
+    }
+
     public Capability capability() {
         return capability;
     }

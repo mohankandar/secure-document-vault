@@ -22,6 +22,13 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Task 0131 (#48): this script finds its processes through Windows (Win32_Process) and opens Windows PowerShell
+# windows. Elsewhere it stops here, before anything starts; on the Mac, Start-SDV-OwnerTest.ps1 runs Vero with the
+# same OIDC sign-in against the local Keycloak.
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+    throw 'Start-SDV-OIDC.ps1 runs on Windows only. On macOS use: pwsh ./Start-SDV-OwnerTest.ps1 (OIDC sign-in against the local Keycloak).'
+}
+
 $Root = $PSScriptRoot
 $VaultUrl = 'http://127.0.0.1:8200'
 if (-not $VaultTokenFile) {

@@ -24,18 +24,6 @@ export function levelsLine(standard: number, confidential: number, highlyConfide
 /** Task 0115 (board QuarantineV2): an incident of documents chosen one at a time reads "Chosen documents" (was "One by one"). */
 export const scopeWords = (scope: 'DOCUMENT' | 'FILTER') => (scope === 'FILTER' ? 'By filter' : 'Chosen documents')
 
-/** The review list: oldest received first; documents without a received date last; then by when they were quarantined. */
-export function oldestFirst(documents: QuarantinedDocument[]): QuarantinedDocument[] {
-  return [...documents].sort((a, b) => {
-    if (a.receivedAt !== b.receivedAt) {
-      if (!a.receivedAt) return 1
-      if (!b.receivedAt) return -1
-      return a.receivedAt.localeCompare(b.receivedAt)
-    }
-    return a.quarantinedAt.localeCompare(b.quarantinedAt)
-  })
-}
-
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 /**
  * Why the filter can't be counted yet, or null when it can. Both received days are needed (whole UTC days, as the

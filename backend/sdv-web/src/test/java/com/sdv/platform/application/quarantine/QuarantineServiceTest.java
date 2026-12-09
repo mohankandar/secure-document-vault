@@ -16,6 +16,10 @@ import com.sdv.platform.domain.metadata.MetadataFieldDefinition;
 import com.sdv.platform.domain.metadata.MetadataFieldType;
 import com.sdv.platform.domain.metadata.MetadataNormalization;
 import com.sdv.platform.domain.metadata.MetadataSearchMode;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -163,6 +167,26 @@ class QuarantineServiceTest {
     }
 
     // ------------------------------------------------------------------ by filter
+
+    @Test
+    void aFailedFirstPreparationBatchIsLoggedAndTheIncidentStillStands() {
+        // Task 0131 (#6): the failure was swallowed with no log line; the job retries, but nobody could see why.
+        Logger logger = (Logger) org.slf4j.LoggerFactory.getLogger(QuarantineService.class);
+        ListAppender<ILoggingEvent> lines = new ListAppender<>();
+        lines.start();
+        logger.addAppender(lines);
+        try {
+            store.failNextPrepare = new IllegalStateException("storage away");
+            QuarantineService.IncidentView incident = service.quarantineByFilter(as("restricted", RESTRICTED), november(), 3L, "Leak", "Suspected leak");
+            assertEquals("FILTER", incident.scope());
+            ILoggingEvent line = lines.list.stream().filter(e -> e.getLevel() == Level.WARN).findFirst().orElseThrow();
+            assertTrue(line.getFormattedMessage().contains(incident.incidentId().toString()), line.getFormattedMessage());
+            assertTrue(line.getFormattedMessage().contains("first preparation batch failed"));
+            assertEquals("storage away", line.getThrowableProxy().getMessage());
+        } finally {
+            logger.detachAppender(lines);
+        }
+    }
 
     @Test
     void theFilterCountIsWhatGetsQuarantined() {

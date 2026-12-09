@@ -8,6 +8,7 @@ import { Badge, Callout, Tabs, TechDetails, actorWords, auditEventLabel, fmtDate
 import { documentActivity, documentComments, documentLevelHistory, documentTags, createDocumentComment, createDocumentTag, type LevelHistoryEntry, type LiveComment, type LiveDocumentActivity, type LiveTag, type MyRequest } from './liveApi'
 import { LevelBadge, RequestItem, recordWord } from './Sensitivity'
 import { markViewed, unseenDecisions, useSeenRevision } from './Notices'
+import { withNewComment } from './viewerRules'
 
 // Task 0113 (SPEC §5): the viewer's right side, tabs Details, Requests (stewards), Comments, Tags, Activity and Ask
 // (development builds only, a shell for a later release). Moved here from Viewer.tsx without change of behaviour.
@@ -91,7 +92,7 @@ export function DocInfo({ doc, tab, setTab, embedded, requests, record, onFold, 
     setSaving(true); setMetadataError('')
     try {
       const saved = await createDocumentComment(doc.id, value)
-      setLiveComments((items) => [...items, saved]); setComment('')
+      setLiveComments((items) => withNewComment(items, saved)); setComment('')
       toast({ title: 'Comment added' })
     } catch (e) { setMetadataError(errorText(e)) }
     finally { setSaving(false) }

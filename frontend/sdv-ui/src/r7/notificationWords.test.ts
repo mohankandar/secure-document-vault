@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DESTINATION_FAILURE_WORDS, destinationFailureWords,
   allowedFrequencies, byRole, changeOf, channelWords, chatDestinations, draftProblem, entityZoneWords, frequencyWords, hasChange, roleListWords, stateTone,
-  appAddressNote, confirmedWords, validDailyAt, validEmail, validZone, zoneSourceWords, type Destination, type EventRow, type Recipient,
+  RECIPIENT_EMAIL_MAX, RECIPIENT_USER_ID_MAX, appAddressNote, confirmedWords, validDailyAt, validEmail, validZone, zoneSourceWords, type Destination, type EventRow, type Recipient,
 } from './notificationWords'
 
 const row: EventRow = { id: 'APPROVAL_WAITING', name: 'A request is waiting', critical: false, continuous: false, enabled: true, frequency: 'EVERY_HOUR', dailyAt: null, email: true, channels: [], withIdentifier: false }
@@ -114,3 +114,15 @@ describe('who gets e-mail', () => {
     for (const [code, words] of Object.entries(DESTINATION_FAILURE_WORDS)) expect(words.replace(/\{channel\}/g, ''), code).not.toMatch(/\{/)
   })
 })
+
+describe('recipient limits (task 0131, #32)', () => {
+  it('are the server\'s: user ID 128, e-mail 254', () => {
+    expect(RECIPIENT_USER_ID_MAX).toBe(128)
+    expect(RECIPIENT_EMAIL_MAX).toBe(254)
+  })
+  it('an e-mail longer than 254 is not valid', () => {
+    expect(validEmail('a'.repeat(64) + '@' + 'b'.repeat(185) + '.com')).toBe(true) // 254
+    expect(validEmail('a'.repeat(64) + '@' + 'b'.repeat(186) + '.com')).toBe(false) // 255
+  })
+})
+

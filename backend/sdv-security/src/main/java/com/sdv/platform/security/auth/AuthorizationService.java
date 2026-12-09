@@ -8,7 +8,10 @@ import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class AuthorizationService {
@@ -22,12 +25,28 @@ public class AuthorizationService {
 
     public void require(SdvPrincipal principal, Capability capability) {
         if (!capabilities.has(principal, capability)) {
-            safeDeniedAudit(principal, capability);
+            safeDeniedAudit(principal, List.of(capability));
             // Task 0038: SDV-ROL-006, with the action in plain words.
             throw new CapabilityDenied(capability);
         }
         // Task 0110b: Platform Operations acting inside a support session is recorded (SUPPORT_SESSION_USED).
         capabilities.recordSupportSessionUse(principal, capability);
+    }
+
+    /**
+     * Task 0131 (#40): one of several capabilities is enough. A refusal is audited once, naming every one of them
+     * ({@code anyOf}), so the trail shows the real rule and not only the last capability checked.
+     */
+    public void requireAny(SdvPrincipal principal, Capability first, Capability... others) {
+        List<Capability> anyOf = Stream.concat(Stream.of(first), Stream.of(others)).toList();
+        for (Capability capability : anyOf) {
+            if (capabilities.has(principal, capability)) {
+                capabilities.recordSupportSessionUse(principal, capability);
+                return;
+            }
+        }
+        safeDeniedAudit(principal, anyOf);
+        throw new CapabilityDenied(anyOf);
     }
 
     /** Task 0029: whether the person holds the capability, without auditing a refusal (for "one of two" checks). */
@@ -49,13 +68,17 @@ public class AuthorizationService {
                 capabilities.has(principal, Capability.QUARANTINE_DOCUMENTS));
     }
 
-    private void safeDeniedAudit(SdvPrincipal principal, Capability capability) {
+    private void safeDeniedAudit(SdvPrincipal principal, List<Capability> anyOf) {
+        Capability capability = anyOf.get(0);
+        String details = "{\"capability\":\"" + capability.name() + "\""
+                + (anyOf.size() > 1 ? ",\"anyOf\":" + anyOf.stream().map(c -> "\"" + c.name() + "\"").collect(Collectors.joining(",", "[", "]")) : "")
+                + "}";
         try {
             audit.append(new AuditEvent(
                     UUID.randomUUID(), principal.tenantId(), "USER", principal.subject(),
                     "AUTHORIZATION_DENIED", "CAPABILITY", capability.name(), Instant.now(),
                     MDC.get("correlationId"), AuditOutcome.DENIED,
-                    "{\"capability\":\"" + capability.name() + "\"}"));
+                    details));
         } catch (RuntimeException ignored) {
             // Authorization must still fail closed even when the audit store itself is unavailable.
         }

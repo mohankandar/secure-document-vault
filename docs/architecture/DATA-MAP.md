@@ -86,6 +86,7 @@ Path abbreviations: PER = `backend/sdv-persistence/src/main/java/com/sdv/platfor
 | 056 | `056-decline-reasons.sql` | Adds `decline_reason` to `access_requests` and `quarantine_release_requests` (task 0114b). |
 | 057 | `057-support-session-end-by-support.sql` | Lets `support_sessions.end_reason` be `ENDED_BY_SUPPORT`; the unnamed check of 055 is replaced by `ck_support_session_end_reason` (task 0118, Q-17). |
 | 058 | `058-request-read-state.sql` | Creates `access_request_reads` and `access_request_notice_marks`: a requester's read state for their own requests, on the server (task 0125, backlog 7). |
+| 059 | `059-quarantine-release-request-key.sql` | Adds the key `fk_quarantined_documents_release_request`: a quarantined document's `release_request_id` names a real `quarantine_release_requests` row (task 0131, #62). No row changes. |
 | 053 | `053-redaction-history.sql` | Creates `document_redaction_history` (append-only; DELETE only once the document is erased). Adds `documents.retention_previous_status`. |
 
 ## Tables
@@ -363,7 +364,7 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
   - `record_level_id uuid` PK.
   - `tenant_id`, `source_id`, `record_id`; unique `uq_record_levels_record`, FK `fk_record_levels_record`.
   - `sensitivity_level` (three values), `reason`.
-  - `set_by` (`SOURCE` or a person), `set_at`, `updated_at`.
+  - `set_by` (`SOURCE` or a person), `set_at` (when the current level was set; task 0131: a raise or lowering moves it), `updated_at`.
   - FK `fk_record_sensitivity_levels_source`.
 - **Writes:** `PER/business/JdbcRecordSensitivityRepository`: insert `on conflict (tenant_id, source_id, record_id) do nothing`, and update.
 - **Reads:** `JdbcRecordSensitivityRepository`, `JdbcBusinessRecordRepository`, `JdbcRestrictionsRepository`, `JdbcSensitivityReportRepository`.
@@ -532,7 +533,7 @@ Live tables after 056: 42. Dropped along the way: 9 (listed at the end).
 
 ### `quarantined_documents`
 
-- **Changesets:** 036 creates it. 038 adds `idx_quarantined_documents_released`. 039 adds `level`, `received_at`, the paging indexes and the count triggers.
+- **Changesets:** 036 creates it. 038 adds `idx_quarantined_documents_released`. 039 adds `level`, `received_at`, the paging indexes and the count triggers. 059 adds the key on `release_request_id` (task 0131).
 - **Purpose:** One document in one incident. Released rows stay as history.
 - **Key columns:**
   - `quarantine_id uuid` PK.
@@ -824,7 +825,7 @@ No Java code under `backend/*/src/main/java` uses these tables.
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/DatabaseSchemaCheck.java:240` | unused | `localMode()` and the `local = true` path (line 98) are reached only from `DatabaseRecoveryTest`; the production constructor always passes `false` (line 65). |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/schema/SchemaStep.java:142` | doc-code gap | The header of the `sql --output` file names only changeset 018 as using `CREATE INDEX CONCURRENTLY`; 031 does too. |
 | `backend/sdv-web/src/main/resources/db/changelog/001-foundation-core.sql:7` | unused | `tenants.status` allows `SUSPENDED`, and `ActiveTenant`/`ActiveTenantCache` read it, but no Vero code ever writes `SUSPENDED` (`JdbcFoundationRepository.createEntity` inserts `ACTIVE`, and the only `update tenants` sets `default_retention_days`). |
-| `backend/sdv-web/src/main/resources/db/changelog/036-quarantine.sql:40` | defect | `quarantined_documents.release_request_id` has no foreign key, while `quarantine_incidents.release_request_id` does (039:51). |
+| `backend/sdv-web/src/main/resources/db/changelog/036-quarantine.sql:40` | fixed | `quarantined_documents.release_request_id` has no foreign key, while `quarantine_incidents.release_request_id` does (039:51). **Fixed in task 0131:** changeset 059 adds `fk_quarantined_documents_release_request` (`QuarantinePostgresTest.aQuarantinedDocumentNamesARealReleaseRequest`, upgrade check step 4zk). |
 | `backend/sdv-web/src/main/resources/db/changelog/039-quarantine-counts-trigger.sql:80` | doc-code gap | The count triggers handle only insert and update. A delete on `quarantined_documents` (none in code today) would leave the incident's counts wrong, and nothing refuses such a delete. |
 | `backend/sdv-web/src/main/java/com/sdv/platform/web/licensing/UsageExports.java:91` | missing index | `lastAudited` reads `audit_events where action = ? order by occurred_at desc` with no tenant filter, and every audit index starts with `tenant_id`, so each usage export may scan the whole audit trail. |
 | `backend/sdv-web/src/main/resources/db/changelog/028-sensitivity-level-changes.sql:27` | missing index | The foreign key `sensitivity_level_changes.access_request_id` has no index. |

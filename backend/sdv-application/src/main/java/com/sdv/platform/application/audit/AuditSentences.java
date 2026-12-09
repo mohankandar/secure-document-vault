@@ -19,7 +19,7 @@ public final class AuditSentences {
     private static final Map<String, String> CAPABILITY_WORDS = Map.ofEntries(
             Map.entry("SEARCH_RECORDS", "search records"),
             Map.entry("VIEW_PDF", "open a document"),
-            Map.entry("DOWNLOAD_PDF", "download a document"),
+            Map.entry("DOWNLOAD_CURRENT_PDF", "download a document"), // task 0131 (#33): the capability's real name
             Map.entry("PRINT_DOCUMENT", "print a document"),
             Map.entry("ADD_DOCUMENT_TAG", "tag a document"),
             Map.entry("ADD_DOCUMENT_COMMENT", "comment on a document"),
@@ -34,6 +34,7 @@ public final class AuditSentences {
             Map.entry("QUARANTINE_BY_FILTER", "quarantine documents by filter"),
             Map.entry("GENERATE_AUDIT_REPORT", "generate the sealed audit report"),
             Map.entry("VIEW_RESTRICTIONS", "see the Restrictions page"),
+            Map.entry("CONFIGURE_TENANT_AUTH", "change the sign-in settings"), // task 0131 (#40)
             Map.entry("VIEW_TECHNICAL_FAILURES", "see problems and the audit"));
 
     /**
@@ -117,7 +118,7 @@ public final class AuditSentences {
             case "DIAGNOSTIC_BUNDLE_DOWNLOADED" -> w + " downloaded the diagnostic bundle for support";
             case "AUDIT_VIEWED" -> w + " looked at the audit";
             case "AUDIT_EXPORTED" -> number(d, "rowCount") != null ? w + " exported the audit (" + events(number(d, "rowCount")) + ")" : w + " exported the audit";
-            case "AUTHORIZATION_DENIED" -> w + " tried to " + CAPABILITY_WORDS.getOrDefault(text(d, "capability"), "do something") + " without permission";
+            case "AUTHORIZATION_DENIED" -> w + " tried to " + refusedWords(d) + " without permission";
             case "SUBMISSION_CREATED" -> w + " delivered " + docs(number(d, "expectedDocumentCount"));
             case "DOCUMENT_RECEIVED" -> w + " sent " + f;
             // Task 0031: an exact duplicate; nothing was stored a second time.
@@ -233,6 +234,15 @@ public final class AuditSentences {
     private static Long number(JsonNode d, String key) {
         JsonNode v = d.get(key);
         return v != null && v.isNumber() ? Long.valueOf(v.numberValue().longValue()) : null;
+    }
+
+    /** Task 0131 (#40): when any one of several capabilities would have done ({@code anyOf}), all of them, joined by "or". */
+    private static String refusedWords(JsonNode d) {
+        JsonNode anyOf = d.get("anyOf");
+        if (anyOf == null || !anyOf.isArray() || anyOf.isEmpty()) return CAPABILITY_WORDS.getOrDefault(text(d, "capability"), "do something");
+        java.util.List<String> words = new java.util.ArrayList<>();
+        for (JsonNode c : anyOf) words.add(CAPABILITY_WORDS.getOrDefault(VeroJson.text(c), "do something"));
+        return String.join(" or ", words);
     }
 
     private static String text(JsonNode d, String key) {

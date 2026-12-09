@@ -60,11 +60,15 @@ public class JdbcRecordSensitivityRepository implements RecordSensitivityReposit
                 .stream().findFirst();
     }
 
+    /**
+     * Task 0131 (#22): set_at is when the current level was set, so a raise or an approved lowering moves it too; the
+     * Restrictions list ("newest set first", column "Set") orders and dates by it. It never goes back in time.
+     */
     @Override
     public void raise(UUID tenantId, UUID recordLevelId, SensitivityLevel level, String setBy, Instant updatedAt) {
         int updated = jdbc.update("""
                 update record_sensitivity_levels
-                   set sensitivity_level=:level, set_by=:setBy, updated_at=greatest(set_at, :updatedAt)
+                   set sensitivity_level=:level, set_by=:setBy, set_at=greatest(set_at, :updatedAt), updated_at=greatest(set_at, :updatedAt)
                  where tenant_id=:tenantId and record_level_id=:id
                 """, new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
@@ -80,7 +84,8 @@ public class JdbcRecordSensitivityRepository implements RecordSensitivityReposit
                          Instant updatedAt) {
         int updated = jdbc.update("""
                 update record_sensitivity_levels
-                   set sensitivity_level=:level, set_by=:setBy, reason=:reason, updated_at=greatest(set_at, :updatedAt)
+                   set sensitivity_level=:level, set_by=:setBy, reason=:reason, set_at=greatest(set_at, :updatedAt),
+                       updated_at=greatest(set_at, :updatedAt)
                  where tenant_id=:tenantId and record_level_id=:id
                 """, new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)

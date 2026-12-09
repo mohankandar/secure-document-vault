@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @Service
@@ -77,8 +76,8 @@ public class StorageVolumeAdminService {
                                     String correlationId) {
         Tenant tenant = requireActiveTenant(tenantId);
         validateName(command == null ? null : command.displayName());
-        if (command.state() == null) throw new IllegalArgumentException("state is required.");
-        if (command.priority() < 0) throw new IllegalArgumentException("priority cannot be negative.");
+        if (command.state() == null) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "state is required.");
+        if (command.priority() < 0) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "priority cannot be negative.");
 
         int warning = command.warningPercent() == null
                 ? tenant.guardrails().storageWarningPercent() : command.warningPercent();
@@ -114,10 +113,10 @@ public class StorageVolumeAdminService {
                                     String correlationId) {
         requireActiveTenant(tenantId);
         StorageVolume existing = requireVolume(tenantId, volumeId);
-        if (command == null) throw new IllegalArgumentException("storage volume update is required.");
+        if (command == null) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "storage volume update is required.");
         validateName(command.displayName());
-        if (command.state() == null) throw new IllegalArgumentException("state is required.");
-        if (command.priority() < 0) throw new IllegalArgumentException("priority cannot be negative.");
+        if (command.state() == null) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "state is required.");
+        if (command.priority() < 0) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "priority cannot be negative.");
         validateThresholds(command.warningPercent(), command.stopWritePercent());
 
         // rootPath/providerId are deliberately immutable. Existing document references must remain readable
@@ -208,18 +207,18 @@ public class StorageVolumeAdminService {
 
     private StorageVolume requireVolume(UUID tenantId, UUID volumeId) {
         return volumes.findById(tenantId, volumeId)
-                .orElseThrow(() -> new NoSuchElementException("Storage volume not found."));
+                .orElseThrow(() -> new CodedRefusal.NotFound(SdvErrorCode.STO_006, "No storage volume has this ID. Reload Storage."));
     }
 
     private static void validateName(String value) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException("displayName is required.");
-        if (value.trim().length() > 200) throw new IllegalArgumentException("displayName exceeds 200 characters.");
+        if (value == null || value.isBlank()) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "displayName is required.");
+        if (value.trim().length() > 200) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "displayName exceeds 200 characters.");
     }
 
     private static void validateThresholds(int warning, int stopWrite) {
-        if (warning < 1 || warning > 99) throw new IllegalArgumentException("warningPercent must be between 1 and 99.");
-        if (stopWrite < 2 || stopWrite > 100) throw new IllegalArgumentException("stopWritePercent must be between 2 and 100.");
-        if (stopWrite <= warning) throw new IllegalArgumentException("stopWritePercent must be greater than warningPercent.");
+        if (warning < 1 || warning > 99) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "warningPercent must be between 1 and 99.");
+        if (stopWrite < 2 || stopWrite > 100) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "stopWritePercent must be between 2 and 100.");
+        if (stopWrite <= warning) throw new CodedRefusal.BadRequest(SdvErrorCode.STO_005, "stopWritePercent must be greater than warningPercent.");
     }
 
     private AuditEvent auditEvent(UUID tenantId, String actorId, String action, UUID targetId, String correlationId) {

@@ -120,3 +120,9 @@ describe('errorWords: "Let IT look" (task 0113)', () => {
     expect(errorWords(err(403, 'SDV-ITL-002')).text).toBe(`${GENERAL_WORDS.notAllowed} ${CODE_WORDS['SDV-ITL-002']} (SDV-ITL-002)`)
   })
 })
+
+describe('errorWords: storage refusals with codes (task 0131, #13)', () => {
+  it('an unknown volume reads the catalog sentence with SDV-STO-006', () => {
+    expect(errorWords(err(404, 'SDV-STO-006')).text).toBe('No storage volume has this ID. Reload Storage. (SDV-STO-006)')
+  })
+})

@@ -1,6 +1,7 @@
 package com.sdv.platform.application.document;
 
 import com.sdv.platform.application.pdf.EncryptedScratch;
+import com.sdv.platform.application.pdf.PdfWork;
 import com.sdv.platform.application.port.AuditEventPort;
 import com.sdv.platform.application.port.DocumentIntakeRepository;
 import com.sdv.platform.application.port.StorageProvider;
@@ -40,6 +41,7 @@ public class DocumentFinalizationService {
     private final AuditEventPort audit;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final PdfWork work;
 
     @Autowired
     public DocumentFinalizationService(DocumentIntakeRepository documents,
@@ -47,9 +49,10 @@ public class DocumentFinalizationService {
                                        List<StorageProvider> storageProviders,
                                        StreamingCryptoPort crypto,
                                        AuditEventPort audit,
-                                       PlatformTransactionManager transactionManager) {
+                                       PlatformTransactionManager transactionManager,
+                                       PdfWork work) {
         this(documents, volumes, storageProviders, crypto, audit,
-                new TransactionTemplate(transactionManager), Clock.systemUTC());
+                new TransactionTemplate(transactionManager), Clock.systemUTC(), work);
     }
 
     DocumentFinalizationService(DocumentIntakeRepository documents,
@@ -58,7 +61,8 @@ public class DocumentFinalizationService {
                                 StreamingCryptoPort crypto,
                                 AuditEventPort audit,
                                 TransactionTemplate transactions,
-                                Clock clock) {
+                                Clock clock,
+                                PdfWork work) {
         this.documents = documents;
         this.volumes = volumes;
         this.storageProviders = List.copyOf(storageProviders);
@@ -66,6 +70,7 @@ public class DocumentFinalizationService {
         this.audit = audit;
         this.transactions = transactions;
         this.clock = clock;
+        this.work = work;
     }
 
     public Document finalizeDocument(UUID tenantId,
@@ -87,7 +92,7 @@ public class DocumentFinalizationService {
 
         try {
             // The check decrypts the whole stored document once; its page count is worked out from the same bytes.
-            Integer pageCount = verifyDurableObject(tenantId, documentId);
+            Integer pageCount = verifyDurableObject(tenantId, sourceId, documentId);
             Instant availableAt = clock.instant();
             transactions.executeWithoutResult(status ->
                     documents.markDocumentAvailable(tenantId, sourceId, submissionId, documentId, availableAt, pageCount));
@@ -111,7 +116,7 @@ public class DocumentFinalizationService {
     }
 
     /** Checks the stored object end to end and returns the document's page count (null when the PDF can't be read). */
-    private Integer verifyDurableObject(UUID tenantId, UUID documentId) throws IOException {
+    private Integer verifyDurableObject(UUID tenantId, UUID sourceId, UUID documentId) throws IOException {
         Document document = documents.findDocumentByIdForTenant(tenantId, documentId)
                 .orElseThrow(() -> new NoSuchElementException("Document not found."));
         DocumentStorageRef storageRef = documents.findStorageRef(tenantId, documentId)
@@ -129,7 +134,8 @@ public class DocumentFinalizationService {
         try (InputStream raw = provider.open(tenantId, volume, storageRef.objectKey());
              DigestingCountingInputStream encrypted = new DigestingCountingInputStream(raw);
              // Task 0063: the decrypted copy for the page count is in encrypted working space, not in memory.
-             EncryptedScratch scratch = new EncryptedScratch(null, 16L * 1024 * 1024, 4L * 1024 * 1024 * 1024);
+             // Task 0131 (#10): the installer's working-space settings (sdv.pdf.scratch-*), as every other PDF work.
+             EncryptedScratch scratch = work.scratch();
              EncryptedScratch.Buffer copy = scratch.createBuffer()) {
             PlaintextVerifier plaintext = new PlaintextVerifier(document.contentSizeBytes(), copy);
             StreamingCryptoPort.CryptoEnvelope envelope = new StreamingCryptoPort.CryptoEnvelope(
@@ -157,7 +163,14 @@ public class DocumentFinalizationService {
                 throw new IOException("Decrypted document fingerprint does not match committed receipt metadata.");
             }
             copy.seek(0);
-            return PdfPageCount.of(copy, scratch);
+            // Task 0131 (#10): the page count runs in PdfWork, with its time limit and its places. One that takes too
+            // long, or can't be worked on, leaves the count unknown, as a PDF that can't be read does; the document
+            // itself was checked above.
+            try {
+                return work.run("intake:" + tenantId + ":" + sourceId, () -> PdfPageCount.of(copy, scratch));
+            } catch (PdfWork.TookTooLong | PdfWork.NotWorkable ex) {
+                return null;
+            }
         }
     }
 
