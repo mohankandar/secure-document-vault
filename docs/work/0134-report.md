@@ -53,7 +53,7 @@ No real key was made or opened: every check used throwaway keys in a temporary f
 | `pwsh ./Test-SDV-ReleaseLicenceKey.ps1` (macOS, PowerShell 7.7) | 34 passed, 0 failed (it runs the setup command's `ReleaseLicenceKeyTest` too) |
 | The PowerShell parser on the four scripts | 0 errors each |
 | `pwsh ./scripts/Test-SDV-MapCoverage.ps1` | 506 of 506 files mapped |
-| CI on the PR (Linux run of the check included) | see the PR |
+| CI on PR #128 | Green; the Linux run of the check: 34 passed, 0 failed |
 
 No Java code changed, so `Build-SDV-All.ps1` wasn't run. There is no changeset, so the schema check wasn't needed.
 **Not run: Windows.** No Windows computer is in use since task 0104. The Windows code is unchanged apart from how the
