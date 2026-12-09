@@ -156,6 +156,12 @@ export const technicalDocument = (documentId: string) => roleApi<TechnicalDocume
  * SDV-SUP-001, one open per entity SDV-SUP-002) and ends one (SDV-SUP-003); Platform operations reads the status (with
  * the reason, task 0118) and may end the session it works in (task 0118, Q-14 B; SDV-SUP-003; answers the status after).
  */
+// Task 0133: the audit integrity check (IT › Status). Check now needs VIEW_TECHNICAL_FAILURES; acknowledging, CONFIGURE_TENANT_AUTH.
+const integrityPath = '/api/v1/operations/audit-integrity'
+export const auditIntegrity = () => roleApi<import('./auditIntegrityRules').AuditIntegrity>(integrityPath, 'tenantIt')
+export const checkAuditIntegrity = () => roleApi<import('./auditIntegrityRules').AuditIntegrity>(integrityPath + '/check', 'tenantIt', { method: 'POST' })
+export const acknowledgeAuditFinding = (finding: string, reason: string) =>
+  roleApi<import('./auditIntegrityRules').AuditIntegrity>(integrityPath + '/acknowledge', 'tenantIt', { method: 'POST', body: JSON.stringify({ finding, reason }) })
 const supportPath = '/api/v1/admin/support-sessions'
 export const supportSessions = () => roleApi<SupportSession[]>(supportPath, 'tenantIt')
 export const grantSupportSession = (minutes: number, reason: string) => roleApi<SupportSession>(supportPath, 'tenantIt', { method: 'POST', body: JSON.stringify({ minutes, reason }) })
